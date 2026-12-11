@@ -49,7 +49,7 @@ Flags used above (verified on v1.13.1): `-sc` status-code, `-title`,
 
 ## Evidence
 
-Import JSONL output as scanner evidence (source `httpx`).
+Save the JSONL output as a reviewer evidence file (source `httpx`).
 
 ## Safety
 

@@ -48,7 +48,7 @@ Flags used above (verified on v1.9.0): `-u` target/list, `-d` depth
 
 ## Evidence
 
-Import JSONL output as scanner evidence (source `katana`). Use
+Save the JSONL output as a reviewer evidence file (source `katana`). Use
 `-omit-raw`/`-omit-body` when full request/response capture is not needed
 for the finding.
 

@@ -54,8 +54,8 @@ Flags used above (verified on v3.11.1): `-l` list, `-t` templates,
 
 ## Evidence
 
-Import JSONL output as scanner evidence (sources `nuclei` /
-`nuclei-templates`); originals are preserved and retries deduplicate.
+Save the JSONL output as a reviewer evidence file (sources `nuclei` /
+`nuclei-templates`) and keep the original bytes unedited for triage.
 Triage verdicts belong in `nuclei-evidence-review`, not in raw output edits.
 
 ## Safety

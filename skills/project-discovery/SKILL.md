@@ -5,7 +5,7 @@ description: Map a local codebase for architecture review or onboarding. Identif
 
 # Project discovery
 
-Use this for an architecture question about a repository or a named subsystem. This is source discovery; use `projectdiscovery-evidence-review` for saved ProjectDiscovery scanner output.
+Use this for an architecture question about a repository or a named subsystem. This is source discovery.
 
 ## Workflow
 

@@ -262,33 +262,6 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '';  -- Re
 -- Task export agent selection:''=Follow Global(I'll go with the agency.) | 'direct'=Force Direct Company | 'proxy'=Go global agent.
 -- Task Run/Set on Activation MITM Upstream(Hide Source IP).
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS egress TEXT NOT NULL DEFAULT '';
-CREATE TABLE IF NOT EXISTS task_scan_observations (
-    id BIGSERIAL PRIMARY KEY,
-    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    run TEXT NOT NULL,
-    tool TEXT NOT NULL,
-    version TEXT NOT NULL,
-    revision TEXT NOT NULL,
-    target TEXT NOT NULL,
-    template TEXT NOT NULL,
-    group_id TEXT NOT NULL,
-    digest TEXT NOT NULL,
-    raw TEXT NOT NULL,
-    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (task_id, run, tool, digest)
-);
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'task_scan_observations_source_check'
-        AND conrelid = 'task_scan_observations'::regclass
-    ) THEN
-        ALTER TABLE task_scan_observations DROP CONSTRAINT IF EXISTS task_scan_observations_tool_check;
-        ALTER TABLE task_scan_observations ADD CONSTRAINT task_scan_observations_source_check
-            CHECK (tool IN ('nuclei', 'nuclei-templates', 'httpx', 'subfinder', 'katana', 'naabu', 'cvemap'));
-    END IF;
-END $$;
-CREATE INDEX IF NOT EXISTS idx_task_scan_page ON task_scan_observations(task_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_tasks_alive  ON tasks(created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)          WHERE deleted_at IS NULL;
 DROP TRIGGER IF EXISTS trg_tasks_upd ON tasks;
@@ -647,12 +620,6 @@ CREATE TABLE IF NOT EXISTS rbac_role_permissions (
     role_id        TEXT NOT NULL REFERENCES rbac_roles(id) ON DELETE CASCADE,
     permission_key TEXT NOT NULL,
     PRIMARY KEY (role_id, permission_key)
-);
-
-CREATE TABLE IF NOT EXISTS task_scan_reviewers (
-    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    user_id TEXT NOT NULL REFERENCES rbac_users(id) ON DELETE CASCADE,
-    PRIMARY KEY (task_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS rbac_user_roles (

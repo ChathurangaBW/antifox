@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/status-badge";
-import { ScannerEvidence } from "@/components/scanner-evidence";
 import { TaskObservationFreshness, TaskObservationStatus } from "@/components/task-observation-status";
 import type { TaskObservation } from "@/hooks/use-task-observation";
 import { api } from "@/lib/api";
@@ -106,7 +105,6 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
 
   return (
     <div className="flex flex-col gap-4">
-      <ScannerEvidence key={taskId} taskId={taskId} />
       {/* Heartbeat */}
       <Card>
         <CardHeader>

@@ -49,8 +49,8 @@ subfinder -dL domains.txt -silent -t 20 -o subs.txt
 
 ## Evidence
 
-Import JSONL output as scanner evidence (source `subfinder`) so originals
-are preserved for review. Plain lists stay working files for the pipeline.
+Save the JSONL output as a reviewer evidence file (source `subfinder`) so
+originals are preserved for review. Plain lists stay working files for the pipeline.
 
 ## Safety
 

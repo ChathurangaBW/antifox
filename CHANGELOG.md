@@ -2,6 +2,10 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.31 "Steppe Fox" — Scanner evidence option removed
+
+- **Removed:** the Task Overview "Scanner evidence" panel, its import/review client API, the four scanner-evidence HTTP endpoints (list, raw readback, import, reviewer grant/revoke), the standalone JSONL ledger importer script, and the bundled evidence-review skill have been removed. Fresh databases no longer create the `task_scan_observations` / `task_scan_reviewers` tables; existing installs keep any previously imported rows in place but they are no longer exposed through the API or UI. Scanner runs remain an operator workflow: run the tools, save the output files, and review them as files.
+
 ## v2.1.30 "Steppe Fox" — published-release qualification and build provenance
 
 - **Signed build provenance for release artifacts:** the release workflow now generates a GitHub artifact attestation for each platform ZIP and for the published GHCR image digest. The attestations bind the exact artifact digests to the workflow and source commit that produced them, complementing the existing checksums and per-ZIP CycloneDX SBOMs.

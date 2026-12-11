@@ -46,7 +46,7 @@ Flags used above (verified on v2.8.0): `-host`, `-l` list, `-port`,
 
 ## Evidence
 
-Import JSONL output as scanner evidence (source `naabu`).
+Save the JSONL output as a reviewer evidence file (source `naabu`).
 
 ## Safety
 

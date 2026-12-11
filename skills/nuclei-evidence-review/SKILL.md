@@ -5,7 +5,7 @@ description: Review saved Nuclei matches and template provenance, check evidence
 
 # Nuclei evidence review
 
-Use this skill for Nuclei-specific triage. Use `projectdiscovery-evidence-review` to compare records from other sources.
+Use this skill for Nuclei-specific triage.
 
 ## Establish what was observed
 

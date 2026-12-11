@@ -17,7 +17,7 @@ import type {
   RBACUser, RBACRole, RBACMe, AuditLog, ReportJob, Enrichment, FindingDetailResp, EnrichJob, FindingEvidenceItem, FindingReviewHistory, FindingReviewVerdict,
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
-  UpdateCheck, ScannerEvidencePage,
+  UpdateCheck,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -188,19 +188,6 @@ export const api = {
   findings: (task?: string) => get<Finding[]>(`/exploration/findings${tq(task)}`).then(arr),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   taskGoals: (task: string) => get<TaskGoalOutcome[]>(`/tasks/${encodeURIComponent(task)}/goals`).then(arr),
-  scannerEvidence: (task: string, before = "") =>
-    get<ScannerEvidencePage>(`/tasks/${encodeURIComponent(task)}/scanner-evidence?${new URLSearchParams({ before })}`),
-  scannerEvidenceRaw: (task: string, id: string) =>
-    get<{ raw: string }>(`/tasks/${encodeURIComponent(task)}/scanner-evidence/${encodeURIComponent(id)}`),
-  importScannerEvidence: (task: string, metadata: URLSearchParams, file: File) =>
-    http<{ inserted: number; already_present: number }>(
-      `/tasks/${encodeURIComponent(task)}/scanner-evidence?${metadata}`,
-      { method: "POST", headers: { "Content-Type": "application/x-ndjson" }, body: file },
-    ),
-  setScannerReviewer: (task: string, user: string, granted: boolean) =>
-    http<void>(`/tasks/${encodeURIComponent(task)}/scanner-reviewers/${encodeURIComponent(user)}`, {
-      method: "PUT", body: JSON.stringify({ granted }),
-    }),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; total: TokenTotal }>(`/exploration/tokens${tq(task)}`).then((r) => ({
       workers: arr(r.workers),

@@ -909,19 +909,3 @@ export interface KnowledgeLog {
   hits: number;
   created_at: string;
 }
-export interface ScannerEvidencePage {
-  items: {
-    id: string;
-    run: string;
-    tool: "nuclei" | "nuclei-templates" | "httpx" | "subfinder" | "katana" | "naabu" | "cvemap";
-    version: string;
-    revision: string;
-    target: string;
-    template: string;
-    group_id: string;
-    imported_at: string;
-  }[];
-  next: string;
-  can_import: boolean;
-  can_manage: boolean;
-}

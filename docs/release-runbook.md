@@ -83,8 +83,8 @@ and application data outside the served directory.
 
 ### Operator-run ProjectDiscovery scans (opt-in)
 
-AntiFox does not launch scanners itself; a reviewer runs them and imports the
-saved output. To scan an authorized target:
+AntiFox does not launch scanners itself; a reviewer runs them and saves
+the output as evidence files. To scan an authorized target:
 
 1. Install pinned tool builds deliberately (e.g. `go install
    github.com/projectdiscovery/httpx/cmd/httpx@v1.13.1`), verify the version,
@@ -93,13 +93,12 @@ saved output. To scan an authorized target:
 2. Confirm the targets are inside the task's authorized scope before running.
    Use conservative rate/concurrency limits and save machine-readable output
    (for httpx: `-json -o out.jsonl`).
-3. In Task Overview, grant the reviewer access, then import the export with a
-   run ID: reuse the same run ID for a retry, use a new one for a later run.
-   Record scanner version in the version field and the Nuclei template
-   revision in the revision field when known.
-4. Review records as evidence (open “View original as text”), compare groups
-   across runs, and keep unconfirmed matches unconfirmed. A result missing
-   from a later export does not prove remediation.
+3. Name each export with its run ID (reuse the same run ID for a retry, use
+   a new one for a later run) and record the scanner version and Nuclei
+   template revision beside it when known.
+4. Review the saved records as evidence, compare groups across runs, and
+   keep unconfirmed matches unconfirmed. A result missing from a later
+   export does not prove remediation.
 
 ## 3. Backup and actual restore verification
 
