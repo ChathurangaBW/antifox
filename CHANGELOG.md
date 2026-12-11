@@ -2,6 +2,10 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.13 "Steppe Fox"
+
+- **QA fixes from architecture review:** scanner-evidence pagination is regression-tested for exact numeric order, including an insert between pages; the standalone importer grouping now matches the API (Katana method and Naabu protocol are part of the group key); the scanner test refuses any database whose name does not end in `_test`, including via the explicit test DSN variable.
+
 ## v2.1.12 "Fennec"
 
 - **Scanner evidence pagination fixed:** pages now iterate in numeric ID order, so "Older records" no longer repeats or skips rows around ID 100.

@@ -38,9 +38,11 @@ def import_file(db, args):
                 if not isinstance(record, dict):
                     raise ValueError("expected a JSON object")
                 template = ""
+                qualifier = ""
                 if args.tool == "nuclei":
                     template = required_text(record, "template-id")
                     target = required_text(record, "matched-at")
+                    qualifier = record.get("matcher-name") or ""
                     kind = "match awaiting review"
                 elif args.tool == "nuclei-templates":
                     template = required_text(record, "id")
@@ -57,6 +59,7 @@ def import_file(db, args):
                     if not isinstance(request, dict):
                         raise ValueError("missing or invalid request")
                     target = required_text(request, "endpoint")
+                    qualifier = request.get("method") or ""
                     kind = "observed route"
                 elif args.tool == "naabu":
                     host = record.get("host") or record.get("ip")
@@ -66,6 +69,7 @@ def import_file(db, args):
                     if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
                         raise ValueError("missing or invalid port")
                     target = f"[{host}]:{port}" if ":" in host and not host.startswith("[") else f"{host}:{port}"
+                    qualifier = record.get("protocol") or ""
                     kind = "port observation"
                 else:  # cvemap
                     target = required_text(record, "cve_id")
@@ -75,7 +79,10 @@ def import_file(db, args):
             # Use a content digest for exact replay and a separate grouping key
             # for comparing observations. Neither key is a verification verdict.
             raw = raw.rstrip(b"\r\n")
-            group = digest(json.dumps([args.tool, target, template, record.get("matcher-name")],
+            # Match the web/API grouping key: [tool, target, template, qualifier],
+            # where qualifier is matcher-name (nuclei), method (katana), or
+            # protocol (naabu). Different methods are different observations.
+            group = digest(json.dumps([args.tool, target, template, qualifier],
                                       ensure_ascii=True).encode())
             cur = db.execute("""
                 INSERT INTO observations

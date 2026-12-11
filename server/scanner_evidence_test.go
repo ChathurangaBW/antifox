@@ -16,15 +16,17 @@ import (
 	"antifox/db"
 )
 
-// scannerTestDSN resolves the database for this test. The explicit
-// ANTIFOX_SCANNER_TEST_DSN is an opt-in; otherwise ANTIFOX_PG_DSN is accepted
-// only when its database name ends in _test (CI uses antifox_test). A DSN
-// merely containing "test" elsewhere (host, user, password) never qualifies.
+// scannerTestDSN resolves the database for this test. Either the explicit
+// ANTIFOX_SCANNER_TEST_DSN opt-in or ANTIFOX_PG_DSN (CI uses antifox_test) is
+// accepted only when the database name itself ends in _test. The explicit
+// variable confers no exemption: a live database named without the suffix is
+// refused, and a DSN merely containing "test" in host/user/password never
+// qualifies.
 func scannerTestDSN() string {
-	if dsn := os.Getenv("ANTIFOX_SCANNER_TEST_DSN"); dsn != "" {
-		return dsn
+	dsn := os.Getenv("ANTIFOX_SCANNER_TEST_DSN")
+	if dsn == "" {
+		dsn = os.Getenv("ANTIFOX_PG_DSN")
 	}
-	dsn := os.Getenv("ANTIFOX_PG_DSN")
 	u, err := url.Parse(dsn)
 	if err != nil {
 		return ""
@@ -165,11 +167,7 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 		fmt.Fprintf(&batch, "{\"url\":\"https://example.invalid/page-%d\"}\n", i)
 	}
 	request("POST", own+evidence+"?tool=httpx&run=pages", reviewer, batch.String(), http.StatusOK)
-	seen := map[string]bool{}
-	var previous int64 = -1
-	cursor := ""
-	total := 0
-	for page := 0; ; page++ {
+	fetchPage := func(cursor string) ([]scannerObservation, string) {
 		var p struct {
 			Items []scannerObservation
 			Next  string
@@ -177,33 +175,67 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 		if err := json.Unmarshal([]byte(request("GET", own+evidence+"?before="+cursor, reviewer, "", http.StatusOK)), &p); err != nil {
 			t.Fatal(err)
 		}
-		for _, item := range p.Items {
-			n, err := strconv.ParseInt(item.ID, 10, 64)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if seen[item.ID] {
-				t.Fatalf("pagination repeated id %s", item.ID)
-			}
-			if previous >= 0 && n >= previous {
-				t.Fatalf("pagination not in descending numeric order: %d after %d", n, previous)
-			}
-			seen[item.ID] = true
-			previous = n
-			total++
-		}
-		if p.Next == "" {
-			break
-		}
-		if page > 10 {
-			t.Fatal("pagination did not terminate")
-		}
-		cursor = p.Next
+		return p.Items, p.Next
 	}
-	if total < 55 {
-		t.Fatalf("pagination returned %d rows, want at least the 55-row batch", total)
+	walkAll := func() []string {
+		var ids []string
+		for cursor := ""; ; {
+			items, next := fetchPage(cursor)
+			for _, item := range items {
+				ids = append(ids, item.ID)
+			}
+			if next == "" {
+				return ids
+			}
+			cursor = next
+		}
 	}
-	t.Logf("pagination walked %d rows with no repeats, strictly descending", total)
+	assertDescending := func(ids []string) {
+		for i := 1; i < len(ids); i++ {
+			prev, _ := strconv.ParseInt(ids[i-1], 10, 64)
+			cur, _ := strconv.ParseInt(ids[i], 10, 64)
+			if cur >= prev {
+				t.Fatalf("pagination not strictly descending numeric: %s then %s", ids[i-1], ids[i])
+			}
+		}
+	}
+	// Snapshot the exact expected sequence, then re-walk inserting a new
+	// record between page 1 and page 2. The in-flight walk must finish with
+	// precisely the snapshotted IDs; the new record appears only in a fresh walk.
+	expected := walkAll()
+	assertDescending(expected)
+	if len(expected) < 55 {
+		t.Fatalf("snapshot has %d rows, want at least the 55-row batch", len(expected))
+	}
+	first, next := fetchPage("")
+	if len(first) != 50 || next == "" {
+		t.Fatalf("first page = %d rows, next=%q; want 50 rows with cursor", len(first), next)
+	}
+	got := make([]string, 0, len(expected))
+	for _, item := range first {
+		got = append(got, item.ID)
+	}
+	request("POST", own+evidence+"?tool=httpx&run=pages2", reviewer, `{"url":"https://example.invalid/page-new"}`, http.StatusOK)
+	for cursor := next; cursor != ""; {
+		items, nxt := fetchPage(cursor)
+		for _, item := range items {
+			got = append(got, item.ID)
+		}
+		cursor = nxt
+	}
+	if len(got) != len(expected) {
+		t.Fatalf("insert-during-paging walk = %d rows, want %d", len(got), len(expected))
+	}
+	for i := range expected {
+		if got[i] != expected[i] {
+			t.Fatalf("insert-during-paging walk diverged at %d: got %s, want %s", i, got[i], expected[i])
+		}
+	}
+	fresh, _ := fetchPage("")
+	if len(fresh) == 0 || fresh[0].Target != "https://example.invalid/page-new" {
+		t.Fatalf("fresh walk does not start with the newly inserted record")
+	}
+	t.Logf("pagination exact-match: %d rows, insert-between-pages isolated to fresh walks", len(expected))
 	request("PUT", own+"/scanner-reviewers/"+reviewerID, admin, `{"granted":false}`, http.StatusNoContent)
 	request("GET", own+record, reviewer, "", http.StatusNotFound)
 	t.Log("duplicate skipped; later run retained; malformed batch rolled back; original preserved; wrong-task record and revoked access denied")
