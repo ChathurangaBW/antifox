@@ -2,6 +2,10 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.22 "Steppe Fox" — bundle check performance
+
+- **Steady-state bundle checks are cheap:** SHA-256 verification of bundled tools now runs only when a copy may actually happen. Restart/tools-list checks cost a stat plus the bundled-version record instead of re-reading ~330 MB of binaries on every call.
+
 ## v2.1.21 "Steppe Fox" — bundle integrity & update safety
 
 - **No more downgrades on restart:** bundled-tool setup is version-aware via a `.bundled-versions` record — a tool you updated yourself is never overwritten by an older bundled copy, while a newer package bundle still replaces the previously bundled version.

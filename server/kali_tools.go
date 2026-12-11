@@ -472,13 +472,6 @@ func installBundledToolsFrom(exeDir, binDir string) {
 		}
 		src := filepath.Join(dir, name)
 		dest := filepath.Join(binDir, name)
-		if want := hashes[toolName]; want != "" {
-			got, err := fileSHA256Hex(src)
-			if err != nil || !strings.EqualFold(got, want) {
-				log.Printf("[kali-tools] bundled tool %s failed VERSIONS.txt hash check, skipping", name)
-				continue
-			}
-		}
 		bundledVer := versions[toolName]
 		if _, err := os.Stat(dest); err == nil {
 			recordedVer := record[toolName]
@@ -487,6 +480,16 @@ func installBundledToolsFrom(exeDir, binDir string) {
 			}
 			if bundledVer != "" && recordedVer == bundledVer {
 				continue // same bundled version already installed
+			}
+		}
+		// Hash-verify only when a copy may actually happen; steady-state
+		// checks (startup, tools list) then cost a stat + record read
+		// instead of re-reading ~330MB of bundled binaries every call.
+		if want := hashes[toolName]; want != "" {
+			got, err := fileSHA256Hex(src)
+			if err != nil || !strings.EqualFold(got, want) {
+				log.Printf("[kali-tools] bundled tool %s failed VERSIONS.txt hash check, skipping", name)
+				continue
 			}
 		}
 		if installBundledFile(src, dest) && bundledVer != "" && record[toolName] != bundledVer {
