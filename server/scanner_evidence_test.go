@@ -211,6 +211,31 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 	}
 	t.Log("legacy (pre-canonical) rows dedupe on identical and reformatted retries")
 
+	// Numeric precision regression: numbers dedupe by literal text, so
+	// values that float64 or jsonb numeric equality would conflate
+	// (9007199254740992.0/…93.0, 1e999/1e9999, 1.0/1.00) stay distinct,
+	// while an exact retry of each still dedupes. Matches the CLI.
+	for _, tc := range []struct {
+		body     string
+		inserted string
+	}{
+		{`{"cve_id":"CVE-PRECISION","n":9007199254740992.0}`, `"inserted":1`},
+		{`{"cve_id":"CVE-PRECISION","n":9007199254740993.0}`, `"inserted":1`},
+		{`{"cve_id":"CVE-PRECISION","n":9007199254740993.0}`, `"inserted":0`},
+		{`{"cve_id":"CVE-PRECISION","n":1e999}`, `"inserted":1`},
+		{`{"cve_id":"CVE-PRECISION","n":1e9999}`, `"inserted":1`},
+		{`{"cve_id":"CVE-PRECISION","n":1e9999}`, `"inserted":0`},
+		{`{"cve_id":"CVE-PRECISION","n":1.0}`, `"inserted":1`},
+		{`{"cve_id":"CVE-PRECISION","n":1.00}`, `"inserted":1`},
+		{`{"cve_id":"CVE-PRECISION","n":1.00}`, `"inserted":0`},
+		{`{"cve_id":"CVE-PRECISION","n":1.0}`, `"inserted":0`},
+	} {
+		if result := request("POST", own+evidence+"?tool=cvemap&run=precision", reviewer, tc.body, http.StatusOK); !strings.Contains(result, tc.inserted) {
+			t.Fatalf("precision record %s: unexpected import result: %s", tc.body, result)
+		}
+	}
+	t.Log("numeric literals dedupe by exact text (992/993, 1e999/1e9999, 1.0/1.00)")
+
 	// Pagination regression: cursor paging must walk numeric IDs descending
 	// with no repeats and no gaps (the text-ordered variant broke at id 100).
 	var batch strings.Builder

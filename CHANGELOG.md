@@ -2,6 +2,10 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.19 "Steppe Fox" — API numeric precision parity
+
+- **Dedup fallback is literal-exact:** the PostgreSQL importer's pre-canonical fallback no longer relies on jsonb numeric equality (which conflates 1.0 with 1.00). jsonb text is now only a prefilter; stored originals are compared by Go-side canonical literal form, so 9007199254740992.0/…993.0, 1e999/1e9999, and 1.0/1.00 all stay distinct — matching the standalone importer — while identical and reformatted pre-upgrade retries still deduplicate. Covered by new API precision regression cases in `TestScannerEvidenceHTTP` and a CLI literal-parity test.
+
 ## v2.1.18 "Steppe Fox" — importer robustness
 
 - **Exact-number dedup (standalone importer):** JSON numbers are preserved as their literal text during canonicalization, so distinct values that float64 rounds together (e.g. 9007199254740992.0 vs 9007199254740993.0, or 1e999 vs 1e9999) remain distinct evidence, while exact and key-reordered retries still deduplicate — including against ledgers written by earlier importer versions (stored originals are re-hashed exactly). Regression tests added under `scripts/verification/`.

@@ -338,17 +338,47 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 		// Dedup must survive the canonical-digest upgrade: rows imported
 		// before v2.1.14 carry the hash of their raw bytes, so match those
 		// by legacy digest, by canonical digest, or — for a reformatted
-		// retry of a legacy row — by semantic JSON equality against the
-		// stored original (jsonb). The task row lock above serializes
-		// imports per task, so this check-then-insert cannot race.
+		// retry of a legacy row — by comparing canonical forms of stored
+		// originals. PostgreSQL jsonb is only a prefilter (its numeric
+		// equality conflates 1.0 with 1.00); the Go-side literal
+		// comparison is authoritative, matching the standalone importer.
+		// The task row lock above serializes imports per task, so this
+		// check-then-insert cannot race.
 		var exists bool
 		if err := tx.QueryRowContext(r.Context(), `
 			SELECT EXISTS(SELECT 1 FROM task_scan_observations
-				WHERE task_id=$1 AND run=$2 AND tool=$3
-				AND (digest IN ($4,$5) OR raw::jsonb = $6::jsonb))`,
-			id, run, tool, scannerHash(canonical), scannerHash(raw), string(canonical)).Scan(&exists); err != nil {
+				WHERE task_id=$1 AND run=$2 AND tool=$3 AND digest IN ($4,$5))`,
+			id, run, tool, scannerHash(canonical), scannerHash(raw)).Scan(&exists); err != nil {
 			writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
 			return
+		}
+		if !exists {
+			candidates, err := tx.QueryContext(r.Context(), `
+				SELECT raw FROM task_scan_observations
+				WHERE task_id=$1 AND run=$2 AND tool=$3 AND raw::jsonb::text = $4::jsonb::text`,
+				id, run, tool, string(canonical))
+			if err != nil {
+				writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
+				return
+			}
+			for candidates.Next() {
+				var stored string
+				if err := candidates.Scan(&stored); err != nil {
+					candidates.Close()
+					writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
+					return
+				}
+				if string(canonicalRecord([]byte(stored))) == string(canonical) {
+					exists = true
+					break
+				}
+			}
+			if err := candidates.Err(); err != nil {
+				candidates.Close()
+				writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
+				return
+			}
+			candidates.Close()
 		}
 		if exists {
 			repeated++

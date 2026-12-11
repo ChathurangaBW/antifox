@@ -49,6 +49,15 @@ class ReviewPDExportTest(unittest.TestCase):
         )
         self.assertEqual(self.originals(), [first, second])
 
+    def test_equal_value_different_literal_stays_distinct(self):
+        one = '{"cve_id":"fixture","n":1.0}'
+        one_zero = '{"cve_id":"fixture","n":1.00}'
+        big = '{"cve_id":"fixture","n":1e999}'
+        bigger = '{"cve_id":"fixture","n":1e9999}'
+        self.assert_import("\n".join([one, one_zero, big, bigger]), 4, 0)
+        self.assert_import("\n".join([bigger, one_zero, one, big]), 0, 4)
+        self.assertEqual(self.originals(), [one, one_zero, big, bigger])
+
     def test_retry_uses_legacy_original_instead_of_rounded_digest(self):
         higher = '{"cve_id":"fixture","score":9007199254740993.0}'
         lower = '{"cve_id":"fixture","score":9007199254740992.0}'
