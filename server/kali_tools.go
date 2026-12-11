@@ -61,6 +61,49 @@ type KaliToolStatus struct {
 
 const settingKaliCatalogVersion = "kali_tool_catalog_v2"
 
+// settingToolRuntimeInstall gates package installation performed by the agent at
+// runtime. Unset keeps the legacy behaviour (installs allowed); "false" makes
+// ensure_kali_tool status-only, so tools can only come from the deployment
+// image and every run stays reproducible. Recommended for shared deployments.
+const settingToolRuntimeInstall = "tool_runtime_install"
+
+// runtimeToolInstallAllowed reports whether ensure_kali_tool may install or
+// update tools. It fails open only when no database is configured, matching the
+// historical behaviour of a bare CLI deployment.
+func runtimeToolInstallAllowed(pg *db.DB) bool {
+	if pg == nil {
+		return true
+	}
+	v, ok, err := pg.GetSetting(settingToolRuntimeInstall)
+	if err != nil {
+		return true
+	}
+	return runtimeInstallAllowedValue(v, ok)
+}
+
+// runtimeInstallAllowedValue is the pure policy: an unset setting keeps installs
+// allowed, anything other than a true value disables them.
+func runtimeInstallAllowedValue(v string, ok bool) bool {
+	if !ok {
+		return true
+	}
+	return v == "true" || v == "1"
+}
+
+// auditToolInstall records one install/update attempt in the audit log. Agent
+// installs change the host toolchain, so they must be attributable even though
+// there is no HTTP request to take an actor or IP from.
+func auditToolInstall(pg *db.DB, tool, action string, err error) {
+	if pg == nil {
+		return
+	}
+	result, message := "success", action+" "+tool
+	if err != nil {
+		result, message = "fail", message+": "+err.Error()
+	}
+	pg.RecordAudit("agent", "tool", action, result, "", message, map[string]any{"tool": tool})
+}
+
 // KaliToolCatalog returns the curated Kali Linux & ProjectDiscovery CLI toolset.
 // Descriptions explicitly include structured JSON/JSONL output flags that pair
 // with `insert_assets(scan_file=...)` for deterministic graph & asset ingestion.
@@ -1613,7 +1656,7 @@ func installViaPip(ctx context.Context, pkg, binary, binDir string) error {
 // as root (or passwordless sudo) inside a container or VM.
 func installViaApt(ctx context.Context, pkg string) error {
 	if _, err := exec.LookPath("apt-get"); err != nil {
-		return fmt.Errorf("apt-get not available on this host")
+		return fmt.Errorf("apt-get not available in this environment; provision %s in the deployment image instead of installing it at runtime", pkg)
 	}
 	actx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
@@ -1668,6 +1711,13 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 			if target == "" {
 				return actool.Errorf("tool is required (e.g. \"httpx\", \"nuclei\", \"recon\", or \"all\")"), nil
 			}
+			var pg *db.DB
+			if s.m != nil {
+				pg = s.m.pg
+			}
+			if action != "status" && !runtimeToolInstallAllowed(pg) {
+				return actool.Errorf(fmt.Sprintf("runtime tool installation is disabled (%s=false); tools must be provisioned by the deployment image. Use action=\"status\" to see what is missing.", settingToolRuntimeInstall)), nil
+			}
 
 			// Batch mode: "all" or category name
 			var specs []KaliToolSpec
@@ -1683,7 +1733,8 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 						results = append(results, CheckKaliToolStatus(ctx, sp, false))
 						continue
 					}
-					st, _ := InstallOrUpdateKaliTool(ctx, s.dataDir, sp.Key, action)
+					st, err := InstallOrUpdateKaliTool(ctx, s.dataDir, sp.Key, action)
+					auditToolInstall(pg, sp.Key, action, err)
 					results = append(results, st)
 				}
 				return jsonResult(map[string]any{
@@ -1694,6 +1745,7 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 			}
 
 			st, err := InstallOrUpdateKaliTool(ctx, s.dataDir, target, action)
+			auditToolInstall(pg, target, action, err)
 			if err != nil {
 				b, _ := json.Marshal(st)
 				return actool.Errorf(fmt.Sprintf("%v\n%s", err, string(b))), nil

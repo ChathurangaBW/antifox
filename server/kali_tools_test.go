@@ -575,3 +575,26 @@ func TestInstallBundledSQLMap(t *testing.T) {
 		t.Fatalf("launcher not provided for unmanaged tree: %v", err)
 	}
 }
+
+// TestRuntimeInstallAllowedValue pins the policy that makes ensure_kali_tool
+// status-only: an unset setting keeps legacy installs, an explicit false (or any
+// non-true value) disables them.
+func TestRuntimeInstallAllowedValue(t *testing.T) {
+	cases := []struct {
+		value string
+		ok    bool
+		want  bool
+	}{
+		{"", false, true}, // unset → legacy behaviour
+		{"true", true, true},
+		{"1", true, true},
+		{"false", true, false},
+		{"0", true, false},
+		{"off", true, false},
+	}
+	for _, c := range cases {
+		if got := runtimeInstallAllowedValue(c.value, c.ok); got != c.want {
+			t.Errorf("runtimeInstallAllowedValue(%q, %t) = %t, want %t", c.value, c.ok, got, c.want)
+		}
+	}
+}
