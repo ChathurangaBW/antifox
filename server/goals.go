@@ -2,16 +2,60 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"log"
+	"net/http"
 	"strings"
 
 	"antifox/agent"
 	"antifox/db"
+	"antifox/report"
 )
 
 type goalSpec struct {
 	Text      string
 	VulnClass string
+}
+
+func (s *Server) taskGoalOutcomes(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, http.StatusNotFound, "task not found")
+		return
+	}
+	outcomes, err := readTaskGoalOutcomes(t.Store)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "goal outcomes unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, outcomes)
+}
+
+func readTaskGoalOutcomes(store *db.ExplorationStore) ([]report.GoalOutcome, error) {
+	nodes, err := store.ListByKind(db.KindGoal, 10000)
+	if err != nil {
+		return nil, err
+	}
+	outcomes := make([]report.GoalOutcome, 0, len(nodes))
+	for i := len(nodes) - 1; i >= 0; i-- {
+		node := nodes[i]
+		var payload struct {
+			Text string `json:"text"`
+		}
+		_ = json.Unmarshal(node.Payload, &payload)
+		outcomes = append(outcomes, report.GoalOutcome{
+			ID: i64s(node.ID), Text: strings.TrimSpace(payload.Text), State: node.State,
+		})
+	}
+	return outcomes, nil
+}
+
+func snapshotTaskGoals(t *Task) *report.GoalSnapshot {
+	outcomes, err := readTaskGoalOutcomes(t.Store)
+	interrupted, _ := t.Store.HasInterruptedWork()
+	return &report.GoalSnapshot{
+		Outcomes: outcomes, TaskStatus: t.Status, ReadFailed: err != nil, Interrupted: interrupted,
+	}
 }
 
 // createGoals materializes the goal node(s) under the task root (rel objective).

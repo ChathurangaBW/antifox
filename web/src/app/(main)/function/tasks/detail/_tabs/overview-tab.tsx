@@ -19,10 +19,11 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/status-badge";
+import { ScannerEvidence } from "@/components/scanner-evidence";
 import { TaskObservationFreshness, TaskObservationStatus } from "@/components/task-observation-status";
 import type { TaskObservation } from "@/hooks/use-task-observation";
 import { api } from "@/lib/api";
-import type { TaskNode, Finding } from "@/lib/types";
+import type { TaskNode, TaskGoalOutcome, Finding } from "@/lib/types";
 
 function StatCard({
   label,
@@ -56,6 +57,7 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
   const [intents, setIntents] = React.useState<TaskNode[]>([]);
   const [findings, setFindings] = React.useState<Finding[]>([]);
   const [detailsStale, setDetailsStale] = React.useState(false);
+  const [goalRead, setGoalRead] = React.useState<{ taskId: string; goals: TaskGoalOutcome[] | null }>();
 
   React.useEffect(() => {
     let cancelled = false;
@@ -63,17 +65,20 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
 
     const load = async () => {
       try {
-        const [intentsResp, findingsResp] =
+        const [work] =
           await Promise.all([
-            api.intents(taskId),
-            api.findings(taskId),
+            Promise.all([api.intents(taskId), api.findings(taskId)]).catch(() => null),
+            api.taskGoals(taskId).then(
+              (goals) => { if (!cancelled) setGoalRead({ taskId, goals }); },
+              () => { if (!cancelled) setGoalRead({ taskId, goals: null }); },
+            ),
           ]);
         if (cancelled) return;
-        setIntents(intentsResp);
-        setFindings(findingsResp);
-        setDetailsStale(false);
-      } catch {
-        if (!cancelled) setDetailsStale(true);
+        if (work) {
+          setIntents(work[0]);
+          setFindings(work[1]);
+        }
+        setDetailsStale(!work);
       } finally {
         if (!cancelled) timer = setTimeout(load, 3000);
       }
@@ -89,13 +94,19 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
   const running = intents.filter((i) => i.state === "running");
   const open = intents.filter((i) => i.state === "open");
   const blocked = intents.filter((i) => i.state === "blocked");
+  const hasInterruptedWork = !detailsStale && intents.some((i) => i.state === "blocked" || i.state === "exhausted");
+  const goals = goalRead?.taskId === taskId ? goalRead.goals : undefined;
+  const taskStatus = stats?.active_task?.status ?? task?.status;
+  const terminal = taskStatus === "done" || taskStatus === "failed" || taskStatus === "timeout";
   const taskFindings = findings.filter((f) => f.task_id === taskId);
+  const recordedIssues = new Set(taskFindings.map((f) => f.primary_node_id || f.node_id || f.id)).size;
   const goalsPct = task?.goals_total
     ? Math.round(((task.goals_met ?? 0) / task.goals_total) * 100)
     : 0;
 
   return (
     <div className="flex flex-col gap-4">
+      <ScannerEvidence key={taskId} taskId={taskId} />
       {/* Heartbeat */}
       <Card>
         <CardHeader>
@@ -142,6 +153,45 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <TargetIcon className="size-4" /> {t("taskDetail.overview.goalOutcomes.title")}
+          </CardTitle>
+          <CardDescription>{t("taskDetail.overview.goalOutcomes.description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {goals === undefined && <p>{t("taskDetail.overview.goalOutcomes.loading")}</p>}
+          {goals === null && <p role="status">{t("taskDetail.overview.goalOutcomes.unavailable")}</p>}
+          {goals?.length === 0 && <p>{t("taskDetail.overview.goalOutcomes.empty")}</p>}
+          {!!goals?.length && (
+            <ul className="divide-y">
+              {goals.map((goal) => {
+                let status = t("taskDetail.overview.goalOutcomes.unknown");
+                if (goal.state === "met") status = t("taskDetail.overview.goalOutcomes.met");
+                if (goal.state === "open" && taskStatus) {
+                  status = terminal
+                    ? t("taskDetail.overview.goalOutcomes.unresolved")
+                    : t("taskDetail.overview.goalOutcomes.open");
+                }
+                return (
+                  <li key={goal.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+                    <span className="min-w-0 break-words">{goal.text || t("taskDetail.overview.goalOutcomes.noText")}</span>
+                    <span className="font-medium">{status}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {hasInterruptedWork && (
+            <p className="text-muted-foreground">{t("taskDetail.overview.goalOutcomes.interrupted")}</p>
+          )}
+          {taskStatus === "timeout" && (
+            <p className="text-muted-foreground">{t("taskDetail.overview.goalOutcomes.timeout")}</p>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Work set */}
       {detailsStale && <p role="status" className="text-sm text-muted-foreground">{t("taskDetail.observation.detailsStale")}</p>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -175,7 +225,7 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
               <div className="text-2xl font-semibold tabular-nums text-red-600">
                 {taskFindings.length}
               </div>
-              <div className="text-xs text-muted-foreground">{t("taskDetail.overview.confirmedVulns")}</div>
+              <div className="text-xs text-muted-foreground">{t("taskDetail.overview.recordedFindings")}</div>
             </div>
             <div>
               <div className="text-2xl font-semibold tabular-nums text-blue-600">
@@ -227,10 +277,10 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
           sub={t("taskDetail.overview.stat.frontierOpen")}
         />
         <StatCard
-          label={t("taskDetail.overview.stat.confirmedFindings")}
+          label={t("taskDetail.overview.recordedFindings")}
           value={taskFindings.length}
           icon={BugIcon}
-          sub={t("taskDetail.overview.stat.thisTask")}
+          sub={t("taskDetail.overview.issueGroups", { count: recordedIssues })}
         />
         <StatCard
           label={t("taskDetail.overview.stat.totalIntents")}

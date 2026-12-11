@@ -29,6 +29,9 @@ func TestUntrustedRulesSurvivePromptOverride(t *testing.T) {
 		if strings.Count(c.system, c.want) != 1 {
 			t.Errorf("%s: injection rules present %d times, want exactly 1", name, strings.Count(c.system, c.want))
 		}
+		if strings.Count(c.system, ArtifactSafetyRules) != 1 {
+			t.Errorf("%s: artifact rules should be present exactly once", name)
+		}
 	}
 }
 
@@ -48,6 +51,15 @@ func TestUntrustedRulesNotDuplicated(t *testing.T) {
 	}
 	if n := strings.Count(workerSystem("", "/w"), untrustedContentRules); n != 1 {
 		t.Errorf("worker rules appear %d times", n)
+	}
+	if n := strings.Count(workerSystem("", "/w"), ArtifactSafetyRules); n != 1 {
+		t.Errorf("worker with legacy rules has %d artifact rule blocks", n)
+	}
+	PromptOverride = func(string) (string, bool) {
+		return "Body.\n\n" + untrustedContentRules + "\n\n" + ArtifactSafetyRules, true
+	}
+	if n := strings.Count(workerSystem("", "/w"), ArtifactSafetyRules); n != 1 {
+		t.Errorf("worker with preexisting artifact rules has %d artifact rule blocks", n)
 	}
 }
 

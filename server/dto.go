@@ -182,6 +182,7 @@ func edgeDTOs(in []db.Edge) []EdgeDTO {
 type FindingDTO struct {
 	ID              string `json:"id"`
 	NodeID          string `json:"node_id,omitempty"` // canonical finding key (exploration node id); used for enrichment
+	PrimaryNodeID   string `json:"primary_node_id,omitempty"`
 	VulnClass       string `json:"vulnclass"`
 	Severity        string `json:"severity"`
 	Summary         string `json:"summary"`

@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { PacketShotModal } from "@/components/packet-shot-modal";
+import { FindingReviews } from "@/components/finding-reviews";
+import { FindingGroup } from "@/components/finding-group";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -324,6 +326,8 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
         </Section>
       ) : null}
 
+      <FindingReviews key={nodeId} nodeId={nodeId} />
+      <FindingGroup key={`group-${nodeId}`} finding={finding} onChanged={onChanged} />
       {/* ── Recurrence process: structured reproduction Show by step + Evidence per step; otherwise flatten test_process + Single evidence area ── */}
       <ReproductionSection nodeId={String(nodeId)} repro={repro} blocks={enr?.test_process ?? []} />
 
@@ -772,9 +776,12 @@ function VerificationLine({ finding }: { finding: Finding }) {
   const s = finding.verification_status;
   if (s === "verified") {
     return (
-      <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400" title={t("findings.verification.verifiedHint")}>
+      <span
+        className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400"
+        title={t("findings.verification.verifiedHint", { level: finding.poe_level ?? 0 })}
+      >
         <ShieldCheckIcon className="size-3.5" />
-        {t("findings.verification.verified", { level: finding.poe_level ?? 0 })}
+        {t("findings.verification.verified")}
       </span>
     );
   }

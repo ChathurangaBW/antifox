@@ -392,7 +392,12 @@ func (s *Server) runScriptTool(ctx context.Context, key string, execRaw json.Raw
 // with the params JSON on stdin + scalar params mirrored to TOOL_<NAME> env, and
 // returns combined stdout+stderr (with a timeout/exit note). Standalone + testable.
 func execPython(ctx context.Context, interp, key, code string, params map[string]any, workDir string, sessionEnv []string, timeout time.Duration) (string, error) {
+	isolation := actool.ProcessIsolationFrom(ctx)
 	toolsDir := filepath.Join(workDir, ".tools")
+	if isolation != nil {
+		// Do not follow a worker-controlled .tools symlink from the controller.
+		toolsDir = workDir
+	}
 	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
 		return "", err
 	}
@@ -413,10 +418,15 @@ func execPython(ctx context.Context, interp, key, code string, params map[string
 	c := exec.CommandContext(runCtx, interp, tmp)
 	c.Dir = workDir
 	c.Env = append(os.Environ(), sessionEnv...) // Session Proxy env
-	for k, v := range params {                  // Sample parameter mirroring TOOL_<NAME>
+	var parameterEnv []string
+	for k, v := range params { // Sample parameter mirroring TOOL_<NAME>
 		if sv, ok := scalarStr(v); ok {
-			c.Env = append(c.Env, "TOOL_"+strings.ToUpper(k)+"="+sv)
+			parameterEnv = append(parameterEnv, "TOOL_"+strings.ToUpper(k)+"="+sv)
 		}
+	}
+	c.Env = append(c.Env, parameterEnv...)
+	if err := isolation.PrepareProcess(c, parameterEnv...); err != nil {
+		return "", fmt.Errorf("worker isolation: %w", err)
 	}
 	pj, _ := json.Marshal(params)
 	c.Stdin = bytes.NewReader(pj) // Parameters JSON Come on. stdin
@@ -425,6 +435,9 @@ func execPython(ctx context.Context, interp, key, code string, params map[string
 	if runCtx.Err() == context.DeadlineExceeded {
 		body += "\n... [Terminator] ..."
 	} else if err != nil {
+		if isolation != nil {
+			return body, fmt.Errorf("isolated Python process failed: %w", err)
+		}
 		body += "\n[exit: " + err.Error() + "]"
 	}
 	return body, nil

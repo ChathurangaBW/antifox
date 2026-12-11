@@ -19,6 +19,7 @@ type Input struct {
 	GeneratedAt time.Time
 	AssetCounts map[string]int
 	Findings    []*db.Node
+	Goals       *GoalSnapshot
 }
 
 type findingView struct {
@@ -52,7 +53,7 @@ func Markdown(in Input) string {
 
 	// summary
 	fmt.Fprintf(&b, "## Summary\n\n")
-	fmt.Fprintf(&b, "- Confirm that:**%d** individual\n", len(in.Findings))
+	fmt.Fprintf(&b, "- Recorded findings: **%d**\n", len(in.Findings))
 	fmt.Fprintf(&b, "- Assets:")
 	var types []string
 	for t := range in.AssetCounts {
@@ -66,11 +67,12 @@ func Markdown(in Input) string {
 		fmt.Fprintf(&b, "%s %d", t, in.AssetCounts[t])
 	}
 	b.WriteString("\n\n")
+	writeMarkdownGoalOutcomes(&b, buildGoalOutcomes("en-US", in.Goals))
 
 	// findings
 	fmt.Fprintf(&b, "## Found\n\n")
 	if len(in.Findings) == 0 {
-		b.WriteString("_No gaps have been identified this time._\n\n")
+		b.WriteString("_No findings were recorded._\n\n")
 	} else {
 		fs := make([]findingView, 0, len(in.Findings))
 		for _, n := range in.Findings {

@@ -318,10 +318,10 @@ export default function FindingsPage() {
                                 {f.verification_status === "verified" ? (
                                   <span
                                     className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 font-medium text-[10px] text-emerald-700 dark:text-emerald-400"
-                                    title={t("findings.verification.verifiedHint")}
+                                    title={t("findings.verification.verifiedHint", { level: f.poe_level ?? 0 })}
                                   >
                                     <ShieldCheckIcon className="size-3" />
-                                    {t("findings.verification.verified", { level: f.poe_level ?? 0 })}
+                                    {t("findings.verification.verified")}
                                   </span>
                                 ) : null}
                                 {f.verification_status === "not_assessed" ? (

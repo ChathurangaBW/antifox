@@ -84,7 +84,7 @@ func (c *telemetryConn) QueryContext(_ context.Context, query string, args []dri
 			}
 		}
 		for i, state := range states {
-			values = append(values, []driver.Value{int64(i + 1), key, []byte(`{}`), int64(1), state, "", "", time.Unix(100, 0)})
+			values = append(values, []driver.Value{int64(i + 1), key, []byte(`{"text":"Recorded goal"}`), int64(1), state, "", "", time.Unix(100, 0)})
 		}
 	case strings.Contains(query, "SUM(input_tokens)"):
 		key, values = "tokens", [][]driver.Value{{int64(5), int64(10), int64(20), int64(0), int64(0)}}

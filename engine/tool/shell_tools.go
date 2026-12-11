@@ -140,7 +140,7 @@ func NewShellOpen() CoreTool {
 		if tc != nil {
 			workDir, env = tc.WorkingDir, tc.Env
 		}
-		s, err := m.openSession(a.Command, workDir, env, a.Rows, a.Cols, mode, pr)
+		s, err := m.openSession(ctx, a.Command, workDir, env, a.Rows, a.Cols, mode, pr)
 		if err != nil {
 			return Errorf("Opening session failed: " + err.Error()), nil
 		}

@@ -8,16 +8,16 @@ import { COOKIE_MAX_AGE, TOKEN_KEY } from "@/lib/auth";
 import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
 import type {
-  Task, Stats, Asset, AssetNode, Edge, Company, TaskNode, Finding, Activity,
+  Task, Stats, Asset, AssetNode, Edge, Company, TaskNode, TaskGoalOutcome, Finding, Activity,
   Audit, TrafficResp, TrafficDetail, TrafficExchange, Settings, LLMProfile, LLMPoolStatus, Agent, AgentDetail, PromptVar,
   PromptVersion, MCPServer, MCPStat, MCPStatsResp, MCPTool, SkillItem, SkillStatsResp, TokenUsage, TokenTotal, DailyTokenBucket,
   Tool, Conversation, AgentTrigger,
   InterceptRule, InterceptPending, InterceptApprovalRow,
   TaskAssetView, SSProject, SSTask, ConvTokenSummary,
-  RBACUser, RBACRole, RBACMe, AuditLog, ReportJob, Enrichment, FindingDetailResp, EnrichJob, FindingEvidenceItem,
+  RBACUser, RBACRole, RBACMe, AuditLog, ReportJob, Enrichment, FindingDetailResp, EnrichJob, FindingEvidenceItem, FindingReviewHistory, FindingReviewVerdict,
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
-  UpdateCheck,
+  UpdateCheck, ScannerEvidencePage,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -187,6 +187,20 @@ export const api = {
   frontier: (task?: string) => get<TaskNode[]>(`/exploration/frontier${tq(task)}`).then(arr),
   findings: (task?: string) => get<Finding[]>(`/exploration/findings${tq(task)}`).then(arr),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
+  taskGoals: (task: string) => get<TaskGoalOutcome[]>(`/tasks/${encodeURIComponent(task)}/goals`).then(arr),
+  scannerEvidence: (task: string, before = "") =>
+    get<ScannerEvidencePage>(`/tasks/${encodeURIComponent(task)}/scanner-evidence?${new URLSearchParams({ before })}`),
+  scannerEvidenceRaw: (task: string, id: string) =>
+    get<{ raw: string }>(`/tasks/${encodeURIComponent(task)}/scanner-evidence/${encodeURIComponent(id)}`),
+  importScannerEvidence: (task: string, metadata: URLSearchParams, file: File) =>
+    http<{ inserted: number; already_present: number }>(
+      `/tasks/${encodeURIComponent(task)}/scanner-evidence?${metadata}`,
+      { method: "POST", headers: { "Content-Type": "application/x-ndjson" }, body: file },
+    ),
+  setScannerReviewer: (task: string, user: string, granted: boolean) =>
+    http<void>(`/tasks/${encodeURIComponent(task)}/scanner-reviewers/${encodeURIComponent(user)}`, {
+      method: "PUT", body: JSON.stringify({ granted }),
+    }),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; total: TokenTotal }>(`/exploration/tokens${tq(task)}`).then((r) => ({
       workers: arr(r.workers),
@@ -346,6 +360,11 @@ export const api = {
   },
   // ---- finding enrichment (Gap management deepening) — keyed by exploration node_id ----
   findingDetail: (nodeId: string) => get<FindingDetailResp>(`/findings/${nodeId}`),
+  findingReviews: (nodeId: string, signal?: AbortSignal) => get<FindingReviewHistory>(`/findings/${nodeId}/reviews`, signal),
+  recordFindingReview: (nodeId: string, review: { evidence_version: string; verdict: FindingReviewVerdict; note: string }) =>
+    post<{ ok: boolean }>(`/findings/${nodeId}/reviews`, review),
+  setFindingGroup: (nodeId: string, primary: string) =>
+    put<{ primary_node_id: string }>(`/findings/${nodeId}/group`, { primary_node_id: primary }),
   // AI Analysis is async: POST starts (or re-attaches to) the job, GET status polls it.
   // The generation runs server-side on the app ctx, so switching pages can't abort it.
   findingEnrich: (nodeId: string, locale?: string) =>

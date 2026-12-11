@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -40,7 +39,7 @@ func NewMultiEdit() CoreTool {
 	})
 }
 
-func runMultiEdit(_ context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+func runMultiEdit(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
 	var in struct {
 		FilePath string `json:"file_path"`
 		Edits    []struct {
@@ -55,8 +54,12 @@ func runMultiEdit(_ context.Context, input json.RawMessage, tc *ToolContext) (Re
 	if len(in.Edits) == 0 {
 		return Errorf("Error: no edits provided"), nil
 	}
-	path := resolvePath(tc, in.FilePath)
-	data, err := os.ReadFile(path)
+	files, path, err := openWorkspaceFiles(ctx, tc, in.FilePath)
+	if err != nil {
+		return Errorf(err.Error()), nil
+	}
+	defer files.close()
+	data, err := files.readFile(path)
 	if err != nil {
 		return Errorf(fmt.Sprintf("Error reading %s: %v", in.FilePath, err)), nil
 	}
@@ -80,7 +83,7 @@ func runMultiEdit(_ context.Context, input json.RawMessage, tc *ToolContext) (Re
 		}
 		total += count
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := files.writeFile(path, []byte(content), 0o644); err != nil {
 		return Errorf(fmt.Sprintf("Error writing %s: %v", in.FilePath, err)), nil
 	}
 	return Text(fmt.Sprintf("Applied %d edits to %s (%d replacement(s))", len(in.Edits), in.FilePath, total)), nil

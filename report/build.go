@@ -69,6 +69,7 @@ type FindingInput struct {
 	Reproduction json.RawMessage
 	CreatedAt    time.Time
 	Enrichment   *Enrichment // pre-loaded persisted enrichment; when set the AI call is skipped
+	Review       *db.FindingReviewHistory
 }
 
 // Reproduction is the structured Recurrence process captured in-situ by the agent (mirrors the
@@ -114,6 +115,8 @@ type GenInput struct {
 	CVSSVersion   string
 	Personnel     []PersonInput // from report settings; empty → neutral default
 	Findings      []FindingInput
+	Goals         *GoalSnapshot
+	IssueGroups   *int
 	AssetCounts   map[string]int
 	SkillDir      string // platform skill root; enables editable report-generation skill
 	DataDir       string // platform data dir; used to redact internal scratch paths from client reports
@@ -147,6 +150,14 @@ func BuildDoc(ctx context.Context, pg *db.DB, in *GenInput) *reportDoc {
 		Methodology:      toNameDesc(sk.Methodology),
 		Tools:            toNameDesc(sk.Tools),
 		Standards:        sk.Standards,
+		GoalOutcomes:     buildGoalOutcomes(loc, in.Goals),
+	}
+	if in.IssueGroups != nil {
+		doc.ObservationSummary = fmt.Sprintf(pick(loc,
+			"导出范围：%d 条观察记录，归于 %d 个问题组。",
+			"匯出範圍：%d 條觀察紀錄，歸於 %d 個問題組。",
+			"Export scope — observations: %d; issue groups: %d.",
+		), len(in.Findings), *in.IssueGroups)
 	}
 
 	// --- AI: report-level narrative only (Background/Service results/Correct conclusions; bottom-up, never blank) ---
@@ -189,13 +200,19 @@ func BuildDoc(ctx context.Context, pg *db.DB, in *GenInput) *reportDoc {
 	if len(doc.Summary.Background) == 0 {
 		doc.Summary.Background = []string{fallbackBackground(loc, defaultStr(in.ClientName, clientDefault(loc)), in.CompanyName, in.ProjectName)}
 	}
-	if doc.Summary.ServiceResult == "" {
+	incomplete := in.Goals != nil && in.Goals.incomplete()
+	if doc.Summary.ServiceResult == "" || incomplete {
 		doc.Summary.ServiceResult = fallbackServiceResult(loc, len(in.Findings), cAll["critical"], cAll["high"], cAll["medium"], cAll["low"], cAll["info"])
 	}
 	if doc.Summary.RemediationConclusion == "" {
 		doc.Summary.RemediationConclusion = fallbackRemediationConclusion(loc)
 	}
 	doc.Checklist = buildChecklist(sk.Checklist, rl.ChecklistHits)
+	for i := range doc.Checklist {
+		if in.Goals != nil && doc.Checklist[i].Result == "pass" {
+			doc.Checklist[i].Result = "not_recorded"
+		}
+	}
 	doc.FindingsIntro = fallbackFindingsIntro(loc, in.CompanyName, cAll["critical"], cAll["high"], cAll["medium"], cAll["low"], cAll["info"])
 
 	// per-finding assembly
@@ -209,20 +226,32 @@ func BuildDoc(ctx context.Context, pg *db.DB, in *GenInput) *reportDoc {
 			evByStep := loadEvidenceByStep(pg, in.DataDir, gf.f.NodeID, loc) // The evidence's broken down into steps.
 			detail := assembleVuln(loc, gf.f, gf.enr, fmt.Sprintf("3.%d.%d", secIdx, vi+1), in.DataDir, evByStep)
 			sd.Vulns = append(sd.Vulns, detail)
+			remark := ""
+			if detail.FixStatus == statusPending(loc) {
+				remark = statusRemarkFirst(loc)
+			}
 			remItems = append(remItems, remedyRow{
 				Idx: len(remItems) + 1, Object: vulnObject(loc, detail.Title, detail.Target),
-				Conclusion: statusPending(loc), Remark: statusRemarkFirst(loc),
+				Conclusion: detail.FixStatus, Remark: remark,
 			})
 			vlist = append(vlist, vulnListRow{
 				Severity: severityName(loc, gf.f.Severity), Name: detail.Title,
-				Desc: firstLine(detail.Description), Status: statusPending(loc),
+				Desc: firstLine(detail.Description), Status: detail.FixStatus,
 			})
 		}
 		doc.SystemsDetail = append(doc.SystemsDetail, sd)
 	}
 	doc.Summary.RemediationItems = remItems
 	doc.VulnList = vlist
-	doc.OverallConcl = buildOverallConclusion(loc, in, systems)
+	if incomplete {
+		doc.OverallConcl = pick(loc,
+			"评估覆盖范围未得到确认，请参阅目标结果。没有发现记录并不代表没有问题。",
+			"評估涵蓋範圍未得到確認，請參閱目標結果。沒有發現紀錄並不代表沒有問題。",
+			"Assessment coverage was not established. See Goal outcomes. An absence of recorded findings does not establish that no issues exist.",
+		)
+	} else {
+		doc.OverallConcl = buildOverallConclusion(loc, in, systems)
+	}
 	return doc
 }
 
@@ -235,7 +264,8 @@ func assembleVuln(loc string, f FindingInput, enr Enrichment, secNo, dataDir str
 	d := vulnDetail{
 		SecNo: secNo, Title: title,
 		Severity: severityName(loc, f.Severity), Target: target, URL: target,
-		FoundDate: f.CreatedAt.Format("2006-01-02"), FixStatus: statusPending(loc),
+		FoundDate: f.CreatedAt.Format("2006-01-02"), FixStatus: findingFixStatus(loc, f.Review),
+		Review: findingReviewSummary(loc, f.Review),
 	}
 	if len(enr.Description) > 0 {
 		d.Description = enr.Description

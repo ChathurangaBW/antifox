@@ -163,6 +163,12 @@ export type FindingState = "confirmed" | "dismissed";
 export type HintState = "active" | "consumed";
 export type ExploreRel = "spawns" | "derived_from" | "yields" | "proves";
 
+export interface TaskGoalOutcome {
+  id: string;
+  text: string;
+  state: string;
+}
+
 export interface TaskNode {
   id: string;
   type: ExploreKind;
@@ -179,6 +185,7 @@ export type Severity = "critical" | "high" | "medium" | "low";
 export interface Finding {
   id: string;
   node_id?: string;
+  primary_node_id?: string;
   vulnclass: string;
   severity: Severity;
   summary: string;
@@ -207,6 +214,20 @@ export type VerificationStatus = "verified" | "unverified" | "not_assessed";
 export type FindingStatus = "open" | "confirmed" | "fixed" | "false_positive" | "ignored";
 
 // Full structured enrichment (AI Analysis + human edits) for one finding.
+export type FindingReviewVerdict = "confirmed" | "not_confirmed" | "fix_confirmed" | "fix_inconclusive";
+
+export interface FindingReviewHistory {
+  evidence_version: string;
+  reviews: {
+    id: string;
+    evidence_version: string;
+    reviewer: string;
+    verdict: FindingReviewVerdict;
+    note: string;
+    created_at: string;
+  }[];
+}
+
 export interface Enrichment {
   node_id: string;
   name: string;
@@ -887,4 +908,20 @@ export interface KnowledgeLog {
   top_k: number;
   hits: number;
   created_at: string;
+}
+export interface ScannerEvidencePage {
+  items: {
+    id: string;
+    run: string;
+    tool: "nuclei" | "httpx";
+    version: string;
+    revision: string;
+    target: string;
+    template: string;
+    group_id: string;
+    imported_at: string;
+  }[];
+  next: string;
+  can_import: boolean;
+  can_manage: boolean;
 }

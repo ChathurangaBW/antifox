@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -45,6 +46,11 @@ func BuildMarkdown(ctx context.Context, pg *db.DB, in *GenInput) (string, map[st
 			L("Total", "Total", "total"), crit+high+med+low))
 	b.WriteString("\n---\n\n")
 
+	writeMarkdownGoalOutcomes(&b, doc.GoalOutcomes)
+	if doc.ObservationSummary != "" {
+		b.WriteString(doc.ObservationSummary + "\n\n")
+	}
+
 	s1 := L("Vulnerability Description", "Vulnerability Description", "Description")
 	s3 := L("Affected Module", "Affected Module", "Module")
 	s4 := L("Testing Process", "Testing Process", "Testing Process")
@@ -73,6 +79,9 @@ func BuildMarkdown(ctx context.Context, pg *db.DB, in *GenInput) (string, map[st
 			b.WriteString("| **" + tTarget + "** | " + mdCell(nz(v.Target, v.URL)) + " |\n")
 			b.WriteString("| **" + tRisk + "** | **" + v.Severity + "** |\n")
 			b.WriteString("| **" + tDate + "** | " + v.FoundDate + " |\n\n")
+			if v.Review != "" {
+				b.WriteString(mdPlainText(v.Review) + "\n\n")
+			}
 			// 1. Hole Description
 			b.WriteString("**1. " + s1 + "**\n\n")
 			for _, p := range v.Description {
@@ -172,6 +181,28 @@ func fileExists(p string) bool {
 	}
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+var mdGoalText = strings.NewReplacer(
+	`\`, `\\`, "[", `\[`, "]", `\]`, "*", `\*`, "_", `\_`, "`", "\\`", "~", `\~`,
+)
+
+func writeMarkdownGoalOutcomes(b *strings.Builder, goals *goalSection) {
+	if goals == nil {
+		return
+	}
+	b.WriteString("## " + goals.Title + "\n\n")
+	for _, note := range goals.Notes {
+		b.WriteString(note + "\n\n")
+	}
+	for _, row := range goals.Rows {
+		b.WriteString("- **" + row.Outcome + "** — " + mdPlainText(row.Text) + "\n")
+	}
+	b.WriteString("\n")
+}
+
+func mdPlainText(text string) string {
+	return mdGoalText.Replace(html.EscapeString(strings.Join(strings.Fields(text), " ")))
 }
 
 // mdCell The cell in the converted table will break markdown table.

@@ -2,6 +2,12 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.9 "Careful Caracal"
+
+- **Scanner evidence in Task Overview:** import saved Nuclei and httpx JSONL exports (up to 4 MiB). Inspect the original record as text and compare observations across run IDs. Nuclei matches remain pending review; httpx records describe endpoints. Imports never start a scanner or mark a finding fixed.
+- **Task-specific access:** administrators can grant or revoke a user's access to scanner evidence from Task Overview. Granted users still need task read permission to view evidence and task write permission to import it. This access applies to scanner evidence only.
+- **Retry safely:** use the same run ID to retry an import. Identical records are skipped; later runs remain separate. A malformed line rolls back the whole import.
+
 ## v2.1.8 "Corsac"
 
 Stay signed in, safer authorization, honest telemetry, and an English proxy page.

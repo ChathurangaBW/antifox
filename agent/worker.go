@@ -38,6 +38,8 @@ type WebSearchOpts struct {
 }
 
 type Worker struct {
+	requireProcessIsolation bool
+
 	prov        llm.Provider
 	model       string
 	workDir     string
@@ -67,6 +69,11 @@ type Worker struct {
 func (w *Worker) SetRunTimeout(run time.Duration) {
 	w.runTimeout = run
 }
+
+// RequireProcessIsolation is set by the host before Execute in a deployment
+// that supplies a per-engagement subprocess boundary in the run context.
+// It does not isolate Go tools executing inside the controller process.
+func (w *Worker) RequireProcessIsolation() { w.requireProcessIsolation = true }
 
 // settleHardGrace is how far past the soft wall-clock budget (runTimeout) the hard
 // ctx deadline sits — a backstop for a hung turn; the soft budget handles the
@@ -220,6 +227,14 @@ func renderWorkerGraphOverview(data map[string]any) string {
 // explored but persisted nothing isn't mistaken for done, and the engine can log
 // facts/assets/findings separately instead of lumping them under "facts").
 func (w *Worker) Execute(ctx context.Context, name string, taskID int64, as *db.AssetStore, ts *db.ExplorationStore, intent *db.Node, hooks harness.HookRunner, emit func(db.Activity), enr EnrichTrigger) (harness.TerminalReason, WriteCounts, error) {
+	if isolation := actool.ProcessIsolationFrom(ctx); w.requireProcessIsolation || isolation != nil {
+		if err := isolation.ValidateWorkspace(w.workDir); err != nil {
+			return harness.ReasonHookStopped, WriteCounts{}, err
+		}
+		if w.proxyAddr != "" {
+			return harness.ReasonHookStopped, WriteCounts{}, fmt.Errorf("worker startup refused: the configured recorder is outside the process isolation boundary")
+		}
+	}
 	tsx := NewToolSet(ts, name)
 	tsx.SetTaskID(taskID)
 	tsx.SetTrafficResolver(w.trafficResolver)

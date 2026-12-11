@@ -640,6 +640,8 @@ def build_ch1(doc, data, meta):
     sr = data.get('summary', {}).get('service_result')
     if sr:
         add_body_text(doc, sr)
+    if data.get('observation_summary'):
+        add_body_text(doc, data['observation_summary'])
     systems = data.get('summary', {}).get('systems', [])
     if systems:
         add_caption(doc, L(meta, "tbl_service"))
@@ -662,6 +664,13 @@ def build_ch1(doc, data, meta):
         C = WD_ALIGN_PARAGRAPH.CENTER
         build_table(doc, L(meta, "hdr_remediation"), rows, [1.2, 8.0, 2.5, 3.0],
                     col_aligns=[C, WD_ALIGN_PARAGRAPH.LEFT, C, WD_ALIGN_PARAGRAPH.LEFT])
+    goals = data.get('goal_outcomes')
+    if goals:
+        add_heading(doc, goals['title'], 2)
+        for note in goals.get('notes', []):
+            add_body_text(doc, note)
+        for row in goals.get('rows', []):
+            add_body_text(doc, f"{row['outcome']} — {row['text']}")
     add_page_break(doc)
 
 
@@ -699,9 +708,11 @@ def build_checklist(doc, checklist, meta):
                       align=WD_ALIGN_PARAGRAPH.CENTER, shade=HEADER_SHADE)
     repeat_header(t)
     for i, item in enumerate(checklist, 1):
-        # Go emits a stable "pass" | "fail" token; localize the display here.
-        hit = item.get('result') == 'fail'
+        result = item.get('result')
+        hit = result == 'fail'
         result_txt = L(meta, "chk_fail") if hit else L(meta, "chk_pass")
+        if result == 'not_recorded':
+            result_txt = {"zh-CN": "未记录", "zh-TW": "未記錄"}.get(meta.get('locale'), "Not recorded")
         set_cell_text(t.rows[i].cells[0], item.get('category', ''), size_pt=9, align=WD_ALIGN_PARAGRAPH.LEFT)
         set_cell_text(t.rows[i].cells[1], item.get('name', ''), size_pt=9, bold=hit, align=WD_ALIGN_PARAGRAPH.LEFT)
         set_cell_text(t.rows[i].cells[2], item.get('desc', ''), size_pt=9, align=WD_ALIGN_PARAGRAPH.LEFT)
@@ -752,6 +763,8 @@ def build_vuln(doc, v, meta):
     cvss = v.get('cvss_score')
     add_heading(doc, vuln_heading_text(meta, v.get('sec_no', ''), v.get('title', ''), sev, cvss), 3)
     add_vuln_info_table(doc, meta, v.get('target', ''), sev, v.get('found_date', ''))
+    if v.get('review'):
+        add_body_text(doc, v['review'])
 
     # 1. finding description
     add_paragraph(doc, L(meta, "sub_desc"), font=UI_FONT, size_pt=11, bold=True, space_before=6, space_after=2)

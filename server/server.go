@@ -647,6 +647,11 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/exploration/frontier", s.frontier)
 	mux.HandleFunc("GET /api/exploration/findings", s.findings)
+	mux.HandleFunc("GET /api/tasks/{id}/goals", s.taskGoalOutcomes)
+	mux.HandleFunc("GET /api/tasks/{id}/scanner-evidence", s.scannerEvidence)
+	mux.HandleFunc("POST /api/tasks/{id}/scanner-evidence", s.importScannerEvidence)
+	mux.HandleFunc("GET /api/tasks/{id}/scanner-evidence/{record}", s.scannerEvidenceRaw)
+	mux.HandleFunc("PUT /api/tasks/{id}/scanner-reviewers/{user}", s.setScannerReviewer)
 	mux.HandleFunc("GET /api/exploration/intents", s.intents)
 	mux.HandleFunc("GET /api/exploration/graph", s.explorationGraph)
 	mux.HandleFunc("GET /api/exploration/activity", s.activity)
@@ -702,6 +707,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/findings/{id}/enrich", s.findingEnrich)
 	mux.HandleFunc("GET /api/findings/{id}/enrich/status", s.findingEnrichStatus)
 	mux.HandleFunc("PUT /api/findings/{id}", s.findingUpdate)
+	mux.HandleFunc("GET /api/findings/{id}/reviews", s.findingReviews)
+	mux.HandleFunc("POST /api/findings/{id}/reviews", s.recordFindingReview)
+	mux.HandleFunc("PUT /api/findings/{id}/group", s.setFindingGroup)
 	// Gap evidence cut-off (discovery page)/Report/MD Common)
 	mux.HandleFunc("POST /api/findings/{id}/evidence", s.uploadFindingEvidence)
 	mux.HandleFunc("GET /api/findings/{id}/evidence", s.listFindingEvidence)
@@ -1453,8 +1461,12 @@ func (s *Server) mergeEnrichmentSummary(dtos []FindingDTO) []FindingDTO {
 	evCount := s.m.pg.CountFindingEvidence(ids)
 	trCount := s.m.pg.CountFindingTraffic(ids)
 	ver, _ := s.m.pg.FindingVerifications(ids)
+	primary, _ := s.m.pg.FindingPrimaries(ids)
 	for i := range dtos {
 		n, _ := strconv.ParseInt(dtos[i].NodeID, 10, 64)
+		if id := primary[n]; id != 0 {
+			dtos[i].PrimaryNodeID = i64s(id)
+		}
 		if v, ok := ver[n]; ok {
 			dtos[i].VerificationStatus, dtos[i].VerificationNote, dtos[i].POELevel = v.Status, v.Note, v.POELevel
 		}
@@ -2302,7 +2314,7 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	}
 	md := report.Markdown(report.Input{
 		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
-		AssetCounts: counts, Findings: findings,
+		AssetCounts: counts, Findings: findings, Goals: snapshotTaskGoals(t),
 	})
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.WriteHeader(200)

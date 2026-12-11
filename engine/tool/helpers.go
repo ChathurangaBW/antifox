@@ -2,7 +2,6 @@ package tool
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -51,7 +50,7 @@ func Capture(tc *ToolContext, s string) string {
 		return s
 	}
 	if tc != nil && tc.OutputDir != "" {
-		if path, err := spillOutput(tc.OutputDir, s); err == nil {
+		if path, err := spillOutput(tc.OutputDir, s, tc.Isolation); err == nil {
 			lines := strings.Count(s, "\n") + 1
 			return cutHead(s, max) + fmt.Sprintf(
 				"\n\n... <persisted-output>[Output too large: full %d bytes / %d lines.Full output saved to  %s </persisted-output>",
@@ -87,7 +86,7 @@ func CaptureOnce(tc *ToolContext, s string) string {
 	return Capture(tc, s)
 }
 
-func spillOutput(dir, s string) (string, error) {
+func spillOutput(dir, s string, isolation *ProcessIsolation) (string, error) {
 	// Resolve the directory first: the returned pointer is what the model will
 	// read, so it must not depend on anyone's current working directory.
 	//
@@ -101,16 +100,20 @@ func spillOutput(dir, s string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	files, name, err := openScopedFiles(isolation, abs)
+	if err != nil {
+		return "", err
+	}
+	defer files.close()
 	// Spilled output can hold secrets (env dumps, tokens in logs): owner-only.
-	if err := os.MkdirAll(abs, 0o700); err != nil {
+	if err := files.mkdirAll(name, 0o700); err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("output-%d-%d.txt", time.Now().Unix(), spillSeq.Add(1))
-	path := filepath.Join(abs, name)
-	if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+	path := filepath.Join(name, fmt.Sprintf("output-%d-%d.txt", time.Now().Unix(), spillSeq.Add(1)))
+	if err := files.writeFile(path, []byte(s), 0o600); err != nil {
 		return "", err
 	}
-	return path, nil
+	return files.displayPath(path), nil
 }
 
 // resolvePath joins a relative path against the working directory.

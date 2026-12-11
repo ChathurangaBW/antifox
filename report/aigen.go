@@ -24,6 +24,9 @@ import (
 // complete runs one system+user → text completion on the active LLM profile.
 // Returns an error when no profile is configured (caller falls back to skeleton).
 func complete(ctx context.Context, pg *db.DB, system, user string, maxTokens int) (string, error) {
+	if pg == nil {
+		return "", fmt.Errorf("no active LLM profile")
+	}
 	// Report/The role of eutrophication can be bound to a given LLM(Role division)——Unbound is activated with a global approach. It's a much stronger model.
 	// (Like Claude)I'm not moving. agent The model.
 	p, err := pg.ReportRoleProfile()

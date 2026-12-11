@@ -27,6 +27,8 @@ type ToolContext struct {
 	// (full content preserved) instead of being discarded by truncation; the
 	// tool returns a head + a pointer to the file. Empty disables spilling.
 	OutputDir string
+	// Isolation confines controller-side writes when output exceeds the limit.
+	Isolation *ProcessIsolation
 	// Emit reports progress; may be nil. Safe to call from the tool goroutine.
 	Emit func(ProgressInfo)
 	// Tasks is the background-task manager for this session; may be nil (background
@@ -134,6 +136,11 @@ func (t *builtTool) CheckPermissions(ctx context.Context, in json.RawMessage, pc
 }
 
 func (t *builtTool) Call(ctx context.Context, in json.RawMessage, tc *ToolContext) (Result, error) {
+	if isolation := ProcessIsolationFrom(ctx); isolation != nil && tc != nil && tc.Isolation != isolation {
+		copy := *tc
+		copy.Isolation = isolation
+		tc = &copy
+	}
 	return t.spec.Run(ctx, in, tc)
 }
 

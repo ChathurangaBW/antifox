@@ -38,6 +38,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (path === "/tasks" && m === "POST")
     return { ...D.tasks[0], id: "t-new", description: String(b.description ?? "New Task"), goal: String(b.goal ?? ""), status: "created" };
   if (seg[0] === "tasks" && seg.length === 2 && m === "DELETE") return { deleted: 1 };
+  if (seg[0] === "tasks" && seg[2] === "goals" && m === "GET") return [];
+  if (seg[0] === "findings" && seg[2] === "reviews" && m === "GET") return { evidence_version: "0".repeat(64), reviews: [] };
   if (seg[0] === "tasks" && seg[2] === "control") return { id: seg[1], paused: b.action === "pause" };
   if (seg[0] === "tasks" && seg[2] === "chat" && seg[3] === "stop") return { status: "stopped" };
   if (path === "/active") return { active: String(b.id ?? D.ACTIVE_TASK) };

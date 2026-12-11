@@ -4,18 +4,20 @@ package report
 // the keys the Python builder reads.
 
 type reportDoc struct {
-	Meta             docMeta        `json:"meta"`
-	Personnel        []person       `json:"personnel"`
-	MethodologyIntro string         `json:"methodology_intro"`
-	Methodology      []nameDesc     `json:"methodology"`
-	Checklist        []checkRow     `json:"checklist"`
-	Tools            []nameDesc     `json:"tools"`
-	Standards        []string       `json:"standards"`
-	Summary          summarySection `json:"summary"`
-	FindingsIntro    string         `json:"findings_intro"`
-	VulnList         []vulnListRow  `json:"vuln_list"`
-	SystemsDetail    []systemDetail `json:"systems_detail"`
-	OverallConcl     string         `json:"overall_conclusion"`
+	Meta               docMeta        `json:"meta"`
+	Personnel          []person       `json:"personnel"`
+	MethodologyIntro   string         `json:"methodology_intro"`
+	Methodology        []nameDesc     `json:"methodology"`
+	Checklist          []checkRow     `json:"checklist"`
+	Tools              []nameDesc     `json:"tools"`
+	Standards          []string       `json:"standards"`
+	Summary            summarySection `json:"summary"`
+	GoalOutcomes       *goalSection   `json:"goal_outcomes,omitempty"`
+	ObservationSummary string         `json:"observation_summary,omitempty"`
+	FindingsIntro      string         `json:"findings_intro"`
+	VulnList           []vulnListRow  `json:"vuln_list"`
+	SystemsDetail      []systemDetail `json:"systems_detail"`
+	OverallConcl       string         `json:"overall_conclusion"`
 }
 
 type docMeta struct {
@@ -101,6 +103,7 @@ type vulnDetail struct {
 	RiskAnalysis []string          `json:"risk_analysis"`
 	Remediation  []string          `json:"remediation"`
 	FixStatus    string            `json:"fix_status"`
+	Review       string            `json:"review,omitempty"`
 }
 
 type procBlock struct {

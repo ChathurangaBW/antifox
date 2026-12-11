@@ -168,6 +168,7 @@ func (s *Server) buildReportInput(t *Task, q map[string][]string) *report.GenInp
 
 	nodes, _ := t.Store.ListByKind(db.KindFinding, 500)
 	findings := make([]report.FindingInput, 0, len(nodes))
+	var findingNodeIDs []int64
 	for _, n := range nodes {
 		if idFilter != nil && !idFilter[n.ID] {
 			continue
@@ -188,6 +189,7 @@ func (s *Server) buildReportInput(t *Task, q map[string][]string) *report.GenInp
 			PoC: p.Evidence.PoC, CreatedAt: n.CreatedAt,
 			Reproduction: p.Reproduction, // authoritative test_process — rendered verbatim, AI skips rebuild
 		}
+		fi.Review, _ = s.m.pg.FindingReviewHistory(n.ID)
 		// Reuse persisted enrichment (from the findings page "AI Analysis") so the report
 		// is consistent with what the user reviewed and skips a redundant LLM call.
 		if enr, _ := s.m.pg.GetFindingEnrichment(n.ID); enr != nil {
@@ -205,6 +207,19 @@ func (s *Server) buildReportInput(t *Task, q map[string][]string) *report.GenInp
 			fi.Transcript = s.m.pg.FindingSourceTranscript(n.ID, 40000)
 		}
 		findings = append(findings, fi)
+		findingNodeIDs = append(findingNodeIDs, n.ID)
+	}
+	var issueGroups *int
+	if primary, err := s.m.pg.FindingPrimaries(findingNodeIDs); err == nil {
+		groups := make(map[int64]struct{}, len(findingNodeIDs))
+		for _, id := range findingNodeIDs {
+			if root := primary[id]; root != 0 {
+				id = root
+			}
+			groups[id] = struct{}{}
+		}
+		count := len(groups)
+		issueGroups = &count
 	}
 	counts := map[string]int{}
 	if a := s.m.Assets(); a != nil {
@@ -264,6 +279,8 @@ func (s *Server) buildReportInput(t *Task, q map[string][]string) *report.GenInp
 		LogoPath:    logoPath,
 		Personnel:   personnel,
 		Findings:    findings,
+		Goals:       snapshotTaskGoals(t),
+		IssueGroups: issueGroups,
 		AssetCounts: counts,
 		SkillDir:    s.skillDir,
 		DataDir:     s.dataDir, // Internal desensitization for client reporting scratch Path

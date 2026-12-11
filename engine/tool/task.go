@@ -130,7 +130,8 @@ type SpawnSpec struct {
 	WorkingDir  string
 	// Env holds extra "KEY=VALUE" entries layered onto the process environment for
 	// this command (see ToolContext.Env). Empty still applies nonInteractiveEnv.
-	Env []string
+	Env       []string
+	Isolation *ProcessIsolation
 }
 
 // nonInteractiveEnv are defaults every spawned shell gets, whether or not the
@@ -285,6 +286,11 @@ func (m *Manager) Spawn(spec SpawnSpec) (*Task, error) {
 	cmd.Dir = spec.WorkingDir
 	if env := withEnv(spec.Env); env != nil {
 		cmd.Env = env
+	}
+	if err := spec.Isolation.PrepareProcess(cmd); err != nil {
+		_ = f.Close()
+		_ = os.Remove(outPath)
+		return nil, fmt.Errorf("worker isolation: %w", err)
 	}
 	cmd.Stdout = f
 	cmd.Stderr = f

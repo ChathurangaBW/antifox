@@ -262,6 +262,22 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '';  -- Re
 -- Task export agent selection:''=Follow Global(I'll go with the agency.) | 'direct'=Force Direct Company | 'proxy'=Go global agent.
 -- Task Run/Set on Activation MITM Upstream(Hide Source IP).
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS egress TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS task_scan_observations (
+    id BIGSERIAL PRIMARY KEY,
+    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    run TEXT NOT NULL,
+    tool TEXT NOT NULL CHECK (tool IN ('nuclei', 'httpx')),
+    version TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    target TEXT NOT NULL,
+    template TEXT NOT NULL,
+    group_id TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    raw TEXT NOT NULL,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (task_id, run, tool, digest)
+);
+CREATE INDEX IF NOT EXISTS idx_task_scan_page ON task_scan_observations(task_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_tasks_alive  ON tasks(created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)          WHERE deleted_at IS NULL;
 DROP TRIGGER IF EXISTS trg_tasks_upd ON tasks;
@@ -622,6 +638,12 @@ CREATE TABLE IF NOT EXISTS rbac_role_permissions (
     PRIMARY KEY (role_id, permission_key)
 );
 
+CREATE TABLE IF NOT EXISTS task_scan_reviewers (
+    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES rbac_users(id) ON DELETE CASCADE,
+    PRIMARY KEY (task_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS rbac_user_roles (
     user_id TEXT NOT NULL REFERENCES rbac_users(id) ON DELETE CASCADE,
     role_id TEXT NOT NULL REFERENCES rbac_roles(id) ON DELETE CASCADE,
@@ -693,6 +715,27 @@ CREATE TABLE IF NOT EXISTS finding_traffic (
     PRIMARY KEY (node_id, exchange_id)
 );
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_node ON finding_traffic(node_id);
+
+-- Reviewer decisions are append-only and tied to the recorded evidence version.
+CREATE TABLE IF NOT EXISTS finding_reviews (
+    id               BIGSERIAL PRIMARY KEY,
+    finding_id       BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    evidence_version TEXT NOT NULL,
+    evidence_refs    JSONB NOT NULL,
+    reviewer_id      TEXT NOT NULL,
+    reviewer         TEXT NOT NULL,
+    verdict          TEXT NOT NULL CHECK (verdict IN ('confirmed', 'not_confirmed', 'fix_confirmed', 'fix_inconclusive')),
+    note             TEXT NOT NULL DEFAULT '',
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_finding_reviews_history ON finding_reviews(finding_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS finding_duplicate_links (
+    node_id         BIGINT PRIMARY KEY REFERENCES exploration_nodes(id) ON DELETE CASCADE,
+    primary_node_id BIGINT NOT NULL REFERENCES exploration_nodes(id) ON DELETE CASCADE,
+    CHECK (node_id <> primary_node_id)
+);
+CREATE INDEX IF NOT EXISTS idx_finding_duplicate_primary ON finding_duplicate_links(primary_node_id);
 
 -- §Q Reporting management: organizational reporting settings(Single cases) + List of reports generated.
 CREATE TABLE IF NOT EXISTS report_settings (

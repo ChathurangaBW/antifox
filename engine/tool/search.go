@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -35,7 +34,7 @@ func NewGlob() CoreTool {
 	})
 }
 
-func runGlob(_ context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+func runGlob(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
 	var in struct {
 		Pattern string `json:"pattern"`
 		Path    string `json:"path"`
@@ -43,19 +42,25 @@ func runGlob(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	if err := json.Unmarshal(input, &in); err != nil {
 		return Result{}, err
 	}
-	root := tc.WorkingDir
-	if in.Path != "" {
-		root = resolvePath(tc, in.Path)
+	files, root, err := openWorkspaceFiles(ctx, tc, in.Path)
+	if err != nil {
+		return Errorf(err.Error()), nil
 	}
+	defer files.close()
 	if root == "" {
 		root = "."
+	}
+	if files.root != nil {
+		if _, err := files.stat(root); err != nil {
+			return Errorf(fmt.Sprintf("Error: %v", err)), nil
+		}
 	}
 	type match struct {
 		path string
 		mod  int64
 	}
 	var matches []match
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	_ = files.walkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -74,7 +79,7 @@ func runGlob(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 			if info, e := d.Info(); e == nil {
 				mod = info.ModTime().UnixNano()
 			}
-			matches = append(matches, match{p, mod})
+			matches = append(matches, match{files.displayPath(p), mod})
 		}
 		return nil
 	})
@@ -166,7 +171,7 @@ func NewGrep() CoreTool {
 	})
 }
 
-func runGrep(_ context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+func runGrep(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
 	var in struct {
 		Pattern    string `json:"pattern"`
 		Path       string `json:"path"`
@@ -205,10 +210,11 @@ func runGrep(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	if err != nil {
 		return Errorf(fmt.Sprintf("Error: invalid regex: %v", err)), nil
 	}
-	root := tc.WorkingDir
-	if in.Path != "" {
-		root = resolvePath(tc, in.Path)
+	files, root, err := openWorkspaceFiles(ctx, tc, in.Path)
+	if err != nil {
+		return Errorf(err.Error()), nil
 	}
+	defer files.close()
 	if root == "" {
 		root = "."
 	}
@@ -222,30 +228,32 @@ func runGrep(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	}
 
 	// Prefer the ripgrep binary when available; fall back to the Go walk below.
-	if rg := RipgrepPath(); rg != "" {
-		if res, ok := runWithRipgrep(rg, ripgrepReq{
-			pattern: in.Pattern, glob: in.Glob, typ: in.Type, mode: mode,
-			ignoreCase: in.IgnoreCase, multiline: in.Multiline, showLines: showLines,
-			before: before, after: after, root: root, headLimit: in.HeadLimit, offset: in.Offset,
-		}, tc); ok {
-			return res, nil
+	if files.root == nil {
+		if rg := RipgrepPath(); rg != "" {
+			if res, ok := runWithRipgrep(rg, ripgrepReq{
+				pattern: in.Pattern, glob: in.Glob, typ: in.Type, mode: mode,
+				ignoreCase: in.IgnoreCase, multiline: in.Multiline, showLines: showLines,
+				before: before, after: after, root: root, headLimit: in.HeadLimit, offset: in.Offset,
+			}, tc); ok {
+				return res, nil
+			}
 		}
 	}
 
 	typeGlobs := rgTypeGlobs(in.Type)
 	var results []grepHit
 	scan := func(p, base string) {
-		fh := scanFile(p, base, re, mode, showLines, in.Multiline, before, after)
+		fh := scanFile(files, p, base, re, mode, showLines, in.Multiline, before, after)
 		if fh != nil {
 			results = append(results, *fh)
 		}
 	}
-	info, statErr := os.Stat(root)
+	info, statErr := files.stat(root)
 	if statErr != nil {
 		return Errorf(fmt.Sprintf("Error: %v", statErr)), nil
 	}
 	if info.IsDir() {
-		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		_ = files.walkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}
@@ -379,8 +387,8 @@ type grepHit struct {
 	count int
 }
 
-func scanFile(path, base string, re *regexp.Regexp, mode string, showLines, multiline bool, before, after int) *grepHit {
-	data, err := os.ReadFile(path)
+func scanFile(files workspaceFiles, path, base string, re *regexp.Regexp, mode string, showLines, multiline bool, before, after int) *grepHit {
+	data, err := files.readFile(path)
 	if err != nil || isBinary(data) {
 		return nil
 	}

@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+
+	"antifox/engine/tool"
 )
 
 // stdioCloser shuts down a spawned MCP server process and its pipes.
@@ -36,6 +38,9 @@ func NewStdioClient(ctx context.Context, server, command string, env map[string]
 		for k, v := range env {
 			cmd.Env = append(cmd.Env, k+"="+v)
 		}
+	}
+	if err := tool.ProcessIsolationFrom(ctx).PrepareProcess(cmd); err != nil {
+		return nil, err
 	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

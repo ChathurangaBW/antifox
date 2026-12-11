@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -34,7 +33,7 @@ func NewRead() CoreTool {
 
 const maxLineLen = 2000
 
-func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+func runRead(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
 	var in struct {
 		FilePath string `json:"file_path"`
 		Offset   int    `json:"offset"`
@@ -43,15 +42,19 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	if err := json.Unmarshal(input, &in); err != nil {
 		return Result{}, err
 	}
-	path := resolvePath(tc, in.FilePath)
-	info, err := os.Stat(path)
+	files, path, err := openWorkspaceFiles(ctx, tc, in.FilePath)
+	if err != nil {
+		return Errorf(err.Error()), nil
+	}
+	defer files.close()
+	info, err := files.stat(path)
 	if err != nil {
 		return Errorf(fmt.Sprintf("Error reading %s: %v", in.FilePath, err)), nil
 	}
 	if info.IsDir() {
 		return Errorf(fmt.Sprintf("Error: %s is a directory, not a file. Use LS or Glob to list its contents.", in.FilePath)), nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := files.readFile(path)
 	if err != nil {
 		return Errorf(fmt.Sprintf("Error reading %s: %v", in.FilePath, err)), nil
 	}
@@ -160,7 +163,7 @@ func NewWrite() CoreTool {
 	})
 }
 
-func runWrite(_ context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+func runWrite(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
 	var in struct {
 		FilePath string `json:"file_path"`
 		Content  string `json:"content"`
@@ -168,20 +171,24 @@ func runWrite(_ context.Context, input json.RawMessage, tc *ToolContext) (Result
 	if err := json.Unmarshal(input, &in); err != nil {
 		return Result{}, err
 	}
-	path := resolvePath(tc, in.FilePath)
+	files, path, err := openWorkspaceFiles(ctx, tc, in.FilePath)
+	if err != nil {
+		return Errorf(err.Error()), nil
+	}
+	defer files.close()
 	existed := false
-	if info, err := os.Stat(path); err == nil {
+	if info, err := files.stat(path); err == nil {
 		if info.IsDir() {
 			return Errorf(fmt.Sprintf("Error: %s is an existing directory, not a file.", in.FilePath)), nil
 		}
 		existed = true
 	}
 	if dir := filepath.Dir(path); dir != "" {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := files.mkdirAll(dir, 0o755); err != nil {
 			return Errorf(fmt.Sprintf("Error creating directory: %v", err)), nil
 		}
 	}
-	if err := os.WriteFile(path, []byte(in.Content), 0o644); err != nil {
+	if err := files.writeFile(path, []byte(in.Content), 0o644); err != nil {
 		return Errorf(fmt.Sprintf("Error writing %s: %v", in.FilePath, err)), nil
 	}
 	verb := "Created"
@@ -211,7 +218,7 @@ func NewEdit() CoreTool {
 	})
 }
 
-func runEdit(_ context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+func runEdit(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
 	var in struct {
 		FilePath   string `json:"file_path"`
 		OldString  string `json:"old_string"`
@@ -224,8 +231,12 @@ func runEdit(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	if in.OldString == in.NewString {
 		return Errorf("Error: old_string and new_string are identical"), nil
 	}
-	path := resolvePath(tc, in.FilePath)
-	data, err := os.ReadFile(path)
+	files, path, err := openWorkspaceFiles(ctx, tc, in.FilePath)
+	if err != nil {
+		return Errorf(err.Error()), nil
+	}
+	defer files.close()
+	data, err := files.readFile(path)
 	if err != nil {
 		return Errorf(fmt.Sprintf("Error reading %s: %v", in.FilePath, err)), nil
 	}
@@ -243,7 +254,7 @@ func runEdit(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	} else {
 		updated = strings.Replace(content, in.OldString, in.NewString, 1)
 	}
-	if err := os.WriteFile(path, []byte(updated), 0o644); err != nil {
+	if err := files.writeFile(path, []byte(updated), 0o644); err != nil {
 		return Errorf(fmt.Sprintf("Error writing %s: %v", in.FilePath, err)), nil
 	}
 	return Text(fmt.Sprintf("Edited %s (%d replacement(s))", in.FilePath, count)), nil

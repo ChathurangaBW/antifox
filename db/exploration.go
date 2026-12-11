@@ -278,6 +278,15 @@ WHERE exploration_id=$1 AND kind=$2 ORDER BY id DESC LIMIT $3`, s.expID, kind, l
 	return scanNodes(rows)
 }
 
+func (s *ExplorationStore) HasInterruptedWork() (bool, error) {
+	var interrupted bool
+	err := s.db.QueryRow(`SELECT EXISTS (
+		SELECT 1 FROM exploration_nodes
+		WHERE exploration_id=$1 AND kind=$2 AND state IN ('blocked', 'exhausted')
+	)`, s.expID, KindIntent).Scan(&interrupted)
+	return interrupted, err
+}
+
 // GetNode returns one node of this exploration by id (nil, nil if not found).
 func (s *ExplorationStore) GetNode(id int64) (*Node, error) {
 	n, err := scanNode(s.db.QueryRow(`SELECT `+nodeCols+` FROM exploration_nodes WHERE id=$1 AND exploration_id=$2`, id, s.expID))
