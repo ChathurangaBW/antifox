@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"antifox/db"
@@ -235,6 +236,67 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 		}
 	}
 	t.Log("numeric literals dedupe by exact text (992/993, 1e999/1e9999, 1.0/1.00)")
+
+	// Naabu numeric parity: extra numeric fields dedupe by literal text,
+	// and non-integer port literals are rejected like the CLI.
+	for _, tc := range []struct {
+		body     string
+		inserted string
+		status   int
+	}{
+		{`{"ip":"192.0.2.1","port":443,"n":9007199254740992.0}`, `"inserted":1`, http.StatusOK},
+		{`{"ip":"192.0.2.1","port":443,"n":9007199254740993.0}`, `"inserted":1`, http.StatusOK},
+		{`{"ip":"192.0.2.1","port":443,"n":9007199254740993.0}`, `"inserted":0`, http.StatusOK},
+		{`{"ip":"192.0.2.1","port":443.0}`, "", http.StatusBadRequest},
+		{`{"ip":"192.0.2.1","port":1e2}`, "", http.StatusBadRequest},
+	} {
+		result := request("POST", own+evidence+"?tool=naabu&run=precision", reviewer, tc.body, tc.status)
+		if tc.inserted != "" && !strings.Contains(result, tc.inserted) {
+			t.Fatalf("naabu record %s: unexpected import result: %s", tc.body, result)
+		}
+	}
+	t.Log("naabu numeric precision + non-integer port rejection verified")
+
+	// Parallel precision imports: concurrent identical batches must insert
+	// each distinct literal exactly once (per-task lock serializes).
+	{
+		const workers = 4
+		type outcome struct {
+			status   int
+			inserted int
+		}
+		outcomes := make(chan outcome, workers)
+		var wg sync.WaitGroup
+		batch := "{\"cve_id\":\"CVE-PARALLEL\",\"n\":9007199254740992.0}\n{\"cve_id\":\"CVE-PARALLEL\",\"n\":9007199254740993.0}\n"
+		for i := 0; i < workers; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				r := httptest.NewRequest("POST", own+evidence+"?tool=cvemap&run=parallel", strings.NewReader(batch))
+				r.Header.Set("Authorization", "Bearer "+reviewer)
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				var parsed struct {
+					Inserted int `json:"inserted"`
+				}
+				_ = json.Unmarshal(w.Body.Bytes(), &parsed)
+				outcomes <- outcome{status: w.Code, inserted: parsed.Inserted}
+			}()
+		}
+		wg.Wait()
+		close(outcomes)
+		totalInserted := 0
+		for o := range outcomes {
+			if o.status != http.StatusOK {
+				t.Fatalf("parallel import returned HTTP %d", o.status)
+			}
+			totalInserted += o.inserted
+		}
+		if totalInserted != 2 {
+			t.Fatalf("parallel imports inserted %d records total, want exactly 2 distinct literals", totalInserted)
+		}
+		t.Log("parallel precision imports inserted each distinct literal exactly once")
+	}
 
 	// Pagination regression: cursor paging must walk numeric IDs descending
 	// with no repeats and no gaps (the text-ordered variant broke at id 100).
