@@ -3,8 +3,53 @@ package db
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
+
+func TestDisabledSkillSurvivesSeed(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	a, err := d.GetAgentByKey("worker")
+	if err != nil || a == nil {
+		t.Fatalf("worker: %v", err)
+	}
+	original, err := d.AgentSkillNames(a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := d.SetAgentSkillVisibility(a.ID, original); err != nil {
+			t.Error(err)
+		}
+	}()
+	const name = "api-recon"
+	check := func(want bool) {
+		t.Helper()
+		if err := d.seedBuiltinSkillVisibility(); err != nil {
+			t.Fatal(err)
+		}
+		names, err := d.AgentSkillNames(a.ID)
+		if err != nil || slices.Contains(names, name) != want {
+			t.Fatalf("after seed: want %s visible=%t, got %v, err=%v", name, want, names, err)
+		}
+	}
+	if err := d.ToggleSkillVisibility(a.ID, name, false); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	if err := d.ToggleSkillVisibility(a.ID, name, true); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	if err := d.SetAgentSkillVisibility(a.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+}
 
 // TestBundledToolSkillsBindToWorker guards the default visibility of the
 // bundled tool skills. Installing the skill files alone is not enough: agents
