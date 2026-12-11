@@ -7,24 +7,38 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
 	"antifox/db"
 )
 
-func TestScannerEvidenceHTTP(t *testing.T) {
-	dsn := os.Getenv("ANTIFOX_SCANNER_TEST_DSN")
-	if dsn == "" {
-		// CI sets ANTIFOX_PG_DSN to a disposable antifox_test database; accept it
-		// only when the database name clearly looks disposable, never a live DB.
-		if pgdsn := os.Getenv("ANTIFOX_PG_DSN"); strings.Contains(pgdsn, "test") {
-			dsn = pgdsn
-		}
+// scannerTestDSN resolves the database for this test. The explicit
+// ANTIFOX_SCANNER_TEST_DSN is an opt-in; otherwise ANTIFOX_PG_DSN is accepted
+// only when its database name ends in _test (CI uses antifox_test). A DSN
+// merely containing "test" elsewhere (host, user, password) never qualifies.
+func scannerTestDSN() string {
+	if dsn := os.Getenv("ANTIFOX_SCANNER_TEST_DSN"); dsn != "" {
+		return dsn
 	}
+	dsn := os.Getenv("ANTIFOX_PG_DSN")
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return ""
+	}
+	if name := strings.TrimPrefix(u.Path, "/"); strings.HasSuffix(name, "_test") {
+		return dsn
+	}
+	return ""
+}
+
+func TestScannerEvidenceHTTP(t *testing.T) {
+	dsn := scannerTestDSN()
 	if dsn == "" {
-		t.Skip("set ANTIFOX_SCANNER_TEST_DSN (or a disposable ANTIFOX_PG_DSN) for this test")
+		t.Skip("set ANTIFOX_SCANNER_TEST_DSN, or ANTIFOX_PG_DSN naming a *_test database")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
@@ -143,6 +157,53 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 	request("POST", own+evidence+"?tool=naabu&run=4", reviewer, `{"ip":"192.0.2.1","port":70000}`, http.StatusBadRequest)
 	request("POST", own+evidence+"?tool=nuclei-templates&run=4", reviewer, "id: fixture-template", http.StatusBadRequest)
 	t.Log("all seven saved evidence sources imported; invalid port and YAML rejected")
+
+	// Pagination regression: cursor paging must walk numeric IDs descending
+	// with no repeats and no gaps (the text-ordered variant broke at id 100).
+	var batch strings.Builder
+	for i := 1; i <= 55; i++ {
+		fmt.Fprintf(&batch, "{\"url\":\"https://example.invalid/page-%d\"}\n", i)
+	}
+	request("POST", own+evidence+"?tool=httpx&run=pages", reviewer, batch.String(), http.StatusOK)
+	seen := map[string]bool{}
+	var previous int64 = -1
+	cursor := ""
+	total := 0
+	for page := 0; ; page++ {
+		var p struct {
+			Items []scannerObservation
+			Next  string
+		}
+		if err := json.Unmarshal([]byte(request("GET", own+evidence+"?before="+cursor, reviewer, "", http.StatusOK)), &p); err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range p.Items {
+			n, err := strconv.ParseInt(item.ID, 10, 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if seen[item.ID] {
+				t.Fatalf("pagination repeated id %s", item.ID)
+			}
+			if previous >= 0 && n >= previous {
+				t.Fatalf("pagination not in descending numeric order: %d after %d", n, previous)
+			}
+			seen[item.ID] = true
+			previous = n
+			total++
+		}
+		if p.Next == "" {
+			break
+		}
+		if page > 10 {
+			t.Fatal("pagination did not terminate")
+		}
+		cursor = p.Next
+	}
+	if total < 55 {
+		t.Fatalf("pagination returned %d rows, want at least the 55-row batch", total)
+	}
+	t.Logf("pagination walked %d rows with no repeats, strictly descending", total)
 	request("PUT", own+"/scanner-reviewers/"+reviewerID, admin, `{"granted":false}`, http.StatusNoContent)
 	request("GET", own+record, reviewer, "", http.StatusNotFound)
 	t.Log("duplicate skipped; later run retained; malformed batch rolled back; original preserved; wrong-task record and revoked access denied")

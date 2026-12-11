@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Import saved Nuclei/httpx JSONL into a local, reviewer-only SQLite ledger."""
+"""Import saved ProjectDiscovery JSONL into a local, reviewer-only SQLite ledger.
+
+Supports nuclei, nuclei-templates (reviewer-curated JSONL manifest of template
+IDs), httpx, subfinder, katana, naabu, and cvemap (JSONL; the web UI also
+accepts a JSON array). CVEMap records may be a JSON array only in the web UI.
+"""
 
 import argparse
 import hashlib
@@ -32,14 +37,39 @@ def import_file(db, args):
                 record = json.loads(raw.decode("utf-8"))
                 if not isinstance(record, dict):
                     raise ValueError("expected a JSON object")
+                template = ""
                 if args.tool == "nuclei":
                     template = required_text(record, "template-id")
                     target = required_text(record, "matched-at")
                     kind = "match awaiting review"
-                else:
-                    template = ""
+                elif args.tool == "nuclei-templates":
+                    template = required_text(record, "id")
+                    target = template
+                    kind = "template provenance"
+                elif args.tool == "httpx":
                     target = required_text(record, "url")
                     kind = "endpoint observation"
+                elif args.tool == "subfinder":
+                    target = required_text(record, "host")
+                    kind = "candidate hostname"
+                elif args.tool == "katana":
+                    request = record.get("request")
+                    if not isinstance(request, dict):
+                        raise ValueError("missing or invalid request")
+                    target = required_text(request, "endpoint")
+                    kind = "observed route"
+                elif args.tool == "naabu":
+                    host = record.get("host") or record.get("ip")
+                    if not isinstance(host, str) or not host.strip():
+                        raise ValueError("missing or invalid host")
+                    port = record.get("port")
+                    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+                        raise ValueError("missing or invalid port")
+                    target = f"[{host}]:{port}" if ":" in host and not host.startswith("[") else f"{host}:{port}"
+                    kind = "port observation"
+                else:  # cvemap
+                    target = required_text(record, "cve_id")
+                    kind = "CVE reference"
             except (UnicodeError, ValueError) as exc:
                 raise ValueError(f"line {number}: {exc}") from exc
             # Use a content digest for exact replay and a separate grouping key
@@ -66,7 +96,7 @@ def main():
     parser.add_argument("--engagement", required=True, help="existing engagement's identifier")
     actions = parser.add_subparsers(dest="action", required=True)
     load = actions.add_parser("import", help="atomically import one saved export")
-    load.add_argument("tool", choices=["nuclei", "httpx"])
+    load.add_argument("tool", choices=["nuclei", "nuclei-templates", "httpx", "subfinder", "katana", "naabu", "cvemap"])
     load.add_argument("file", type=Path)
     load.add_argument("--run", required=True, help="reuse on retries; change for a later run")
     load.add_argument("--version", help="scanner version, if known")

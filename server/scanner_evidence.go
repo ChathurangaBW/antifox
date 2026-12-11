@@ -177,8 +177,11 @@ func (s *Server) scannerEvidence(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// ORDER BY must use the numeric column, not the id::text output alias:
+	// ordering the text form puts "99" ahead of "105" and makes the numeric
+	// cursor skip/duplicate rows across pages.
 	rows, err := s.m.pg.QueryContext(r.Context(), `
-		SELECT id::text, run, tool, version, revision, target, template, group_id, imported_at
+		SELECT id::text AS record_id, run, tool, version, revision, target, template, group_id, imported_at
 		FROM task_scan_observations WHERE task_id=$1 AND
 			(NULLIF($2,'') IS NULL OR id < NULLIF($2,'')::bigint)
 		ORDER BY id DESC LIMIT 51`, id, before)

@@ -2,6 +2,12 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.12 "Fennec"
+
+- **Scanner evidence pagination fixed:** pages now iterate in numeric ID order, so "Older records" no longer repeats or skips rows around ID 100.
+- **Standalone importer parity:** `scripts/review-pd-export.py` now accepts all seven ProjectDiscovery sources (previously Nuclei/httpx only), matching the web importer labels.
+- **Test hardening:** the scanner-evidence test only runs against an explicitly named test database (DSN database name ending in `_test`), never a live database that merely contains "test" in its connection string.
+
 ## v2.1.11 "Red Panda"
 
 - **ProjectDiscovery evidence, all seven sources:** Task Overview now imports saved Nuclei, Nuclei Templates manifests, Subfinder, httpx, CVEMap, Katana, and Naabu exports. Each source is labeled by what its evidence establishes (match awaiting review, template provenance, candidate hostname, endpoint/route/port observation, CVE reference). Imports stay offline, original records are preserved as text, retries skip duplicates, later runs keep history, and a missing result never marks an issue fixed.
