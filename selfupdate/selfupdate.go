@@ -121,7 +121,22 @@ type marker struct {
 	// (tools.new) to activate and roll back together with the binary.
 	// Absent/false for binary-only upgrades staged by older versions.
 	Tools bool `json:"tools,omitempty"`
+	// Phase distinguishes "staged, not yet activated" from "swapped,
+	// awaiting confirmation". Bootstrap uses it to recognise a staging
+	// interrupted after the marker was written but before the staged
+	// binary landed (phase staged + tools.new still present + no
+	// antifox.new) and discard that pair instead of mistaking it for a
+	// post-swap confirmation. Markers written by older versions have no
+	// phase; they keep the legacy interpretation (post-swap when no
+	// staged binary exists).
+	Phase string `json:"phase,omitempty"`
 }
+
+// Marker phases written by finalizeStaged / applyStaged.
+const (
+	phaseStaged  = "staged"
+	phaseSwapped = "swapped"
+)
 
 func readMarker(path string) (marker, bool) {
 	b, err := os.ReadFile(path)
@@ -135,12 +150,35 @@ func readMarker(path string) (marker, bool) {
 	return m, true
 }
 
+// writeMarker records the marker atomically: write a temp file in the
+// same directory, sync, then rename over the marker. A crash or power
+// loss mid-write therefore leaves either the previous marker or the new
+// one fully in place — never a truncated JSON that readMarker would
+// (correctly but unhelpfully) report as "no marker".
 func writeMarker(path string, m marker) error {
 	b, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o644)
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".upgrade-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	_ = os.Chmod(tmpName, 0o644)
+	return os.Rename(tmpName, path)
 }
 
 // cleanStaged removes the staged files (on success, verify failure, or cancel) so a

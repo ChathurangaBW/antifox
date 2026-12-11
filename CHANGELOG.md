@@ -2,6 +2,13 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.26 "Steppe Fox" — crash-proof activation, mandatory bundle versions, SBOMs bound to the actual ZIP bytes
+
+- **Interrupted staging can no longer half-activate:** the upgrade marker is now written atomically (temp file + rename), and Bootstrap fail-safes every interruption point — a staged binary without a readable marker, or a marker still in phase "staged" with `tools.new` present but no staged binary, discards the whole staged pair and keeps the current binary+tools exactly as they were. Previously a kill between landing `antifox.new` and recording the marker could activate the new binary alone and silently drop the staged tools.
+- **Rollback is resumable:** automatic and manual rollback now restore the previous tools generation *before* the binary renames (the restore is idempotent), so an interrupted rollback re-driven on the next boot — or completed by the supervisor restoring `antifox.old` — always ends with a consistent old binary beside old tools, never a mixed pair. Orphaned staging from an interrupted Stage is cleaned up on boot.
+- **Bundle versions are mandatory inventory:** staging verification now requires a non-empty `VERSIONS.txt` version entry (and rejects unknown manifest keys) for every required component, alongside the already-mandatory SHA-256. And at the Stage entry point, a tools-less archive from a bundled-era release (v2.1.20+, resolved from the target tag) now aborts the upgrade instead of silently updating the binary alone; only a proven pre-v2.1.20 target may stage binary-only.
+- **SBOMs describe the actual ZIP bytes:** `generate-sbom.py` no longer accepts a separately extracted tools/ tree. Generation and verification now take `--zip <file>`, hash the ZIP itself and require equality with `SHA256SUMS`, and read the entire bundled inventory from inside the archive — a tampered tool entry, a stripped manifest line, or a ZIP whose bytes the sums do not describe all fail the release gate.
+
 ## v2.1.25 "Steppe Fox" — fail-safe staging, no missing-executable window, mandatory checksums, platform-bound SBOMs
 
 - **Marker failure now aborts the upgrade:** recording the upgrade marker (`finalizeStaged`) is part of staging itself — if the marker cannot be written, the staged binary, its checksum file and the staged tools are all removed and the running installation is left exactly as it was. Previously the tools could be dropped while the binary update proceeded without joint rollback state.

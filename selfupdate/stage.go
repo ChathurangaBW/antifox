@@ -100,10 +100,12 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 	// together in the next boot's Bootstrap (applyStaged) and roll back
 	// together, so the running app and its tools are never a mixed pair.
 	// A bundle that fails to stage or verify aborts the whole upgrade:
-	// current binary and current tools stay exactly as they are. A
-	// tools-less archive (very old releases) stages nothing and the
-	// binary updates alone, as before.
-	stagedTools, err := stageBundledTools(zipPath, p.ToolsNew)
+	// current binary and current tools stay exactly as they are. For
+	// releases that bundle tools (v2.1.20+) a tools-less archive is a
+	// malformed package and aborts here too; only a proven pre-v2.1.20
+	// target may stage binary-only, as before.
+	to := strings.TrimPrefix(rel.TagName, "v")
+	stagedTools, err := stageBundledTools(zipPath, p.ToolsNew, requireBundledTools(to))
 	if err != nil {
 		return fmt.Errorf("stage bundled tools: %w", err)
 	}
@@ -115,9 +117,11 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 		return fmt.Errorf("checksum new binary: %w", err)
 	}
 	if err := os.WriteFile(p.Sum, []byte(binSum), 0o644); err != nil {
+		_ = os.Remove(p.Sum)
+		_ = os.RemoveAll(p.ToolsNew)
 		return fmt.Errorf("write checksum: %w", err)
 	}
-	if err := finalizeStaged(p, binPath, currentVersion, strings.TrimPrefix(rel.TagName, "v"), stagedTools); err != nil {
+	if err := finalizeStaged(p, binPath, currentVersion, to, stagedTools); err != nil {
 		return err
 	}
 
@@ -147,6 +151,7 @@ func finalizeStaged(p Paths, binPath, currentVersion, to string, stagedTools boo
 		To:       to,
 		StagedAt: time.Now().Unix(),
 		Tools:    stagedTools,
+		Phase:    phaseStaged,
 	}); err != nil {
 		cleanup()
 		return fmt.Errorf("write upgrade marker: %w", err)
@@ -307,8 +312,9 @@ var bundledToolFiles = map[string]bool{
 const maxToolsBytes = 2 << 30 // total cap for refreshed bundled tools
 
 // errNoBundledTools marks a release archive that carries no tools/ tree
-// at all (pre-bundle releases). Stage treats it as a binary-only update;
-// any other staging failure aborts the upgrade.
+// at all. For pre-bundle releases (before v2.1.20) Stage treats it as a
+// binary-only update; for bundled-era releases it aborts the upgrade
+// (see requireBundledTools). Any other staging failure aborts too.
 var errNoBundledTools = errors.New("no bundled tools found in the release archive")
 
 // extractBundledTools pulls the tools/ tree out of the release archive into
@@ -385,16 +391,32 @@ var stagedToolNames = []string{"nuclei", "subfinder", "httpx", "katana", "naabu"
 // bundle must carry as zips beside the binaries.
 var requiredBundleArchives = []string{"nuclei-templates", "sqlmap"}
 
+// requireBundledTools reports whether the release being installed must
+// carry the bundled tools tree. Releases from v2.1.20 on bundle tools
+// (see .github/workflows/release.yml), so a tools-less archive from
+// that era — or one whose tag does not parse as a clean version — is a
+// malformed package and must fail staging instead of silently updating
+// the binary alone and stranding a stale bundle. Only a proven
+// pre-v2.1.20 target may stage binary-only.
+func requireBundledTools(tag string) bool {
+	cmp, ok := CompareVersions(tag, "2.1.20")
+	return !ok || cmp >= 0
+}
+
 // stageBundledTools extracts the archive's tools/ tree into stagingDir
-// and verifies it complete and hash-correct (verifyStagedBundle). It
-// reports staged=false (with a nil error) when the archive carries no
-// tools at all. On any failure the staging tree is removed and the
+// and verifies it complete and hash-correct (verifyStagedBundle). When
+// requireTools is set, an archive carrying no tools at all is an error;
+// otherwise it reports staged=false (with a nil error) for the legacy
+// binary-only path. On any failure the staging tree is removed and the
 // installed bundle is never touched — activation is Bootstrap's job.
-func stageBundledTools(zipPath, stagingDir string) (bool, error) {
+func stageBundledTools(zipPath, stagingDir string, requireTools bool) (bool, error) {
 	_ = os.RemoveAll(stagingDir)
 	if err := extractBundledTools(zipPath, stagingDir); err != nil {
 		_ = os.RemoveAll(stagingDir)
 		if errors.Is(err, errNoBundledTools) {
+			if requireTools {
+				return false, errors.New("release archive carries no bundled tools/ tree (required for this release); refusing binary-only update")
+			}
 			return false, nil
 		}
 		return false, err
@@ -445,7 +467,7 @@ func extractBundledToolsAtomic(zipPath, toolsDir string) error {
 			}
 		}
 	}
-	staged, err := stageBundledTools(zipPath, staging)
+	staged, err := stageBundledTools(zipPath, staging, false)
 	if err != nil {
 		return err
 	}
@@ -463,9 +485,12 @@ func extractBundledToolsAtomic(zipPath, toolsDir string) error {
 // required inventory (six binaries, both archives) is fixed HERE, never
 // by the incoming manifest: a bundle missing a required file fails even
 // if VERSIONS.txt also omits it, so a stripped manifest cannot shrink
-// the bundle. VERSIONS.txt must parse, every required file must be
-// present as a regular file, and every listed SHA-256 must match the
-// staged bytes. Licenses are not required — older packages did not ship
+// the bundle. VERSIONS.txt must parse, every required component must
+// carry BOTH a version entry and a SHA-256 entry (file+hash alone is
+// not enough — the version is part of the fixed inventory), every
+// required file must be present as a regular file, and every listed
+// SHA-256 must match the staged bytes. Unknown manifest keys are
+// rejected. Licenses are not required — older packages did not ship
 // them, and the previous bundle being replaced is kept whole on failure.
 func verifyStagedBundle(dir string) error {
 	data, err := os.ReadFile(filepath.Join(dir, "VERSIONS.txt"))
@@ -485,7 +510,6 @@ func verifyStagedBundle(dir string) error {
 			versions[key] = value
 		}
 	}
-	_ = versions // inventory is fixed below; the manifest only supplies hashes
 	isTool := func(name string) bool {
 		for _, t := range stagedToolNames {
 			if t == name {
@@ -520,12 +544,32 @@ func verifyStagedBundle(dir string) error {
 		}
 		return nil
 	}
+	verifyVersion := func(base string) error {
+		if strings.TrimSpace(versions[base]) == "" {
+			// The version entry is part of the required inventory,
+			// like the checksum: presence of file+hash does not
+			// excuse a manifest that omits it.
+			return fmt.Errorf("staged bundle VERSIONS.txt has no version for %s (required inventory missing)", base)
+		}
+		return nil
+	}
+	isArchive := func(name string) bool {
+		for _, a := range requiredBundleArchives {
+			if a == name {
+				return true
+			}
+		}
+		return false
+	}
 	for _, tool := range stagedToolNames {
 		p, err := locate(tool)
 		if err != nil {
 			return err
 		}
 		if err := verifyHash(tool, p); err != nil {
+			return err
+		}
+		if err := verifyVersion(tool); err != nil {
 			return err
 		}
 	}
@@ -537,9 +581,17 @@ func verifyStagedBundle(dir string) error {
 		if err := verifyHash(archive, p); err != nil {
 			return err
 		}
+		if err := verifyVersion(archive); err != nil {
+			return err
+		}
 	}
 	for name := range hashes {
-		if !isTool(name) && name != "nuclei-templates" && name != "sqlmap" {
+		if !isTool(name) && !isArchive(name) {
+			return fmt.Errorf("staged bundle VERSIONS.txt lists unknown tool %q", name)
+		}
+	}
+	for name := range versions {
+		if !isTool(name) && !isArchive(name) {
 			return fmt.Errorf("staged bundle VERSIONS.txt lists unknown tool %q", name)
 		}
 	}

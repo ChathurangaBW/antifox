@@ -302,7 +302,7 @@ func TestFinalizeStagedSuccess(t *testing.T) {
 		t.Fatalf("staged binary wrong: %q", got)
 	}
 	m, ok := readMarker(p.Marker)
-	if !ok || !m.Tools || m.To != "2.1.25" || m.From != "2.1.24" {
+	if !ok || !m.Tools || m.To != "2.1.25" || m.From != "2.1.24" || m.Phase != phaseStaged {
 		t.Fatalf("marker wrong: %+v ok=%v", m, ok)
 	}
 	if _, err := os.Stat(p.ToolsNew); err != nil {
@@ -360,5 +360,151 @@ func TestVerifyStagedBundleRequiresChecksums(t *testing.T) {
 	err := verifyStagedBundle(dir)
 	if err == nil || !strings.Contains(err.Error(), "httpx") {
 		t.Fatalf("bundle missing httpx checksum accepted (err=%v)", err)
+	}
+}
+
+func TestApplyStagedWithoutMarkerDiscardsPair(t *testing.T) {
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeOldBinary)
+	writeFullBundleTree(t, p.Tools, "old-nuclei")
+	writeFullBundleTree(t, p.ToolsNew, "new-nuclei")
+	stageFakeBinary(t, p, fakeNewBinary)
+	// No marker at all: Stage died between landing antifox.new and
+	// recording the marker. The pair cannot activate jointly.
+	action, state := applyStaged(p)
+	if action != Continue || !state.FailedStage {
+		t.Fatalf("action=%v state=%+v, want Continue+FailedStage", action, state)
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current binary touched: %q", got)
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("installed tools touched: %q", got)
+	}
+	for _, gone := range []string{p.New, p.Sum, p.ToolsNew} {
+		if _, err := os.Stat(gone); !os.IsNotExist(err) {
+			t.Fatalf("staged leftover %s not discarded, stat err=%v", gone, err)
+		}
+	}
+}
+
+func TestApplyStagedCorruptMarkerDiscardsPair(t *testing.T) {
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeOldBinary)
+	writeFullBundleTree(t, p.Tools, "old-nuclei")
+	writeFullBundleTree(t, p.ToolsNew, "new-nuclei")
+	stageFakeBinary(t, p, fakeNewBinary)
+	if err := os.WriteFile(p.Marker, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	action, state := applyStaged(p)
+	if action != Continue || !state.FailedStage {
+		t.Fatalf("action=%v state=%+v, want Continue+FailedStage", action, state)
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current binary touched: %q", got)
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("installed tools touched: %q", got)
+	}
+	if _, err := os.Stat(p.Marker); !os.IsNotExist(err) {
+		t.Fatalf("corrupt marker left behind, stat err=%v", err)
+	}
+	if _, err := os.Stat(p.ToolsNew); !os.IsNotExist(err) {
+		t.Fatalf("tools.new left behind, stat err=%v", err)
+	}
+}
+
+func TestDiscardIncompleteStaging(t *testing.T) {
+	// phase=staged + tools.new present + no antifox.new: interrupted
+	// staging, discard everything staged, keep current pair.
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeOldBinary)
+	writeFullBundleTree(t, p.Tools, "old-nuclei")
+	writeFullBundleTree(t, p.ToolsNew, "new-nuclei")
+	if err := os.WriteFile(p.Sum, []byte("cafe"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := marker{From: "2.1.25", To: "2.1.26", Tools: true, Phase: phaseStaged, StagedAt: 123}
+	if err := writeMarker(p.Marker, m); err != nil {
+		t.Fatal(err)
+	}
+	action, state, handled := discardIncompleteStaging(p, m)
+	if !handled || action != Continue || !state.FailedStage {
+		t.Fatalf("handled=%v action=%v state=%+v, want handled Continue+FailedStage", handled, action, state)
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current binary touched: %q", got)
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("installed tools touched: %q", got)
+	}
+	for _, gone := range []string{p.Marker, p.Sum, p.ToolsNew} {
+		if _, err := os.Stat(gone); !os.IsNotExist(err) {
+			t.Fatalf("staged leftover %s not discarded, stat err=%v", gone, err)
+		}
+	}
+
+	// Post-swap marker (phase=swapped) is NOT incomplete staging, even
+	// if a stray tools.new exists: confirmOrRollback owns it.
+	p2 := testToolPaths(t)
+	writeStageFile(t, p2.Current, fakeNewBinary)
+	writeFullBundleTree(t, p2.Tools, "new-nuclei")
+	writeFullBundleTree(t, p2.ToolsNew, "stray-nuclei")
+	m2 := marker{From: "2.1.25", To: "2.1.26", Tools: true, Phase: phaseSwapped, StagedAt: 123}
+	if _, _, handled := discardIncompleteStaging(p2, m2); handled {
+		t.Fatal("post-swap marker misclassified as incomplete staging")
+	}
+	if _, err := os.Stat(p2.ToolsNew); err != nil {
+		t.Fatalf("stray tools.new touched by non-handled path: %v", err)
+	}
+
+	// phase=staged without tools.new (binary-only) is not handled here;
+	// legacy/post-swap interpretation applies.
+	p3 := testToolPaths(t)
+	writeStageFile(t, p3.Current, fakeNewBinary)
+	m3 := marker{From: "2.1.25", To: "2.1.26", Phase: phaseStaged, StagedAt: 123}
+	if _, _, handled := discardIncompleteStaging(p3, m3); handled {
+		t.Fatal("binary-only staged marker misclassified as incomplete staging")
+	}
+}
+
+func TestRollbackResumesAfterSupervisorRestore(t *testing.T) {
+	// Interrupted rollback: renames died midway, supervisor restored
+	// antifox.old over antifox (Current=old binary), the failed new
+	// binary sits in .failed, tools are still the new generation.
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeOldBinary)
+	writeStageFile(t, p.Current+".failed", fakeNewBinary)
+	writeFullBundleTree(t, p.Tools, "new-nuclei")
+	writeFullBundleTree(t, p.ToolsOld, "old-nuclei")
+	if err := rollback(p, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("tools not rolled back on resume: %q", got)
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current binary changed on resume: %q", got)
+	}
+	if _, err := os.Stat(p.Current + ".failed"); !os.IsNotExist(err) {
+		t.Fatalf(".failed leftover not cleaned, stat err=%v", err)
+	}
+}
+
+func TestRollbackRestoresToolsBeforeBinaryWhenBackupMissing(t *testing.T) {
+	// Current missing too (no supervisor ran yet): rollback cannot
+	// restore the binary, but the tools-first ordering still leaves
+	// the previous tools generation in place so the pair is
+	// consistent once the supervisor restores the old binary.
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current+".failed", fakeNewBinary)
+	writeFullBundleTree(t, p.Tools, "new-nuclei")
+	writeFullBundleTree(t, p.ToolsOld, "old-nuclei")
+	if err := rollback(p, true); err == nil {
+		t.Fatal("rollback with neither current nor backup binary succeeded")
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("tools not restored before binary failure: %q", got)
 	}
 }

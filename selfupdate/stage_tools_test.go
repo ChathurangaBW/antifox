@@ -365,3 +365,100 @@ func TestVerifyStagedBundleRejectsStrippedManifest(t *testing.T) {
 		t.Fatalf("complete bundle rejected: %v", err)
 	}
 }
+
+func TestRequireBundledTools(t *testing.T) {
+	for _, tc := range []struct {
+		tag  string
+		want bool
+	}{
+		{"2.1.19", false},
+		{"2.1.20", true},
+		{"2.1.26", true},
+		{"3.0.0", true},
+		{"v2.1.26", true},
+		{"dev", true},
+	} {
+		if got := requireBundledTools(tc.tag); got != tc.want {
+			t.Fatalf("requireBundledTools(%q)=%v want %v", tc.tag, got, tc.want)
+		}
+	}
+}
+
+func TestStageBundledToolsToolsLessArchive(t *testing.T) {
+	zipPath := filepath.Join(t.TempDir(), "binonly.zip")
+	f, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	w, err := zw.Create("antifox-v9-linux/antifox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte("binary")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+
+	dir := filepath.Join(t.TempDir(), "tools.new")
+	if staged, err := stageBundledTools(zipPath, dir, true); err == nil || staged {
+		t.Fatalf("tools-less archive accepted when tools required (staged=%v err=%v)", staged, err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("staging dir left behind after rejection, stat err=%v", err)
+	}
+	if staged, err := stageBundledTools(zipPath, dir, false); staged || err != nil {
+		t.Fatalf("tools-less archive rejected on legacy path (staged=%v err=%v)", staged, err)
+	}
+}
+
+func TestVerifyStagedBundleRequiresVersions(t *testing.T) {
+	bases := append(append([]string{}, stagedToolNames...), requiredBundleArchives...)
+	for _, base := range bases {
+		dir := filepath.Join(t.TempDir(), "tools")
+		writeFullBundleTree(t, dir, "some-nuclei")
+		manifestPath := filepath.Join(dir, "VERSIONS.txt")
+		lines := strings.Split(string(readStageFileBytes(t, manifestPath)), "\n")
+		kept := lines[:0]
+		for _, l := range lines {
+			key, _, ok := strings.Cut(l, "=")
+			if !ok || key != base {
+				kept = append(kept, l)
+			}
+		}
+		if err := os.WriteFile(manifestPath, []byte(strings.Join(kept, "\n")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		err := verifyStagedBundle(dir)
+		if err == nil || !strings.Contains(err.Error(), base) {
+			t.Fatalf("bundle missing %s version entry accepted (err=%v)", base, err)
+		}
+	}
+}
+
+func TestWriteMarkerAtomicOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "antifox.upgrade.json")
+	if err := writeMarker(path, marker{From: "1", To: "2", Phase: phaseStaged}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeMarker(path, marker{From: "1", To: "2", Attempts: 2, Phase: phaseSwapped}); err != nil {
+		t.Fatal(err)
+	}
+	m, ok := readMarker(path)
+	if !ok || m.Attempts != 2 || m.Phase != phaseSwapped {
+		t.Fatalf("marker after overwrite wrong: %+v ok=%v", m, ok)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() != "antifox.upgrade.json" {
+			t.Fatalf("temp marker leftover: %s", e.Name())
+		}
+	}
+}

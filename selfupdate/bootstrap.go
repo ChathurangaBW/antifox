@@ -62,9 +62,39 @@ func Bootstrap() (Action, State) {
 	}
 	m, ok := readMarker(p.Marker)
 	if !ok {
+		// No staged binary and no readable marker: any staged tools
+		// or checksum left behind are orphans of an interrupted
+		// Stage that nothing can activate safely. Drop them (and
+		// stale rollback leftovers) so they can never half-apply
+		// later; the current binary and tools are untouched.
+		cleanStaged(p)
+		_ = os.Remove(p.Current + ".failed")
+		_ = os.Remove(p.Current + ".swap")
 		return Continue, State{}
 	}
+	if action, state, handled := discardIncompleteStaging(p, m); handled {
+		return action, state
+	}
 	return confirmOrRollback(p, m)
+}
+
+// discardIncompleteStaging recognises a Stage interrupted after the
+// upgrade marker was written (phase "staged") but before the staged
+// binary landed beside it (no antifox.new at this boot) while the
+// staged tools tree is still present. That pair must never be mistaken
+// for a post-swap confirmation — the swap never happened. The staged
+// pieces are discarded and the current binary/tools keep running
+// exactly as they were. Legacy markers (no phase) and post-swap
+// markers (phase "swapped", tools.new already consumed) are not
+// handled here and fall through to confirmOrRollback.
+func discardIncompleteStaging(p Paths, m marker) (Action, State, bool) {
+	if m.Phase != phaseStaged || !fileExists(p.ToolsNew) {
+		return Continue, State{}, false
+	}
+	cleanStaged(p)
+	_ = os.Remove(p.Marker)
+	log.Printf("[update] staged update interrupted before activation (marker phase=staged, tools.new present, no staged binary); discarded, keeping current")
+	return Continue, State{FailedStage: true, Detail: "staged update interrupted before activation; discarded"}, true
 }
 
 // applyStaged verifies the staged binary and (when the marker says so)
@@ -74,7 +104,20 @@ func Bootstrap() (Action, State) {
 // atomically and restore its own backup); any failure after a tools swap
 // restores the previous tools before discarding the staged update.
 func applyStaged(p Paths) (Action, State) {
-	m, _ := readMarker(p.Marker)
+	m, ok := readMarker(p.Marker)
+	if !ok {
+		// A staged binary with no readable marker can only come
+		// from a Stage interrupted after the binary landed but
+		// before the marker was recorded (or a pre-v2.1.26 Stage
+		// whose marker write failed). Without the marker this boot
+		// cannot agree on joint activation or roll the pair back
+		// together, so discard the whole staged update — binary and
+		// tools — and keep the current pair exactly as it is.
+		cleanStaged(p)
+		_ = os.Remove(p.Marker)
+		log.Printf("[update] staged binary without readable upgrade marker; discarded staged update, keeping current")
+		return Continue, State{FailedStage: true, Detail: "staged update missing upgrade marker; discarded"}
+	}
 	swappedTools := false
 	if !m.Tools {
 		// Upgrades staged by <= v2.1.23 swapped the tools in during
@@ -140,6 +183,7 @@ func applyStaged(p Paths) (Action, State) {
 		_ = os.RemoveAll(p.ToolsNew)
 	}
 	m.Attempts = 0
+	m.Phase = phaseSwapped
 	if m.StagedAt == 0 {
 		m.StagedAt = time.Now().Unix()
 	}
@@ -334,22 +378,39 @@ func copyBinaryFile(src, dest string) error {
 // rollback puts the swap's backup back (automatic path, on repeated boot
 // failure). With withTools it also restores the previous bundled-tools
 // generation, so binary and tools roll back as one pair.
+//
+// Tools are restored FIRST: restorePreviousTools is idempotent, so an
+// interrupted rollback can simply be driven again on the next boot and
+// picks up where it left off instead of stranding a mixed pair.
 func rollback(p Paths, withTools bool) error {
-	if _, err := os.Stat(p.Old); err != nil {
-		return fmt.Errorf("no backup to roll back to %s: %w", p.Old, err)
+	if withTools {
+		if err := restorePreviousTools(p); err != nil {
+			return fmt.Errorf("restore previous bundled tools: %w", err)
+		}
 	}
 	failed := p.Current + ".failed"
+	if _, err := os.Stat(p.Old); err != nil {
+		// No backup binary. Either the swap never happened
+		// (nothing to do — report the missing backup), or a
+		// previous rollback attempt died between its renames and
+		// the supervisor restored Old over Current (binary already
+		// back, discarded new binary in .failed). In the latter
+		// case Current on disk is the old binary — consistent with
+		// the tools just restored — so the rollback is complete:
+		// clean the leftover and succeed so the caller clears the
+		// marker instead of looping on a finished rollback.
+		if fileExists(p.Current) && fileExists(failed) {
+			_ = os.Remove(failed)
+			return nil
+		}
+		return fmt.Errorf("no backup to roll back to %s: %w", p.Old, err)
+	}
 	_ = os.Remove(failed)
 	if err := os.Rename(p.Current, failed); err != nil {
 		return fmt.Errorf("move failed version aside: %w", err)
 	}
 	if err := os.Rename(p.Old, p.Current); err != nil {
 		return fmt.Errorf("restore old version: %w", err)
-	}
-	if withTools {
-		if err := restorePreviousTools(p); err != nil {
-			return fmt.Errorf("restore previous bundled tools: %w", err)
-		}
 	}
 	return nil
 }
@@ -368,6 +429,15 @@ func Rollback() error {
 	if err := smokeTest(p.Old); err != nil {
 		return fmt.Errorf("previous version won't execute, refusing to roll back: %w", err)
 	}
+	// Roll the bundled tools back with the binary FIRST: the previous
+	// tools generation (tools.old) only matches the rolled-back binary,
+	// and restorePreviousTools is idempotent, so if the process dies
+	// after this step a retried rollback (or the supervisor-restored
+	// old binary on next boot) finds a consistent old pair instead of
+	// new tools beside the old binary.
+	if err := restorePreviousTools(p); err != nil {
+		return fmt.Errorf("restore previous bundled tools: %w", err)
+	}
 	tmp := p.Current + ".swap"
 	_ = os.Remove(tmp)
 	if err := os.Rename(p.Current, tmp); err != nil {
@@ -379,12 +449,6 @@ func Rollback() error {
 	}
 	if err := os.Rename(tmp, p.Old); err != nil { // keep it so we can roll forward again
 		log.Printf("[update] post-rollback backup tidy failed (harmless): %v", err)
-	}
-	// Roll the bundled tools back with the binary: the previous tools
-	// generation (tools.old) only matches the rolled-back binary.
-	if err := restorePreviousTools(p); err != nil {
-		_ = os.Remove(p.Marker)
-		return fmt.Errorf("binary rolled back, but restoring previous bundled tools failed: %w", err)
 	}
 	_ = os.Remove(p.Marker)
 	return nil
