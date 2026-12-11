@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Egress allowlist for a worker network namespace.
+#
+# Default policy is DROP. Only the authorized target scope, the LLM API, the
+# platform database, and the approved DNS resolver are reachable.
+#
+# Usage:
+#   ./egress.sh print  --target 10.0.0.0/8 --llm 203.0.113.10 --db 198.51.100.5 --dns 1.1.1.1
+#   ./egress.sh apply  ... [--pid <container-pid>]
+#   ./egress.sh verify ... [--pid <container-pid>]
+#
+# IPv4 only. Run apply/verify as root (or with CAP_NET_ADMIN in the target
+# namespace). --pid applies the rules inside a running container's netns with
+# nsenter, which is the intended production path.
+set -euo pipefail
+
+mode="${1:-}"
+[[ -n "$mode" ]] || { echo "usage: egress.sh print|apply|verify --target CIDR --llm IP --db IP --dns IP [--pid PID]" >&2; exit 2; }
+shift || true
+
+targets=()
+llms=()
+dbs=()
+dns_servers=()
+pid=""
+dry_run=0
+
+is_ipv4() { [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; }
+
+while (($#)); do
+  case "$1" in
+    --target)  targets+=("${2:?--target needs a CIDR}"); shift 2 ;;
+    --llm)     llms+=("${2:?--llm needs an IPv4 or IPv4:port}"); shift 2 ;;
+    --db)      dbs+=("${2:?--db needs an IPv4 or IPv4:port}"); shift 2 ;;
+    --dns)     dns_servers+=("${2:?--dns needs an IPv4}"); shift 2 ;;
+    --pid)     pid="${2:?--pid needs a PID}"; shift 2 ;;
+    --dry-run) dry_run=1; shift ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    *) echo "egress: unknown argument '$1'" >&2; exit 2 ;;
+  esac
+done
+
+if ((${#targets[@]} == 0)); then
+  echo "egress: at least one --target is required (scope comes from the engagement)" >&2
+  exit 2
+fi
+if ((${#llms[@]} == 0)); then
+  echo "egress: at least one --llm is required" >&2
+  exit 2
+fi
+if ((${#dns_servers[@]} == 0)); then
+  echo "egress: at least one --dns is required" >&2
+  exit 2
+fi
+
+host_ip() { [[ "$1" == *:* ]] && echo "${1%:*}" || echo "$1"; }
+host_port() { [[ "$1" == *:* ]] && echo "${1##*:}" || echo "$2"; }
+
+for entry in "${targets[@]}"; do
+  ip="${entry%/*}"
+  is_ipv4 "$ip" || { echo "egress: target '$entry' is not an IPv4 CIDR" >&2; exit 2; }
+done
+for entry in "${llms[@]}" "${dbs[@]}"; do
+  is_ipv4 "$(host_ip "$entry")" || { echo "egress: '$entry' is not an IPv4 address" >&2; exit 2; }
+done
+for entry in "${dns_servers[@]}"; do
+  is_ipv4 "$entry" || { echo "egress: DNS '$entry' is not an IPv4 address" >&2; exit 2; }
+done
+
+generate() {
+  cat <<'EOF'
+add table inet worker_egress
+flush table inet worker_egress
+table inet worker_egress {
+  chain output {
+    type filter hook output priority 0; policy drop;
+    ct state established,related accept
+    oifname "lo" accept
+    ip daddr 127.0.0.0/8 accept
+EOF
+  for resolver in "${dns_servers[@]}"; do
+    printf '    ip daddr %s udp dport 53 accept\n' "$resolver"
+    printf '    ip daddr %s tcp dport 53 accept\n' "$resolver"
+  done
+  for entry in "${llms[@]}"; do
+    printf '    ip daddr %s tcp dport %s accept\n' "$(host_ip "$entry")" "$(host_port "$entry" 443)"
+  done
+  for entry in "${dbs[@]}"; do
+    printf '    ip daddr %s tcp dport %s accept\n' "$(host_ip "$entry")" "$(host_port "$entry" 5432)"
+  done
+  for entry in "${targets[@]}"; do
+    printf '    ip daddr %s accept\n' "$entry"
+  done
+  cat <<'EOF'
+    counter drop
+  }
+}
+EOF
+}
+
+case "$mode" in
+  print)
+    generate
+    ;;
+  apply)
+    if (( ! dry_run )) && (( EUID != 0 )); then
+      echo "egress: apply needs root (or CAP_NET_ADMIN); use print to review or --dry-run" >&2
+      exit 1
+    fi
+    if (( dry_run )); then
+      generate
+      exit 0
+    fi
+    if [[ -n "$pid" ]]; then
+      generate | nsenter -t "$pid" -n -- nft -f -
+    else
+      generate | nft -f -
+    fi
+    echo "egress: applied (policy drop; targets=${targets[*]} dns=${dns_servers[*]})"
+    ;;
+  verify)
+    if (( EUID != 0 )) && [[ -z "$pid" ]] && (( ! dry_run )); then
+      echo "egress: verify needs root or --pid" >&2
+      exit 1
+    fi
+    if (( dry_run )); then
+      generate
+      exit 0
+    fi
+    if [[ -n "$pid" ]]; then
+      nsenter -t "$pid" -n -- nft list table inet worker_egress
+    else
+      nft list table inet worker_egress
+    fi
+    ;;
+  *)
+    echo "egress: unknown mode '$mode' (print|apply|verify)" >&2
+    exit 2
+    ;;
+esac

@@ -1,5 +1,7 @@
-# profile=windows — AD/Windows assessment (operator-provisioned at image build)
-nmap source=catalog
-impacket source=catalog
-netexec source=catalog
-certipy source=catalog
+# profile=windows — AD/Windows assessment
+# One tool per line. Installers and version probes live in ../tools.map.
+nmap
+impacket
+netexec
+certipy
+seclists

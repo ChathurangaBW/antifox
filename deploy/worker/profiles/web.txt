@@ -1,10 +1,17 @@
 # profile=web — web application assessment
-katana source=bundled
-nuclei source=bundled
-nuclei-templates source=bundled
-sqlmap source=bundled
-ffuf source=catalog
-gobuster source=catalog
-nikto source=catalog
-whatweb source=catalog
-arjun source=catalog
+# One tool per line. Installers and version probes live in ../tools.map.
+katana
+nuclei
+nuclei-templates
+sqlmap
+ffuf
+gobuster
+feroxbuster
+nikto
+whatweb
+wafw00f
+testssl
+sslscan
+arjun
+jwt_tool
+seclists

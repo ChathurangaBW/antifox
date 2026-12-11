@@ -1,64 +1,89 @@
-# Worker image build (operator-owned step)
+# Worker image build (operator procedure)
 
-This document finishes the worker-profile design. Building the image and
-enabling agent execution in it is an operator action; AntiFox itself ships
-only the manifests under `profiles/`.
+This is the executable procedure behind `worker-tool-profiles.md`. The image is
+defined in this directory and built by `build.sh`; nothing is installed during a
+task.
 
-## Build, per profile
+## 1. Prepare
 
-```bash
-# 1. Start from a pinned base image digest.
-# 2. Install exactly the tools listed in profiles/<profile>.txt.
-# 3. Record each tool version and SHA-256 back into the manifest.
-# 4. Verify every binary resolves and runs --version.
-for tool in $(awk '!/^#/ && NF {print $1}' deploy/worker/profiles/recon.txt); do
-  command -v "$tool" || { echo "missing: $tool"; exit 1; }
-done
-# 5. Publish by digest, never by mutable tag.
-docker build --tag antifox-worker-recon:UNPINNED .
-docker inspect --format '{{index .RepoDigests 0}}' antifox-worker-recon:UNPINNED
-```
-
-Catalog tools (nmap, ffuf, gobuster, nikto, whatweb, arjun, impacket,
-netexec, certipy, …) are installed during this build from trusted package
-sources. They are never installed at task runtime.
-
-## Runtime contract
-
-- Non-root user; read-only root filesystem.
-- One writable workspace volume per task; destroyed afterwards.
-- No host filesystem mounts, no Docker socket, no host network namespace.
-- `tool_runtime_install=false` in AntiFox settings (see
-  `deploy/worker-tool-profiles.md`).
-
-## Egress rules (allowlist)
-
-Allow only, deny everything else:
-
-| Destination | Why |
-|---|---|
-| Authorized target scope (CIDR/DNS list per engagement) | the work itself |
-| LLM API endpoint | model calls |
-| Platform database / control plane | evidence and reporting |
-| DNS resolver | name resolution for the above |
-
-Explicitly deny: package repositories (apt/pip/npm), cloud metadata
-169.254.169.254, and any destination not listed above.
-
-iptables sketch (adapt to the runtime's network enforcement):
+Requirements: Docker 23+ with BuildKit (the default) or Podman 4.4+, network
+access at build time, and the AntiFox release package for the profile that needs
+bundled tools (`vulnx` in `recon`).
 
 ```bash
-nft add table inet worker_egress
-nft add chain inet worker_egress output '{ type filter hook output priority 0; policy drop; }'
-nft add rule inet worker_egress output ip daddr <TARGET_CIDR> tcp dport '{22,80,443,445,3389,5985}' accept
-nft add rule inet worker_egress output tcp dport 443 ip daddr <LLM_API_IP> accept
-nft add rule inet worker_egress output udp dport 53 accept   # only via the approved resolver
+unzip antifox-v2.1.34-linux-amd64.zip -d /tmp/antifox-release
+cd deploy/worker
+BUNDLE=/tmp/antifox-release ./build.sh recon web
 ```
+
+Profiles without bundle dependencies build on their own:
+
+```bash
+./build.sh web windows reporting
+```
+
+## 2. What the build does
+
+1. Resolves `kalilinux/kali-rolling` and `golang:1.25-bookworm` to registry
+   digests and passes those to the Dockerfile. An unpinned base aborts the build.
+2. Installs exactly the tools listed in `profiles/<name>.txt`, using
+   `tools.map` for the installer of each tool:
+   - `apt` — distribution packages;
+   - `pdtm` — ProjectDiscovery release binaries, built in a separate stage;
+   - `pipx` — pinned Python tools;
+   - `bundle` — binaries from the AntiFox release package;
+   - `templates` — nuclei templates cloned at build time.
+3. Runs `acceptance.sh` during the build, then again as user `10001`.
+4. Records image ID, base digest, profile, and acceptance output in `dist/`.
+
+A profile entry without a `tools.map` row, a missing bundle file, a bundle hash
+that does not match the release `tools/VERSIONS.txt`, or a tool that does not
+resolve fails the build. There are no implicit installs.
+
+## 3. Deploy
+
+Use the image digest from `dist/worker-images.txt`, not the tag:
+
+```bash
+docker image inspect --format '{{.Id}}' antifox-worker-web:local
+```
+
+`compose.example.yaml` is the hardened template: non-root, read-only root
+filesystem, dropped capabilities, no host network, one state volume.
+
+## 4. Apply egress rules
+
+Default policy is DROP; only the engagement scope, the LLM API, the platform
+database, and the approved resolver are reachable. Review first, then apply in
+the container's network namespace:
+
+```bash
+./egress.sh print --target 10.0.0.0/8 --llm 203.0.113.10 --db 198.51.100.5 --dns 1.1.1.1
+./egress.sh apply --pid "$(docker inspect -f '{{.State.Pid}}' antifox-worker-1)" \
+  --target 10.0.0.0/8 --llm 203.0.113.10 --db 198.51.100.5 --dns 1.1.1.1
+./egress.sh verify --pid "$(docker inspect -f '{{.State.Pid}}' antifox-worker-1)"
+```
+
+Package repositories, cloud metadata, and every unlisted destination are denied.
+
+## 5. Disable runtime installs
+
+Set once per deployment:
+
+```sql
+INSERT INTO settings(key,value) VALUES ('tool_runtime_install','false')
+ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value;
+```
+
+With this set, `ensure_kali_tool` is status-only and records every refused or
+attempted install in the audit log. Tools come from the image or not at all.
 
 ## Acceptance checks
 
-1. Every manifest tool resolves on `PATH` and prints a version.
-2. A tool absent from the manifest is reported unavailable, not installed.
-3. A connection outside the egress allowlist is refused.
-4. With `tool_runtime_install=false`, an install request is refused and audited.
-5. The task record carries profile, image digest, tool versions, and egress policy.
+| # | Check | Where |
+|---|---|---|
+| 1 | Every profile tool resolves and prints a version | `acceptance.sh`, run twice in the build |
+| 2 | A tool absent from `tools.map` or the bundle fails the build | `install-tools.sh`, `acceptance.sh` |
+| 3 | Egress outside the allowlist is refused | `egress.sh apply` + `verify` |
+| 4 | Runtime install is refused and audited | `tool_runtime_install=false` + server tests |
+| 5 | The task record carries profile and image digest | `dist/worker-images.txt` + deployment metadata |

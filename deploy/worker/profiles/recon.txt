@@ -1,7 +1,10 @@
 # profile=recon — asset and service discovery
-# Format: <tool>  source=<bundled|catalog>  version=<pinned-by-operator>  sha256=<pinned-at-build>
-subfinder source=bundled
-httpx source=bundled
-naabu source=bundled
-vulnx source=bundled
-nmap source=catalog (apt; provision in image, do not apt-get at runtime)
+# One tool per line. Installers and version probes live in ../tools.map.
+# Every tool here is provisioned at image build time.
+subfinder
+httpx
+naabu
+dnsx
+vulnx
+nmap
+seclists

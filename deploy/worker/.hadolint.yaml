@@ -1,0 +1,8 @@
+# Hadolint configuration for the worker image.
+#
+# DL3008 (pin apt versions) is intentionally ignored: the image is pinned by
+# base digest in build.sh and identified by its own image digest. Kali is a
+# rolling distribution, so per-package apt pins would break on every mirror
+# refresh while adding no reproducibility beyond the recorded image digest.
+ignored:
+  - DL3008

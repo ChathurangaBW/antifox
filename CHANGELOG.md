@@ -2,12 +2,20 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## Unreleased — worker images for every tool profile
+
+- **Added:** `deploy/worker/` builds one reproducible image per profile (`recon`, `web`, `windows`, `reporting`) with every declared tool installed at build time and verified twice by `acceptance.sh`. `tools.map` is the single installer/version-probe source of truth; unmapped tools, missing bundle files, or unresolved binaries fail the build.
+- **Added:** `build.sh` pins the Kali base and Go builder to registry digests, records profile, image ID, base digest, and acceptance output in `dist/`, and never pushes.
+- **Added:** `egress.sh` generates and applies a default-deny egress allowlist (engagement scope, LLM API, platform database, approved resolver) inside a worker network namespace.
+- **Added:** hardened runtime template (`compose.example.yaml`): non-root UID 10001, read-only root filesystem, dropped capabilities, no host network.
+- **Docs:** `deploy/worker-tool-profiles.md` and `deploy/worker/image-build.md` now describe the executable build, not just the policy.
+
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 
 - **Added:** `ensure_kali_tool` honours the `tool_runtime_install` setting. When it is `false`/`0`/`off`, install and update requests are refused with an explanatory error and only `status` works; unset keeps the previous behaviour. Recommended for shared and client deployments so tools come from the deployment image.
 - **Added:** every tool install/update attempt is written to the audit log with the tool name and outcome.
 - **Changed:** the apt fallback now says the tool belongs in the deployment image instead of only reporting that apt-get is unavailable.
-- **Docs:** `deploy/worker-tool-profiles.md` describes tool profiles, the pinned manifest format, isolation and egress requirements, and the acceptance test.
+- **Docs:** `deploy/worker-tool-profiles.md` describes tool profiles, the manifest and installer map, isolation and egress requirements, and the acceptance test.
 
 ## v2.1.33 "Steppe Fox" — preserve disabled skill settings
 

@@ -1,0 +1,42 @@
+# Example worker deployment. Copy to compose.yaml and set the digest-pinned
+# image produced by build.sh. Egress is applied after start with:
+#
+#   deploy/worker/egress.sh apply \
+#     --pid "$(docker inspect -f '{{.State.Pid}}' antifox-worker-1)" \
+#     --target 10.0.0.0/8 \
+#     --llm 203.0.113.10 \
+#     --db 198.51.100.5 \
+#     --dns 1.1.1.1
+#
+# Adjust the volumes to your installation. The AntiFox binary is mounted
+# read-only from the host; application state lives on the named volume.
+
+services:
+  worker:
+    image: antifox-worker-web@sha256:REPLACE_WITH_DIGEST
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    tmpfs:
+      - /tmp:rw,size=256m
+    volumes:
+      - type: bind
+        source: /opt/antifox/antifox
+        target: /app/antifox
+        read_only: true
+      - type: volume
+        source: worker-state
+        target: /state
+      - type: volume
+        source: worker-workspace
+        target: /workspace
+    environment:
+      - HOME=/state/home
+    restart: unless-stopped
+
+volumes:
+  worker-state:
+  worker-workspace:

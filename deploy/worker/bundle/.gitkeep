@@ -1,0 +1,2 @@
+# Place AntiFox release bundle tools here (for example `vulnx`) before building
+# a profile that declares them. Binaries are gitignored; see README.md.

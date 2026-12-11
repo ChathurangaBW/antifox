@@ -1,0 +1,5 @@
+# Keep release binaries out of git. Populate with:
+#   BUNDLE=/path/to/unzipped-release ./build.sh
+bundle/*
+!bundle/.gitkeep
+dist/

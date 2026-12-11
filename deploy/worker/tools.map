@@ -1,0 +1,59 @@
+# Worker tool map — the single source of truth for how each profile tool is
+# provisioned into a worker image.
+#
+# Format (pipe-separated):
+#   tool|method|package|check|version_flag
+#
+# tool          name used in profiles/<profile>.txt
+# method        apt | pdtm | pipx | git | bundle | templates
+# package       apt package, pdtm/pipx package, git repository, bundle file name,
+#               or template dir
+# check         bin:<binary> | py:<module> | pyx:<venv-package>:<module> | dir:<path>
+# version_flag  argument that prints a version; "-" when there is no safe probe
+# entry         optional entry script for method=git (for example jwt_tool.py)
+#
+# Rules:
+#   - Every tool is installed at image build time; nothing is fetched at runtime.
+#   - A tool missing from this map fails the build (no implicit installs).
+#   - bundle tools come from the AntiFox release package `tools/` directory and
+#     must be placed in deploy/worker/bundle/ before building.
+#   - pdtm installs ProjectDiscovery release binaries. It is built in a separate
+#     stage so the final image does not carry a Go toolchain.
+#   - templates clones pinned-by-digest-at-build nuclei templates.
+
+# --- ProjectDiscovery (pdtm) -------------------------------------------------
+subfinder|pdtm|subfinder|bin:subfinder|-version
+httpx|pdtm|httpx|bin:httpx|-version
+naabu|pdtm|naabu|bin:naabu|-version
+nuclei|pdtm|nuclei|bin:nuclei|-version
+katana|pdtm|katana|bin:katana|-version
+dnsx|pdtm|dnsx|bin:dnsx|-version
+
+# --- Distribution packages (Kali) --------------------------------------------
+nmap|apt|nmap|bin:nmap|--version
+ffuf|apt|ffuf|bin:ffuf|-V
+gobuster|apt|gobuster|bin:gobuster|version
+feroxbuster|apt|feroxbuster|bin:feroxbuster|--version
+nikto|apt|nikto|bin:nikto|-Version
+whatweb|apt|whatweb|bin:whatweb|--version
+wafw00f|apt|wafw00f|bin:wafw00f|--version
+sqlmap|apt|sqlmap|bin:sqlmap|--version
+testssl|apt|testssl.sh|bin:testssl.sh|--version
+sslscan|apt|sslscan|bin:sslscan|--version
+hydra|apt|hydra|bin:hydra|-h
+seclists|apt|seclists|dir:/usr/share/seclists|-
+
+# --- Pinned Python tools (pipx) ----------------------------------------------
+arjun|pipx|arjun|bin:arjun|--version
+impacket|pipx|impacket|pyx:impacket:impacket|-
+netexec|pipx|netexec|bin:nxc|--version
+certipy|pipx|certipy-ad|bin:certipy|--version
+
+# --- Git-installed tools -------------------------------------------------------
+jwt_tool|git|https://github.com/ticarpi/jwt_tool|bin:jwt_tool|-h|jwt_tool.py
+
+# --- AntiFox release bundle ---------------------------------------------------
+vulnx|bundle|vulnx|bin:vulnx|-version
+
+# --- Data bundles -------------------------------------------------------------
+nuclei-templates|templates|nuclei-templates|dir:/opt/nuclei-templates|-
