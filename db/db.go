@@ -290,6 +290,15 @@ CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_model ON knowledge_chunks(embed_
 // that MCP is enabled/configured.
 var builtinSkillVisibility = map[string][]string{
 	"api-recon": {"auto", "pentest", "worker"},
+	// Bundled tool skills: without these default bindings the files are installed
+	// but never shown to an agent, so workers guess CLI syntax (e.g. `vulnx cve`).
+	"vulnx-cve-lookup":      {"worker", "auto", "pentest"},
+	"nuclei-scanning":       {"worker", "auto", "pentest"},
+	"subfinder-enumeration": {"worker", "auto", "pentest"},
+	"httpx-probing":         {"worker", "auto", "pentest"},
+	"katana-crawling":       {"worker", "auto", "pentest"},
+	"naabu-port-scanning":   {"worker", "auto", "pentest"},
+	"sqlmap-testing":        {"worker", "auto", "pentest"},
 	// Moving from old AntiFox The method of penetration testing (tools irrelevant, Bash A public command line tool.
 	// Default Test Class agent Visibleworker/auto/pentest);planner/mainagent Keep it clean.
 	// incident-response(Blue team.) and security-awareness-training(Training orientation) Intentionally not defaulted to see——
