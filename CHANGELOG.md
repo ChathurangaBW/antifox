@@ -2,6 +2,13 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.18 "Steppe Fox" — importer robustness
+
+- **Exact-number dedup (standalone importer):** JSON numbers are preserved as their literal text during canonicalization, so distinct values that float64 rounds together (e.g. 9007199254740992.0 vs 9007199254740993.0, or 1e999 vs 1e9999) remain distinct evidence, while exact and key-reordered retries still deduplicate — including against ledgers written by earlier importer versions (stored originals are re-hashed exactly). Regression tests added under `scripts/verification/`.
+- **Blank exports rejected:** empty/whitespace JSONL exits non-zero ("Scanner export is empty") like the API, instead of a silent zero-row success.
+- **Deep records safe:** canonicalization is iterative and decoding is depth-guarded, so a deeply nested legacy record can neither crash the importer nor block later flat records in the same run.
+- **Naabu host fallback parity:** a non-string or empty `host` falls back to `ip`, matching the API.
+
 ## v2.1.17 "Steppe Fox" — strict JSON parity
 
 - **Standalone importer rejects non-standard JSON constants:** `NaN`/`Infinity`/`-Infinity` (accepted by Python's json by default) are now rejected in both JSONL and CVEMap-array imports, matching the Go API's strict parser; offending batches roll back to zero rows.

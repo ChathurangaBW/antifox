@@ -7,6 +7,8 @@ matching the web importer.
 """
 
 import argparse
+from contextlib import contextmanager
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -32,6 +34,103 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+@dataclass(frozen=True)
+class JSONNumber:
+    literal: str
+
+
+def canonical_json(value):
+    # Iterative (explicit stack) so deeply nested records canonicalize
+    # without exhausting Python's call stack.
+    parts = []
+    stack = [("value", value)]
+    while stack:
+        action, item = stack.pop()
+        if action == "text":
+            parts.append(item)
+        elif isinstance(item, JSONNumber):
+            parts.append(item.literal)
+        elif isinstance(item, dict):
+            parts.append("{")
+            sequence = []
+            for position, key in enumerate(sorted(item)):
+                if position:
+                    sequence.append(("text", ","))
+                sequence.append(("text", json.dumps(key) + ":"))
+                sequence.append(("value", item[key]))
+            sequence.append(("text", "}"))
+            stack.extend(reversed(sequence))
+        elif isinstance(item, list):
+            parts.append("[")
+            sequence = []
+            for position, element in enumerate(item):
+                if position:
+                    sequence.append(("text", ","))
+                sequence.append(("value", element))
+            sequence.append(("text", "]"))
+            stack.extend(reversed(sequence))
+        else:
+            parts.append(json.dumps(item))
+    return "".join(parts)
+
+
+DECODER = json.JSONDecoder(
+    parse_int=JSONNumber, parse_float=JSONNumber, parse_constant=reject_nonfinite,
+)
+MAX_NESTING = 2000
+
+
+def nesting_depth(text):
+    depth = highest = 0
+    in_string = escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "{[":
+            depth += 1
+            highest = max(highest, depth)
+        elif char in "}]":
+            depth = max(0, depth - 1)
+    return highest
+
+
+@contextmanager
+def recursion_headroom(text):
+    # The stdlib decoder recurses per nesting level. Permit sane scanner
+    # records (which nest far below the cap) by temporarily raising the
+    # limit in proportion to the measured depth, then restoring it.
+    depth = nesting_depth(text)
+    if depth > MAX_NESTING:
+        raise ValueError("JSON nesting too deep")
+    previous = sys.getrecursionlimit()
+    needed = depth * 40 + 2000
+    try:
+        if needed > previous:
+            sys.setrecursionlimit(needed)
+        yield
+    finally:
+        if needed > previous:
+            sys.setrecursionlimit(previous)
+
+
+def decode_exact(text):
+    with recursion_headroom(text):
+        return DECODER.decode(text)
+
+
+def record_digest(record):
+    # Give these digests a separate namespace from the old raw-byte and
+    # float-based digests, which may identify a different original record.
+    return digest(b"exact-json\0" + canonical_json(record).encode("ascii"))
+
+
 def import_file(db, args):
     inserted = 0
     repeated = 0
@@ -42,61 +141,75 @@ def import_file(db, args):
             # Yield each array element's original text verbatim (only the
             # surrounding whitespace is trimmed), matching the web importer's
             # RawMessage handling; never re-serialize the parsed value.
-            text = content.decode("utf-8")
-            decoder = json.JSONDecoder(parse_constant=reject_nonfinite)
-            elements = 0
-            idx = text.index("[") + 1
+            text = content.decode("utf-8").lstrip(" \t\r\n")
+            if not text.startswith("["):
+                raise ValueError("expected a JSON array")
+            idx = 1
             end = len(text)
             # State machine matching a whole-document JSON parse: after a
             # separator comma an element is mandatory, so a trailing comma
             # (or a leading/double comma) is rejected, never silently
-            # closed. The empty array [] remains valid (yields nothing).
+            # closed. An empty array yields no records. Elements are
+            # collected (already fully in memory) so the depth guard only
+            # needs to span the scan itself.
+            elements = []
             need_element = False
-            while True:
-                while idx < end and text[idx] in " \t\r\n":
-                    idx += 1
-                if idx >= end:
-                    raise ValueError("unterminated JSON array")
-                if text[idx] == "]":
-                    if need_element:
+            with recursion_headroom(text):
+                while True:
+                    while idx < end and text[idx] in " \t\r\n":
+                        idx += 1
+                    if idx >= end:
+                        raise ValueError("unterminated JSON array")
+                    if text[idx] == "]":
+                        if need_element:
+                            raise ValueError("expected a JSON array element")
+                        idx += 1
+                        break
+                    if text[idx] == ",":
                         raise ValueError("expected a JSON array element")
-                    idx += 1
-                    break
-                if text[idx] == ",":
-                    raise ValueError("expected a JSON array element")
-                _, stop = decoder.raw_decode(text, idx)
-                elements += 1
-                yield text[idx:stop].encode("utf-8")
-                idx = stop
-                need_element = False
-                while idx < end and text[idx] in " \t\r\n":
-                    idx += 1
-                if idx >= end:
-                    raise ValueError("unterminated JSON array")
-                if text[idx] == ",":
-                    idx += 1
-                    need_element = True
-                    continue
-                if text[idx] == "]":
-                    idx += 1
-                    break
-                raise ValueError("expected , or ] in JSON array")
-            if elements == 0:
-                # Match the API: an empty export is an error, not a no-op.
-                raise ValueError("empty JSON array")
-            if text[idx:].strip():
+                    _, stop = DECODER.raw_decode(text, idx)
+                    elements.append(text[idx:stop].encode("utf-8"))
+                    idx = stop
+                    need_element = False
+                    while idx < end and text[idx] in " \t\r\n":
+                        idx += 1
+                    if idx >= end:
+                        raise ValueError("unterminated JSON array")
+                    if text[idx] == ",":
+                        idx += 1
+                        need_element = True
+                        continue
+                    if text[idx] == "]":
+                        idx += 1
+                        break
+                    raise ValueError("expected , or ] in JSON array")
+            if text[idx:].strip(" \t\r\n"):
                 raise ValueError("trailing data after JSON array")
+            yield from elements
         else:
             for raw in content.splitlines():
                 if raw.strip():
                     yield raw
+
+    # Compare stored originals once per batch. Older record IDs may contain
+    # raw-byte hashes or rounded numbers; neither is authoritative for retries.
+    seen = set()
+    for (stored,) in db.execute("""
+        SELECT raw FROM observations WHERE engagement = ? AND run = ? AND tool = ?
+    """, (args.engagement, args.run, args.tool)):
+        try:
+            seen.add(record_digest(decode_exact(stored.decode("utf-8"))))
+        except (UnicodeError, ValueError, RecursionError):
+            # Preserve old records that predate strict JSON validation;
+            # never let one legacy original block the whole import.
+            continue
 
     with args.file.open("rb") as source:
         for number, raw in enumerate(record_lines(source), 1):
             if not raw.strip():
                 continue
             try:
-                record = json.loads(raw.decode("utf-8"), parse_constant=reject_nonfinite)
+                record = decode_exact(raw.decode("utf-8"))
                 if not isinstance(record, dict):
                     raise ValueError("expected a JSON object")
                 template = ""
@@ -137,13 +250,17 @@ def import_file(db, args):
                     qualifier = qualifier if isinstance(qualifier, str) else ""
                     kind = "observed route"
                 elif args.tool == "naabu":
-                    host = record.get("host") or record.get("ip")
+                    # Mirror the API: a non-string/empty host falls back to ip.
+                    host = record.get("host")
+                    if not isinstance(host, str) or not host.strip():
+                        host = record.get("ip")
                     if not isinstance(host, str) or not host.strip():
                         raise ValueError("missing or invalid host")
                     port = record.get("port")
-                    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+                    if (not isinstance(port, JSONNumber) or len(port.literal) > 5
+                            or not port.literal.isdecimal() or not 1 <= int(port.literal) <= 65535):
                         raise ValueError("missing or invalid port")
-                    target = f"[{host}]:{port}" if ":" in host and not host.startswith("[") else f"{host}:{port}"
+                    target = f"[{host}]:{port.literal}" if ":" in host and not host.startswith("[") else f"{host}:{port.literal}"
                     qualifier = record.get("protocol")
                     qualifier = qualifier if isinstance(qualifier, str) else ""
                     kind = "port observation"
@@ -160,36 +277,8 @@ def import_file(db, args):
             # protocol (naabu). Different methods are different observations.
             group = digest(json.dumps([args.tool, target, template, qualifier],
                                       ensure_ascii=True).encode())
-            # Canonical digest (sorted keys, compact) so a re-exported record
-            # with different key order/spacing deduplicates, matching the API.
-            canonical = json.dumps(record, sort_keys=True, separators=(",", ":"),
-                                   ensure_ascii=False).encode()
-            # Upgrade-safe dedup: rows imported before canonical digests
-            # (v2.1.14) carry the hash of their original bytes, and a
-            # reformatted retry of such a row matches neither digest, so
-            # also compare canonical forms of the stored originals in this
-            # run. The import runs in one transaction per invocation.
-            exists = db.execute("""
-                SELECT 1 FROM observations
-                WHERE engagement = ? AND run = ? AND tool = ?
-                  AND record_id IN (?, ?)
-            """, (args.engagement, args.run, args.tool,
-                  digest(canonical), digest(raw))).fetchone()
-            if exists is None:
-                for (stored,) in db.execute("""
-                    SELECT raw FROM observations
-                    WHERE engagement = ? AND run = ? AND tool = ?
-                """, (args.engagement, args.run, args.tool)):
-                    try:
-                        stored_record = json.loads(stored.decode("utf-8"))
-                    except (UnicodeError, ValueError):
-                        continue
-                    if json.dumps(stored_record, sort_keys=True,
-                                  separators=(",", ":"),
-                                  ensure_ascii=False).encode() == canonical:
-                        exists = True
-                        break
-            if exists:
+            record_id = record_digest(record)
+            if record_id in seen:
                 repeated += 1
                 continue
             cur = db.execute("""
@@ -199,9 +288,12 @@ def import_file(db, args):
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(engagement, run, tool, record_id) DO NOTHING
             """, (args.engagement, args.run, args.tool, args.version, args.template_revision,
-                  kind, target, template, group, digest(canonical), raw))
+                  kind, target, template, group, record_id, raw))
+            seen.add(record_id)
             inserted += cur.rowcount
             repeated += 1 - cur.rowcount
+    if inserted + repeated == 0:
+        raise ValueError("Scanner export is empty")
     return {"inserted": inserted, "already_present": repeated}
 
 
@@ -239,6 +331,8 @@ def main():
                 print(json.dumps(entry, ensure_ascii=True))
             return
         with db:
+            # Hold the write reservation while reading dedup keys and importing.
+            db.execute("BEGIN IMMEDIATE")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS observations (
                     engagement TEXT NOT NULL, run TEXT NOT NULL, tool TEXT NOT NULL,
