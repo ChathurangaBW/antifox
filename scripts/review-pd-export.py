@@ -15,6 +15,12 @@ import sqlite3
 import sys
 
 
+def reject_nonfinite(value):
+    # Python's json accepts NaN/Infinity by default; strict JSON (and the
+    # Go API importer) reject them. Used as parse_constant everywhere.
+    raise ValueError(f"non-standard JSON constant: {value}")
+
+
 def required_text(record, key):
     value = record.get(key)
     if not isinstance(value, str) or not value.strip():
@@ -37,7 +43,8 @@ def import_file(db, args):
             # surrounding whitespace is trimmed), matching the web importer's
             # RawMessage handling; never re-serialize the parsed value.
             text = content.decode("utf-8")
-            decoder = json.JSONDecoder()
+            decoder = json.JSONDecoder(parse_constant=reject_nonfinite)
+            elements = 0
             idx = text.index("[") + 1
             end = len(text)
             # State machine matching a whole-document JSON parse: after a
@@ -58,6 +65,7 @@ def import_file(db, args):
                 if text[idx] == ",":
                     raise ValueError("expected a JSON array element")
                 _, stop = decoder.raw_decode(text, idx)
+                elements += 1
                 yield text[idx:stop].encode("utf-8")
                 idx = stop
                 need_element = False
@@ -73,6 +81,9 @@ def import_file(db, args):
                     idx += 1
                     break
                 raise ValueError("expected , or ] in JSON array")
+            if elements == 0:
+                # Match the API: an empty export is an error, not a no-op.
+                raise ValueError("empty JSON array")
             if text[idx:].strip():
                 raise ValueError("trailing data after JSON array")
         else:
@@ -85,7 +96,7 @@ def import_file(db, args):
             if not raw.strip():
                 continue
             try:
-                record = json.loads(raw.decode("utf-8"))
+                record = json.loads(raw.decode("utf-8"), parse_constant=reject_nonfinite)
                 if not isinstance(record, dict):
                     raise ValueError("expected a JSON object")
                 template = ""

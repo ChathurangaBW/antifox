@@ -2,6 +2,11 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.17 "Steppe Fox" — strict JSON parity
+
+- **Standalone importer rejects non-standard JSON constants:** `NaN`/`Infinity`/`-Infinity` (accepted by Python's json by default) are now rejected in both JSONL and CVEMap-array imports, matching the Go API's strict parser; offending batches roll back to zero rows.
+- **Empty CVEMap array rejected:** `[]` is an error in the standalone importer as well as the API ("Scanner export is empty"), instead of a silent no-op success.
+
 ## v2.1.16 "Steppe Fox" — CLI array strictness
 
 - **CVEMap array validation (standalone importer):** the JSON-array scanner is now a strict state machine matching the API's whole-document parse — trailing commas, leading/double commas, trailing data, and unterminated arrays are rejected and the whole batch rolls back to zero rows. Valid arrays still store each element's original text verbatim.
