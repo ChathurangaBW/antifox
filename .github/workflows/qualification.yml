@@ -76,9 +76,22 @@ jobs:
 
           pg_bin=""
           if [ "$RUNNER_OS" = "macOS" ]; then
-            brew install postgresql@16
-            brew link --overwrite postgresql@16 >/dev/null 2>&1 || true
-            pg_bin="$(brew --prefix postgresql@16)/bin"
+            if [ "$(uname -m)" = "x86_64" ]; then
+              # Homebrew no longer publishes Intel bottles, so a brew
+              # install on macOS/Intel compiles PostgreSQL's dependency
+              # tree from source. Use the prebuilt conda-forge package.
+              mkdir -p "$pg_root/micromamba"
+              curl -fsSL https://micro.mamba.pm/api/micromamba/osx-64/latest \
+                | tar -xj -C "$pg_root/micromamba"
+              MAMBA_ROOT_PREFIX="$pg_root/mamba-root" \
+                "$pg_root/micromamba/bin/micromamba" create -y \
+                -p "$pg_root/conda-env" -c conda-forge "postgresql=16.*"
+              pg_bin="$pg_root/conda-env/bin"
+            else
+              brew install postgresql@16
+              brew link --overwrite postgresql@16 >/dev/null 2>&1 || true
+              pg_bin="$(brew --prefix postgresql@16)/bin"
+            fi
           elif command -v pg_config >/dev/null 2>&1; then
             pg_bin="$(pg_config --bindir)"
           elif [ -n "${PGBIN:-}" ]; then
