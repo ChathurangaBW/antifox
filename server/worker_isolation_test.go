@@ -1,3 +1,8 @@
+//go:build workerisolationfixture
+
+// Opt-in worker-isolation fixture tests. Excluded from the default suite
+// (the CI gate forbids skipped tests); run with -tags workerisolationfixture
+// via scripts/verification/check-worker-isolation.py inside its namespace harness.
 package server
 
 import (

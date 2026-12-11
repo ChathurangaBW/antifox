@@ -14,7 +14,14 @@ import (
 func TestScannerEvidenceHTTP(t *testing.T) {
 	dsn := os.Getenv("ANTIFOX_SCANNER_TEST_DSN")
 	if dsn == "" {
-		t.Skip("set ANTIFOX_SCANNER_TEST_DSN to a disposable PostgreSQL database")
+		// CI sets ANTIFOX_PG_DSN to a disposable antifox_test database; accept it
+		// only when the database name clearly looks disposable, never a live DB.
+		if pgdsn := os.Getenv("ANTIFOX_PG_DSN"); strings.Contains(pgdsn, "test") {
+			dsn = pgdsn
+		}
+	}
+	if dsn == "" {
+		t.Skip("set ANTIFOX_SCANNER_TEST_DSN (or a disposable ANTIFOX_PG_DSN) for this test")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

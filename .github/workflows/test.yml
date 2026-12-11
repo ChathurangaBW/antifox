@@ -51,6 +51,8 @@ jobs:
           go-version-file: go.mod
       - name: Check python3 is available (custom-tool tests need it)
         run: python3 --version
+      - name: Install python-docx (DOCX export tests must not skip)
+        run: python3 -m pip install --break-system-packages python-docx
       - name: go vet
         run: go vet ./...
       - name: Tests (must not skip)

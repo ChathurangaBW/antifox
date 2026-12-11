@@ -223,7 +223,7 @@ def main():
         if args.antifox or args.antifox_launch or args.antifox_native or recorder_fixture or args.antifox_startup:
             repository = Path(__file__).resolve().parents[2]
             subprocess.run(
-                ["go", "test", "-c", "-o", str(test_binary), "./server"],
+                ["go", "test", "-tags", "workerisolationfixture", "-c", "-o", str(test_binary), "./server"],
                 cwd=repository, env={**os.environ, "CGO_ENABLED": "0", "GOPROXY": "off"},
                 check=True, timeout=120,
             )
