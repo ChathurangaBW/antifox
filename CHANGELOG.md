@@ -2,6 +2,13 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
+
+- **Added:** `ensure_kali_tool` honours the `tool_runtime_install` setting. When it is `false`/`0`/`off`, install and update requests are refused with an explanatory error and only `status` works; unset keeps the previous behaviour. Recommended for shared and client deployments so tools come from the deployment image.
+- **Added:** every tool install/update attempt is written to the audit log with the tool name and outcome.
+- **Changed:** the apt fallback now says the tool belongs in the deployment image instead of only reporting that apt-get is unavailable.
+- **Docs:** `deploy/worker-tool-profiles.md` describes tool profiles, the pinned manifest format, isolation and egress requirements, and the acceptance test.
+
 ## v2.1.33 "Steppe Fox" — preserve disabled skill settings
 
 - Individual and bulk visibility settings now store disabled rows so startup seeding respects operator choices. Previously deleted preferences cannot be recovered automatically.
