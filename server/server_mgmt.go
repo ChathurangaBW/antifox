@@ -1472,6 +1472,8 @@ func (s *Server) pgToggleSkillVisibility(w http.ResponseWriter, r *http.Request)
 		writeErr(w, 500, err.Error())
 		return
 	}
+	pg.RecordAudit(auditActor(r), "skill", "toggle_visibility", "success", clientIP(r),
+		fmt.Sprintf("Set skill %s visibility for agent %d to %t", body.SkillName, body.AgentID, body.Visible), nil)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

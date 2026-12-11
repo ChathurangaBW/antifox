@@ -2,6 +2,13 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.32 "Steppe Fox" — bundled tool skills visible by default
+
+- **Fixed:** the seven bundled tool skills (`vulnx-cve-lookup`, `nuclei-scanning`, `subfinder-enumeration`, `httpx-probing`, `katana-crawling`, `naabu-port-scanning`, `sqlmap-testing`) were materialized into the skill directory but bound to no agent, so workers never received them and guessed CLI syntax (for example `vulnx cve`). They are now default-visible to the `worker`, `auto` and `pentest` agents. The seed stays insert-if-absent, so an existing per-agent toggle-off is never resurrected.
+- **Fixed:** `vulnx-cve-lookup` now states the correct detail subcommand (`vulnx id CVE-…`, not `vulnx cve`) and warns against masking a failure with `|| echo` or a pipe.
+- **Added:** regression tests require the seven tool skills to be bound to the worker, and every shipped skill directory to have default bindings or a documented deliberate exclusion.
+- **Added:** skill visibility toggles are written to the audit log.
+
 ## v2.1.31 "Steppe Fox" — Scanner evidence option removed
 
 - **Removed:** the Task Overview "Scanner evidence" panel, its import/review client API, the four scanner-evidence HTTP endpoints (list, raw readback, import, reviewer grant/revoke), the standalone JSONL ledger importer script, and the bundled evidence-review skill have been removed. Fresh databases no longer create the `task_scan_observations` / `task_scan_reviewers` tables; existing installs keep any previously imported rows in place but they are no longer exposed through the API or UI. Scanner runs remain an operator workflow: run the tools, save the output files, and review them as files.
