@@ -2,8 +2,8 @@
 """Import saved ProjectDiscovery JSONL into a local, reviewer-only SQLite ledger.
 
 Supports nuclei, nuclei-templates (reviewer-curated JSONL manifest of template
-IDs), httpx, subfinder, katana, naabu, and cvemap (JSONL; the web UI also
-accepts a JSON array). CVEMap records may be a JSON array only in the web UI.
+IDs), httpx, subfinder, katana, naabu, and cvemap (JSONL or a JSON array),
+matching the web importer.
 """
 
 import argparse
@@ -29,8 +29,22 @@ def digest(data):
 def import_file(db, args):
     inserted = 0
     repeated = 0
+
+    def record_lines(source):
+        content = source.read()
+        if args.tool == "cvemap" and content.lstrip().startswith(b"["):
+            items = json.loads(content.decode("utf-8"))
+            if not isinstance(items, list):
+                raise ValueError("expected a JSON array")
+            for item in items:
+                yield json.dumps(item).encode()
+        else:
+            for raw in content.splitlines():
+                if raw.strip():
+                    yield raw
+
     with args.file.open("rb") as source:
-        for number, raw in enumerate(source, 1):
+        for number, raw in enumerate(record_lines(source), 1):
             if not raw.strip():
                 continue
             try:
@@ -84,6 +98,10 @@ def import_file(db, args):
             # protocol (naabu). Different methods are different observations.
             group = digest(json.dumps([args.tool, target, template, qualifier],
                                       ensure_ascii=True).encode())
+            # Canonical digest (sorted keys, compact) so a re-exported record
+            # with different key order/spacing deduplicates, matching the API.
+            canonical = json.dumps(record, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=False).encode()
             cur = db.execute("""
                 INSERT INTO observations
                   (engagement, run, tool, version, revision, kind, target, template,
@@ -91,7 +109,7 @@ def import_file(db, args):
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(engagement, run, tool, record_id) DO NOTHING
             """, (args.engagement, args.run, args.tool, args.version, args.template_revision,
-                  kind, target, template, group, digest(raw), raw))
+                  kind, target, template, group, digest(canonical), raw))
             inserted += cur.rowcount
             repeated += 1 - cur.rowcount
     return {"inserted": inserted, "already_present": repeated}

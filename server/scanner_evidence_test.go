@@ -23,6 +23,11 @@ import (
 // refused, and a DSN merely containing "test" in host/user/password never
 // qualifies.
 func scannerTestDSN() string {
+	// Naming alone is not consent: the operator must also set
+	// ANTIFOX_SCANNER_TEST_ALLOW=1 (CI does). Both conditions are required.
+	if os.Getenv("ANTIFOX_SCANNER_TEST_ALLOW") != "1" {
+		return ""
+	}
 	dsn := os.Getenv("ANTIFOX_SCANNER_TEST_DSN")
 	if dsn == "" {
 		dsn = os.Getenv("ANTIFOX_PG_DSN")
@@ -124,6 +129,24 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 			t.Fatalf("unexpected import result: %s", result)
 		}
 	}
+	// Canonical dedup: same record, keys reordered and respaced, same run.
+	reformatted := `{ "matched-at" : "https://example.invalid" , "fixture" : "<script>inert</script>" , "template-id" : "fixture" , "request" : "inert request text" }`
+	if result := request("POST", own+evidence+"?tool=nuclei&run=1", reviewer, reformatted, http.StatusOK); !strings.Contains(result, `"inserted":0`) {
+		t.Fatalf("reformatted duplicate was not deduped: %s", result)
+	}
+	// Page-size parameter: limit=2 returns at most 2 rows plus a cursor.
+	var limited struct {
+		Items []scannerObservation
+		Next  string
+	}
+	if err := json.Unmarshal([]byte(request("GET", own+evidence+"?limit=2", reviewer, "", http.StatusOK)), &limited); err != nil {
+		t.Fatal(err)
+	}
+	if len(limited.Items) != 2 || limited.Next == "" || limited.Next != limited.Items[1].ID {
+		t.Fatalf("limit=2 page wrong: %d items next=%q", len(limited.Items), limited.Next)
+	}
+	request("GET", own+evidence+"?limit=0", reviewer, "", http.StatusBadRequest)
+	request("GET", own+evidence+"?limit=999", reviewer, "", http.StatusBadRequest)
 	request("POST", own+evidence+"?tool=httpx&run=3", reviewer, httpx+"\nnot json", http.StatusBadRequest)
 	request("POST", own+evidence+"?tool=httpx&run=4", reviewer, strings.Repeat(" ", scannerEvidenceLimit+1), http.StatusRequestEntityTooLarge)
 	var page struct{ Items []scannerObservation }

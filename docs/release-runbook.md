@@ -81,6 +81,26 @@ running server serves the updated task page and its JavaScript. To roll back,
 point `current` back to the previous export. Keep configuration, credentials,
 and application data outside the served directory.
 
+### Operator-run ProjectDiscovery scans (opt-in)
+
+AntiFox does not launch scanners itself; a reviewer runs them and imports the
+saved output. To scan an authorized target:
+
+1. Install pinned tool builds deliberately (e.g. `go install
+   github.com/projectdiscovery/httpx/cmd/httpx@v1.13.1`), verify the version,
+   and record it. Keep binaries and any template corpus outside the served
+   directories and the repository.
+2. Confirm the targets are inside the task's authorized scope before running.
+   Use conservative rate/concurrency limits and save machine-readable output
+   (for httpx: `-json -o out.jsonl`).
+3. In Task Overview, grant the reviewer access, then import the export with a
+   run ID: reuse the same run ID for a retry, use a new one for a later run.
+   Record scanner version in the version field and the Nuclei template
+   revision in the revision field when known.
+4. Review records as evidence (open “View original as text”), compare groups
+   across runs, and keep unconfirmed matches unconfirmed. A result missing
+   from a later export does not prove remediation.
+
 ## 3. Backup and actual restore verification
 
 Record the PostgreSQL version, extensions, collation, source database identity,

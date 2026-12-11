@@ -2,6 +2,15 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.14 "Steppe Fox" — QA hardening
+
+- **Canonical dedup:** scanner-evidence records deduplicate by canonical JSON (sorted keys), so re-exports with different key order/spacing no longer create duplicates. Applies to the web/API importer and the standalone script.
+- **CVEMap array in the CLI:** the standalone importer now accepts a JSON array for cvemap, matching the web UI.
+- **Page size:** scanner-evidence listing accepts `?limit=` (1–200, default 50) with the numeric cursor.
+- **Template manifests:** Nuclei Templates entries may carry an optional validated `path`; executable YAML is still rejected.
+- **Test guard:** the scanner-evidence test requires `ANTIFOX_SCANNER_TEST_ALLOW=1` in addition to a `_test` database name.
+- **Operator-run scans:** runbook documents the opt-in workflow (pinned binaries, authorized scope, conservative limits, import as evidence).
+
 ## v2.1.13 "Steppe Fox"
 
 - **QA fixes from architecture review:** scanner-evidence pagination is regression-tested for exact numeric order, including an insert between pages; the standalone importer grouping now matches the API (Katana method and Naabu protocol are part of the group key); the scanner test refuses any database whose name does not end in `_test`, including via the explicit test DSN variable.

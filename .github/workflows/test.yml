@@ -44,6 +44,7 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       ANTIFOX_PG_DSN: postgres://antifox:antifox@127.0.0.1:5432/antifox_test?sslmode=disable
+      ANTIFOX_SCANNER_TEST_ALLOW: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

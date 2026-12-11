@@ -45,7 +45,16 @@ func scannerRecord(tool string, raw []byte) (target, template, qualifier string,
 		}
 	case "nuclei-templates":
 		template = text("id")
+		if template == "" {
+			template = text("template-id")
+		}
 		target = template
+		if p := text("path"); p != "" {
+			if len(p) > 512 || strings.Contains(p, "..") || strings.ContainsRune(p, 0) {
+				return "", "", "", errors.New("invalid template path in manifest")
+			}
+			qualifier = p
+		}
 	case "httpx":
 		target = text("url")
 	case "subfinder":
@@ -177,6 +186,15 @@ func (s *Server) scannerEvidence(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	limit := 50
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 200 {
+			writeErr(w, http.StatusBadRequest, "Invalid page limit (1-200)")
+			return
+		}
+		limit = n
+	}
 	// ORDER BY must use the numeric column, not the id::text output alias:
 	// ordering the text form puts "99" ahead of "105" and makes the numeric
 	// cursor skip/duplicate rows across pages.
@@ -184,7 +202,7 @@ func (s *Server) scannerEvidence(w http.ResponseWriter, r *http.Request) {
 		SELECT id::text AS record_id, run, tool, version, revision, target, template, group_id, imported_at
 		FROM task_scan_observations WHERE task_id=$1 AND
 			(NULLIF($2,'') IS NULL OR id < NULLIF($2,'')::bigint)
-		ORDER BY id DESC LIMIT 51`, id, before)
+		ORDER BY id DESC LIMIT $3`, id, before, limit+1)
 	if err != nil {
 		writeErr(w, http.StatusServiceUnavailable, "Scanner evidence unavailable")
 		return
@@ -205,9 +223,9 @@ func (s *Server) scannerEvidence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	next := ""
-	if len(items) > 50 {
-		items = items[:50]
-		next = items[49].ID
+	if len(items) > limit {
+		items = items[:limit]
+		next = items[limit-1].ID
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -320,7 +338,7 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 			INSERT INTO task_scan_observations(task_id,run,tool,version,revision,target,template,group_id,digest,raw)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
 			ON CONFLICT (task_id,run,tool,digest) DO NOTHING`,
-			id, run, tool, version, revision, target, template, scannerHash(group), scannerHash(raw), string(raw))
+			id, run, tool, version, revision, target, template, scannerHash(group), scannerHash(canonicalRecord(raw)), string(raw))
 		if err != nil {
 			writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
 			return
@@ -339,6 +357,24 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]int64{"inserted": inserted, "already_present": repeated})
+}
+
+// canonicalRecord renders a JSON object with sorted keys and no insignificant
+// whitespace, so the same record re-exported with different key order or
+// spacing deduplicates. Numbers keep their literal form (UseNumber). The
+// stored raw record is untouched; only the dedup digest uses this form.
+func canonicalRecord(raw []byte) []byte {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return raw
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return raw
+	}
+	return out
 }
 
 func scannerHash(data []byte) string {
