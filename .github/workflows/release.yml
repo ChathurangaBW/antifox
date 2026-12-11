@@ -42,6 +42,11 @@ jobs:
   binaries:
     needs: [test, frontend]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Required for Sigstore signing of build provenance
+      attestations: write # Required to persist build provenance
+      artifact-metadata: write # Required to create the artifact storage record
     strategy:
       matrix:
         include:
@@ -143,6 +148,13 @@ jobs:
             mkdir -p "$NAME/deploy" && cp deploy/antifox.service "$NAME/deploy"/  # systemd template
           fi
           zip -r "$NAME.zip" "$NAME"
+      # Bind this exact ZIP digest to the workflow, source commit and build
+      # parameters that produced it. Users can verify it with
+      # `gh attestation verify <zip> --repo ChathurangaBW/antifox`.
+      - name: Generate package build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: antifox-${{ github.ref_name }}-${{ matrix.goos }}-${{ matrix.goarch }}.zip
       - uses: actions/upload-artifact@v4
         with:
           name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
@@ -229,6 +241,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # Required for Sigstore signing of build provenance
+      attestations: write # Required to persist build provenance
+      artifact-metadata: write # Required to create the artifact storage record
     steps:
       - uses: actions/checkout@v4 # Retrieve Dockerfile and skills/
       - uses: actions/download-artifact@v4
@@ -253,6 +268,7 @@ jobs:
             type=ref,event=tag
             type=raw,value=latest
       - uses: docker/build-push-action@v6
+        id: build
         with:
           context: .
           platforms: linux/amd64
@@ -261,3 +277,11 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Bind the pushed image digest to this workflow and source commit, and
+      # push the attestation alongside the image in GHCR.
+      - name: Generate container build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/chathurangabw/antifox
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

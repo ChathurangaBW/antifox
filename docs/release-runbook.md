@@ -195,6 +195,29 @@ Verify both activity outcome columns and the list-assets migration completion
 flag. A tag label alone is insufficient; missing metadata remains unverified.
 Review any migration failure or retained operator customization explicitly.
 
+### Published-asset qualification
+
+A green release workflow proves that the artifacts were built and published;
+it does not prove that a downloaded package starts on every supported
+platform. After publishing, run the manually dispatched
+`.github/workflows/qualification.yml` workflow with the exact release tag.
+The native jobs download that tag's ZIP, SBOM and `SHA256SUMS`, verify the
+checksum and SBOM-to-ZIP binding, extract the package on a native GitHub
+runner, start the packaged binary twice against disposable PostgreSQL, and
+check `/api/health`, the embedded UI and clean shutdown. The container job
+pulls the published GHCR image, repeats the health/UI checks across a
+container restart, and runs `scripts/check-runtime.py` inside the image.
+
+Keep the aggregate `qualification-summary.json` / `.md` with the release
+(evidence) or attach it to the GitHub Release when the workflow's
+`publish_report` input is enabled. Record untested platforms explicitly:
+cross-compilation success and an image push are not runtime evidence.
+
+When upgrading a published v2.1.22 installation and all seven bundled tools
+are required, use the complete side-by-side package route. The v2.1.22
+one-click updater's file allowlist does not include `tools/sqlmap.zip`, so
+that path can install the newer binary without installing bundled sqlmap.
+
 Record browser checks for login, normal completion, replacement by a new
 message, operator stop, pause and genuine failures. Check result persistence as
 well as visual styling. From v2.1.4 a cancelled result also stores a stable

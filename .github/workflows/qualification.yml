@@ -1,0 +1,370 @@
+name: release qualification
+
+# Manually qualify the exact assets already attached to a GitHub Release.
+# This complements the release workflow (which builds, checks and publishes):
+# each matrix job downloads the published ZIP for its platform, verifies its
+# checksum/SBOM binding, starts the packaged binary twice against disposable
+# PostgreSQL, and checks health plus the embedded UI. A separate Linux job
+# pulls and restarts the published GHCR image. Reports contain no DSN or
+# password values.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag to qualify, e.g. v2.1.29"
+        required: true
+        default: "v2.1.29"
+        type: string
+      publish_report:
+        description: "Attach the aggregate report to the GitHub Release after all jobs pass"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-qualification-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  native:
+    name: qualify ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - label: linux-arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+          - label: darwin-amd64
+            platform: darwin/amd64
+            runner: macos-15-intel
+          - label: darwin-arm64
+            platform: darwin/arm64
+            runner: macos-latest
+          - label: windows-amd64
+            platform: windows/amd64
+            runner: windows-latest
+    env:
+      QUAL_TAG: ${{ inputs.tag }}
+      TARGET_PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Start disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          runner_temp="${RUNNER_TEMP//\\//}"
+          pg_root="$runner_temp/antifox-qualification-pg"
+          pg_data="$pg_root/data"
+          pg_port=55432
+          pg_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$pg_password"
+          mkdir -p "$pg_root/socket" "$pg_data"
+
+          pg_bin=""
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            brew install postgresql@16
+            brew link --overwrite postgresql@16 >/dev/null 2>&1 || true
+            pg_bin="$(brew --prefix postgresql@16)/bin"
+          elif command -v pg_config >/dev/null 2>&1; then
+            pg_bin="$(pg_config --bindir)"
+          elif [ -n "${PGBIN:-}" ]; then
+            pg_bin="$PGBIN"
+          fi
+
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            if command -v cygpath >/dev/null 2>&1 && [ -n "$pg_bin" ]; then
+              pg_bin="$(cygpath -u "$pg_bin")"
+            fi
+            if [ ! -x "$pg_bin/initdb" ]; then
+              for candidate in "/c/Program Files/PostgreSQL"/*/bin; do
+                if [ -x "$candidate/initdb" ]; then pg_bin="$candidate"; fi
+              done
+            fi
+          fi
+
+          if [ ! -x "$pg_bin/initdb" ]; then
+            for candidate in \
+              /usr/lib/postgresql/*/bin \
+              /usr/local/pgsql/bin \
+              /opt/homebrew/opt/postgresql@16/bin \
+              /usr/local/opt/postgresql@16/bin; do
+              if [ -x "$candidate/initdb" ]; then pg_bin="$candidate"; break; fi
+            done
+          fi
+
+          if [ -z "$pg_bin" ] || [ ! -x "$pg_bin/initdb" ]; then
+            echo "PostgreSQL binaries not found on this runner" >&2
+            exit 1
+          fi
+          echo "$pg_bin" >> "$GITHUB_PATH"
+
+          pwfile="$pg_root/pwfile"
+          printf '%s\n' "$pg_password" > "$pwfile"
+          chmod 600 "$pwfile" 2>/dev/null || true
+
+          "$pg_bin/initdb" \
+            -D "$pg_data" \
+            -U postgres \
+            --pwfile="$pwfile" \
+            --auth-host=scram-sha-256 \
+            --auth-local=trust \
+            --encoding=UTF8 \
+            --no-locale
+
+          {
+            echo "listen_addresses = '127.0.0.1'"
+            echo "port = $pg_port"
+            if [ "$RUNNER_OS" != "Windows" ]; then
+              echo "unix_socket_directories = '$pg_root/socket'"
+            fi
+          } >> "$pg_data/postgresql.conf"
+
+          "$pg_bin/pg_ctl" -D "$pg_data" -l "$pg_root/postgres.log" -w start
+
+          ready=0
+          for _ in $(seq 1 90); do
+            if "$pg_bin/pg_isready" -h 127.0.0.1 -p "$pg_port" -d postgres >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then
+            echo "disposable PostgreSQL did not become ready" >&2
+            tail -100 "$pg_root/postgres.log" >&2 || true
+            exit 1
+          fi
+
+          PGPASSWORD="$pg_password" "$pg_bin/psql" \
+            -h 127.0.0.1 -p "$pg_port" -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -c "CREATE DATABASE antifox_qualification"
+
+          {
+            echo "ANTIFOX_PG_DSN=postgres://postgres:${pg_password}@127.0.0.1:${pg_port}/antifox_qualification?sslmode=disable"
+            echo "QUAL_PG_BIN=$pg_bin"
+            echo "QUAL_PG_DATA=$pg_data"
+          } >> "$GITHUB_ENV"
+
+      - name: Download published release assets for this platform
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          platform_os="${TARGET_PLATFORM%/*}"
+          platform_arch="${TARGET_PLATFORM##*/}"
+          zip_name="antifox-${QUAL_TAG}-${platform_os}-${platform_arch}.zip"
+          sbom_name="antifox-${QUAL_TAG}-${platform_os}-${platform_arch}.cdx.json"
+          asset_dir="${RUNNER_TEMP//\\//}/antifox-release"
+          mkdir -p "$asset_dir"
+          gh release download "$QUAL_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "$zip_name" \
+            --pattern "$sbom_name" \
+            --pattern SHA256SUMS \
+            --dir "$asset_dir" \
+            --clobber
+          {
+            echo "QUAL_ZIP=$asset_dir/$zip_name"
+            echo "QUAL_SBOM=$asset_dir/$sbom_name"
+            echo "QUAL_SUMS=$asset_dir/SHA256SUMS"
+          } >> "$GITHUB_ENV"
+
+      - name: Start packaged binary twice and check health/UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          work_dir="${RUNNER_TEMP//\\//}/antifox-qualification-work"
+          python scripts/qualification_smoke.py \
+            --tag "$QUAL_TAG" \
+            --platform "$TARGET_PLATFORM" \
+            --zip "$QUAL_ZIP" \
+            --sbom "$QUAL_SBOM" \
+            --sums "$QUAL_SUMS" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --work-dir "$work_dir" \
+            --report "$work_dir/report.json" \
+            --timeout-seconds 300
+
+      - name: Stop disposable PostgreSQL
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${QUAL_PG_DATA:-}" ] && [ -n "${QUAL_PG_BIN:-}" ] && [ -x "$QUAL_PG_BIN/pg_ctl" ]; then
+            "$QUAL_PG_BIN/pg_ctl" -D "$QUAL_PG_DATA" -m fast -w stop || true
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualification-${{ matrix.label }}
+          path: |
+            ${{ runner.temp }}/antifox-qualification-work/report.json
+            ${{ runner.temp }}/antifox-qualification-work/binary.log
+          if-no-files-found: warn
+          retention-days: 90
+
+  container:
+    name: qualify container ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      QUAL_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pull published image and check health/UI across restart
+        shell: bash
+        run: |
+          set -euo pipefail
+          work_dir="${RUNNER_TEMP}/antifox-container-qualification"
+          python scripts/qualification_container.py \
+            --tag "$QUAL_TAG" \
+            --image "ghcr.io/chathurangabw/antifox:${QUAL_TAG}" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --work-dir "$work_dir" \
+            --report "$work_dir/report.json" \
+            --timeout-seconds 300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualification-container-linux-amd64
+          path: |
+            ${{ runner.temp }}/antifox-container-qualification/report.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  summary:
+    name: aggregate qualification reports
+    needs: [native, container]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      QUAL_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: qualification-*
+          path: qualification-artifacts
+          merge-multiple: false
+      - name: Build aggregate report
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime, json, os, pathlib, sys
+          
+          root = pathlib.Path("qualification-artifacts")
+          reports = []
+          errors = []
+          for path in sorted(root.rglob("report.json")):
+              try:
+                  reports.append(json.loads(path.read_text(encoding="utf-8")))
+              except Exception as exc:
+                  errors.append(f"{path}: {exc}")
+          
+          expected = {
+              "linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64",
+              "windows/amd64", "container/linux/amd64",
+          }
+          by_platform = {}
+          for report in reports:
+              platform = report.get("platform", "unknown")
+              if platform in by_platform:
+                  errors.append(f"duplicate report for {platform}")
+              by_platform[platform] = report
+          for platform in sorted(expected.difference(by_platform)):
+              errors.append(f"missing report for {platform}")
+          for platform, report in sorted(by_platform.items()):
+              if report.get("tag") != os.environ.get("QUAL_TAG", ""):
+                  errors.append(f"{platform}: report tag {report.get('tag')!r} does not match requested tag")
+              if report.get("result") != "pass":
+                  errors.append(f"{platform}: result is {report.get('result')!r}")
+          
+          ordered = [by_platform[p] for p in sorted(expected.intersection(by_platform))]
+          summary = {
+              "schema_version": 1,
+              "kind": "antifox-release-qualification-summary",
+              "tag": os.environ.get("QUAL_TAG", ""),
+              "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
+              "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT", ""),
+              "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+              "result": "pass" if not errors else "fail",
+              "errors": errors,
+              "reports": ordered,
+          }
+          pathlib.Path("qualification-summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+          
+          lines = [
+              f"# AntiFox {summary['tag']} release qualification",
+              "",
+              f"Result: **{summary['result']}**",
+              "",
+              "| Platform | Result | Evidence |",
+              "|---|---:|---|",
+          ]
+          for report in ordered:
+              platform = report.get("platform", "unknown")
+              artifact = report.get("artifact") or {}
+              image = report.get("image") or {}
+              evidence = artifact.get("zip_sha256") or ", ".join(image.get("repo_digests") or []) or image.get("binary_sha256") or "-"
+              lines.append(f"| {platform} | {report.get('result')} | `{evidence}` |")
+          if errors:
+              lines.extend(["", "## Errors", ""] + [f"- {error}" for error in errors])
+          pathlib.Path("qualification-summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          sys.exit(1 if errors else 0)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualification-summary
+          path: |
+            qualification-summary.json
+            qualification-summary.md
+          if-no-files-found: warn
+          retention-days: 90
+
+  publish-report:
+    name: attach qualification report to release
+    needs: [summary]
+    if: ${{ inputs.publish_report && needs.summary.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      QUAL_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: qualification-summary
+          path: qualification-summary
+      - name: Upload aggregate report to the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$QUAL_TAG" \
+            qualification-summary/qualification-summary.json \
+            qualification-summary/qualification-summary.md \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
