@@ -2,6 +2,11 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.10 "Arctic Fox"
+
+- **Layout preferences back on Task Details:** the gear menu (theme, fonts, page layout, navbar behavior, sidebar style/collapse) is available in the Task Details header again. Sidebar style and collapse changes now apply immediately without a reload.
+- **Frontend-only updates:** set `ANTIFOX_UI_DIR` to a trusted static export (or a `current` symlink to one) and future UI fixes deploy by swapping the export — no backend restart. API authentication and routing are unchanged; the embedded UI remains the fallback.
+
 ## v2.1.9 "Careful Caracal"
 
 - **Scanner evidence in Task Overview:** import saved Nuclei and httpx JSONL exports (up to 4 MiB). Inspect the original record as text and compare observations across run IDs. Nuclei matches remain pending review; httpx records describe endpoints. Imports never start a scanner or mark a finding fixed.

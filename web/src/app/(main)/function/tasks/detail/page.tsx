@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { LayoutControls } from "@/app/(main)/_components/sidebar/layout-controls";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -173,7 +174,7 @@ function TaskDetailInner({ id }: { id: string }) {
     >
       {/* Top fixed area */}
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SidebarTrigger className="-ml-1" />
           <Button asChild variant="ghost" size="icon" className="size-7">
             <Link href="/function/tasks">
@@ -212,6 +213,7 @@ function TaskDetailInner({ id }: { id: string }) {
                 {paused ? tr("taskDetail.header.resume") : tr("taskDetail.header.pause")}
               </Button>
             )}
+            <LayoutControls />
           </div>
         </div>
         <p className="truncate text-xs text-muted-foreground">{task.goal}</p>

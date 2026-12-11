@@ -12,6 +12,9 @@ import "net/http"
 //	cp -r web/out server/webui/dist    # (or use the build script)
 //	go build -tags embedui ./cmd/antifox
 func (s *Server) webuiHandler() http.Handler {
+	if handler := externalWebUI(); handler != nil {
+		return handler
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "This binary is not embedded in the frontend (development use) next dev;Publishing -tags embedui Build)", http.StatusNotFound)
 	})

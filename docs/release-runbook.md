@@ -67,6 +67,20 @@ failure. Record frontend checks separately: static build/type checking
 does not replace lint or browser validation. Prior passing results apply only
 to their recorded source identity and environment.
 
+### Frontend-only updates
+
+When starting a server that supports external UI exports, set `ANTIFOX_UI_DIR`
+to an absolute path to a trusted `web/out` export or to a symlink named
+`current` pointing to that export. The setting is read at startup. `/api/*`
+continues to use the server's own handlers and authentication.
+
+For later UI updates, run `npm run build:static` in `web`, stage the complete
+`out` directory alongside the previous export, and atomically replace the
+`current` symlink. No API binary rebuild or restart is needed. Check that the
+running server serves the updated task page and its JavaScript. To roll back,
+point `current` back to the previous export. Keep configuration, credentials,
+and application data outside the served directory.
+
 ## 3. Backup and actual restore verification
 
 Record the PostgreSQL version, extensions, collation, source database identity,
