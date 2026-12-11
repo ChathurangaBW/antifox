@@ -19,6 +19,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"antifox/db"
@@ -362,10 +363,19 @@ func ensureKaliBinDir(dataDir string) string {
 // package's tools/ directory (beside the executable — the only trusted
 // location) into binDir. Only the six bundled tool names are considered,
 // symlink entries are ignored, and VERSIONS.txt hashes are verified when
-// present. A tool the user installed/updated themselves (no bundled-version
-// record) is never overwritten by an older bundled copy; a newer package
-// bundle replaces the previously bundled version. Bundled
-// nuclei-templates.zip is extracted to ~/nuclei-templates when missing.
+// present. Replacement across package upgrades is hash-based: a bundled
+// tool is replaced only while the installed copy still matches the hash
+// AntiFox recorded when it installed it (.bundled-hashes). A tool with no
+// record, or whose bytes were changed locally, is preserved — never
+// overwritten or downgraded. Legacy v2.1.21/v2.1.22 installs recorded only
+// a version (.bundled-versions): same-version copies that match the bundle
+// byte-for-byte get a hash baseline adopted, and on a package upgrade a
+// legacy copy is replaced only if it still reports the recorded version.
+// Bundled nuclei-templates.zip is extracted to ~/nuclei-templates and
+// tracked per file (.bundled-templates-manifest) so upgrades update,
+// add and remove managed templates while preserving local modifications
+// and custom files. sqlmap ships the same way (tools/sqlmap.zip):
+// extracted to <binDir>/sqlmap-lib with a generated `sqlmap` launcher.
 func installBundledTools(binDir string) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -399,9 +409,16 @@ func parseBundledManifest(dir string) (versions, hashes map[string]string) {
 	return versions, hashes
 }
 
-func readBundledRecord(binDir string) map[string]string {
+const (
+	bundledVersionsFile          = ".bundled-versions"
+	bundledHashesFile            = ".bundled-hashes"
+	bundledTemplatesFile         = ".bundled-templates"
+	bundledTemplatesManifestFile = ".bundled-templates-manifest"
+)
+
+func readRecordFile(path string) map[string]string {
 	record := map[string]string{}
-	data, err := os.ReadFile(filepath.Join(binDir, ".bundled-versions"))
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return record
 	}
@@ -413,7 +430,7 @@ func readBundledRecord(binDir string) map[string]string {
 	return record
 }
 
-func writeBundledRecord(binDir string, record map[string]string) {
+func writeRecordFile(path string, record map[string]string) {
 	keys := make([]string, 0, len(record))
 	for key := range record {
 		keys = append(keys, key)
@@ -423,7 +440,7 @@ func writeBundledRecord(binDir string, record map[string]string) {
 	for _, key := range keys {
 		fmt.Fprintf(&b, "%s=%s\n", key, record[key])
 	}
-	tmp, err := os.CreateTemp(binDir, ".bundled-versions-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".record-*")
 	if err != nil {
 		return
 	}
@@ -434,8 +451,62 @@ func writeBundledRecord(binDir string, record map[string]string) {
 		return
 	}
 	if err := tmp.Close(); err == nil {
-		_ = os.Rename(tmpName, filepath.Join(binDir, ".bundled-versions"))
+		_ = os.Rename(tmpName, path)
 	}
+}
+
+// preservedLogOnce throttles "preserved your copy" logs: the installer runs
+// on every tools-list request, so a permanently preserved tool must not
+// spam the log on each call. Keys include the bundled version/hash in
+// play, so a later package upgrade logs again once.
+var preservedLogOnce sync.Map
+
+func logPreservedOnce(key, format string, args ...any) {
+	if _, seen := preservedLogOnce.LoadOrStore(key, struct{}{}); seen {
+		return
+	}
+	log.Printf(format, args...)
+}
+
+// cappedWriter keeps only the first limit bytes written to it, so a
+// misbehaving binary spewing output during a version probe cannot grow
+// memory without bound. Writes always report full consumption.
+type cappedWriter struct {
+	buf   *bytes.Buffer
+	limit int64
+}
+
+func (w *cappedWriter) Write(p []byte) (int, error) {
+	if room := w.limit - int64(w.buf.Len()); room > 0 {
+		if int64(len(p)) > room {
+			w.buf.Write(p[:room])
+		} else {
+			w.buf.Write(p)
+		}
+	}
+	return len(p), nil
+}
+
+// probeInstalledVersion reports whether the executable at dest still
+// identifies as recordedVer (e.g. "v1.13.1" or "2.8.0"). Used only to
+// adopt legacy version-only records: a bundled copy AntiFox installed
+// itself reports exactly the recorded version, while a text sentinel or a
+// user-updated newer binary does not. The binary lives in the
+// operator-writable data/bin, same trust level as running catalog tools.
+func probeInstalledVersion(dest, recordedVer string) bool {
+	if recordedVer == "" {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, dest, "-version")
+	var buf bytes.Buffer
+	w := &cappedWriter{buf: &buf, limit: 64 << 10}
+	cmd.Stdout = w
+	cmd.Stderr = w
+	_ = cmd.Run() // vulnx exits 1 after printing its version; output is what matters
+	out := buf.String()
+	return strings.Contains(out, recordedVer) || strings.Contains(out, strings.TrimPrefix(recordedVer, "v"))
 }
 
 func fileSHA256Hex(path string) (string, error) {
@@ -458,8 +529,21 @@ func installBundledToolsFrom(exeDir, binDir string) {
 		return
 	}
 	versions, hashes := parseBundledManifest(dir)
-	record := readBundledRecord(binDir)
-	recordChanged := false
+	vRecord := readRecordFile(filepath.Join(binDir, bundledVersionsFile))
+	hRecord := readRecordFile(filepath.Join(binDir, bundledHashesFile))
+	vChanged, hChanged := false, false
+	setVersion := func(tool, ver string) {
+		if ver != "" && vRecord[tool] != ver {
+			vRecord[tool] = ver
+			vChanged = true
+		}
+	}
+	setHash := func(tool, h string) {
+		if h != "" && hRecord[tool] != h {
+			hRecord[tool] = h
+			hChanged = true
+		}
+	}
 	for _, entry := range entries {
 		name := entry.Name()
 		toolName := strings.TrimSuffix(name, ".exe")
@@ -473,89 +557,360 @@ func installBundledToolsFrom(exeDir, binDir string) {
 		src := filepath.Join(dir, name)
 		dest := filepath.Join(binDir, name)
 		bundledVer := versions[toolName]
+		bundledHash := hashes[toolName]
 		if _, err := os.Stat(dest); err == nil {
-			recordedVer := record[toolName]
-			if recordedVer == "" {
-				continue // user-installed tool: never overwrite/downgrade it
+			recordedVer := vRecord[toolName]
+			recordedHash := hRecord[toolName]
+			// Steady state: same bundled version recorded with its hash.
+			// No file reads at all — startup/tools-list checks stay cheap.
+			if bundledVer != "" && recordedVer == bundledVer && recordedHash != "" {
+				continue
 			}
-			if bundledVer != "" && recordedVer == bundledVer {
-				continue // same bundled version already installed
+			if recordedVer == "" && recordedHash == "" {
+				continue // user-installed tool: never overwrite it
+			}
+			destHash, herr := fileSHA256Hex(dest)
+			if herr != nil {
+				continue
+			}
+			if recordedHash != "" {
+				if destHash != recordedHash {
+					// Installed by the bundle, then changed locally: the
+					// local copy wins across every later package upgrade.
+					logPreservedOnce("hash-preserve:"+toolName+":"+bundledVer+":"+recordedHash,
+						"[kali-tools] bundled tool %s was modified locally; preserving your copy over bundled %s", toolName, bundledVer)
+					continue
+				}
+				// Managed and untouched: safe to update to this bundle.
+				if bundledHash != "" && destHash == bundledHash {
+					setVersion(toolName, bundledVer) // bytes already current; sync the record
+					continue
+				}
+			} else {
+				// Legacy v2.1.21/v2.1.22 record: version recorded, no hash baseline.
+				if bundledVer != "" && recordedVer == bundledVer {
+					// Same version: adopt a hash baseline only when the
+					// installed bytes are exactly the bundled bytes.
+					want := bundledHash
+					if want == "" {
+						if sh, serr := fileSHA256Hex(src); serr == nil {
+							want = sh
+						}
+					}
+					if want != "" && destHash == want {
+						setHash(toolName, destHash)
+					} else {
+						logPreservedOnce("legacy-samever:"+toolName+":"+recordedVer,
+							"[kali-tools] bundled tool %s (%s) differs from the bundled bytes at the same version; preserving your copy", toolName, recordedVer)
+					}
+					continue
+				}
+				// Package upgrade under a legacy record: replace only when
+				// the installed copy still reports the recorded version. A
+				// text sentinel or a user-updated newer binary does not.
+				if !probeInstalledVersion(dest, recordedVer) {
+					logPreservedOnce("legacy-preserve:"+toolName+":"+bundledVer+":"+recordedVer,
+						"[kali-tools] cannot confirm local %s reports recorded bundled version %s; preserving your copy over bundled %s", toolName, recordedVer, bundledVer)
+					continue
+				}
 			}
 		}
-		// Hash-verify only when a copy may actually happen; steady-state
-		// checks (startup, tools list) then cost a stat + record read
-		// instead of re-reading ~330MB of bundled binaries every call.
-		if want := hashes[toolName]; want != "" {
+		// A copy may happen now: verify the bundled bytes against
+		// VERSIONS.txt first (steady-state checks never reach here).
+		if bundledHash != "" {
 			got, err := fileSHA256Hex(src)
-			if err != nil || !strings.EqualFold(got, want) {
+			if err != nil || !strings.EqualFold(got, bundledHash) {
 				log.Printf("[kali-tools] bundled tool %s failed VERSIONS.txt hash check, skipping", name)
 				continue
 			}
 		}
-		if installBundledFile(src, dest) && bundledVer != "" && record[toolName] != bundledVer {
-			record[toolName] = bundledVer
-			recordChanged = true
+		if _, srcHash := installBundledFile(src, dest); srcHash != "" {
+			setHash(toolName, srcHash)
+			setVersion(toolName, bundledVer)
 		}
 	}
-	if recordChanged {
-		writeBundledRecord(binDir, record)
+	if vChanged {
+		writeRecordFile(filepath.Join(binDir, bundledVersionsFile), vRecord)
+	}
+	if hChanged {
+		writeRecordFile(filepath.Join(binDir, bundledHashesFile), hRecord)
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		installBundledTemplates(filepath.Join(dir, "nuclei-templates.zip"), filepath.Join(home, "nuclei-templates"))
+		installBundledTemplates(filepath.Join(dir, "nuclei-templates.zip"), filepath.Join(home, "nuclei-templates"), binDir, hashes)
 	}
+	installBundledSQLMap(filepath.Join(dir, "sqlmap.zip"), binDir, hashes)
 }
 
-func installBundledFile(src, dest string) bool {
+// installBundledFile copies src to dest atomically (temp file + rename in
+// the destination directory) and returns whether a copy happened plus the
+// SHA-256 of src's bytes. When dest already holds identical bytes it
+// returns (false, hash) so the caller can still record the baseline. On
+// any failure it returns (false, "") so no baseline is recorded for bytes
+// that were not installed.
+func installBundledFile(src, dest string) (bool, string) {
 	data, err := os.ReadFile(src)
 	if err != nil {
 		log.Printf("[kali-tools] read bundled tool %s failed: %v", src, err)
-		return false
+		return false, ""
 	}
+	sum := sha256.Sum256(data)
+	hash := hex.EncodeToString(sum[:])
 	if existing, err := os.ReadFile(dest); err == nil && bytes.Equal(existing, data) {
-		return false
+		return false, hash
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(dest), ".bundled-*")
 	if err != nil {
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return false
+		return false, ""
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return false
+		return false, ""
 	}
 	_ = tmp.Chmod(0o755)
 	if err := tmp.Close(); err != nil {
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return false
+		return false, ""
 	}
 	if err := os.Rename(tmpName, dest); err != nil {
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return false
+		return false, ""
 	}
 	log.Printf("[kali-tools] installed bundled tool %s -> %s", filepath.Base(dest), dest)
+	return true, hash
+}
+
+// ── Managed bundled trees (nuclei-templates, sqlmap) ──────────────────────
+//
+// Both ship as upstream source archives in tools/ and are installed as
+// trees whose every file is individually tracked, so package upgrades can
+// update/add/remove managed files while preserving local modifications
+// and custom files. Records live in binDir next to the tool records:
+// .bundled-templates{,-manifest} and .bundled-sqlmap{,-manifest}.
+
+const (
+	bundledSQLMapFile         = ".bundled-sqlmap"
+	bundledSQLMapManifestFile = ".bundled-sqlmap-manifest"
+	sqlmapTreeDirName         = "sqlmap-lib"
+	sqlmapWrapperName         = "sqlmap"
+)
+
+// managedTreeSpec parameterizes manageBundledTree for one bundled archive.
+type managedTreeSpec struct {
+	label        string // log noun: "nuclei-templates" / "sqlmap"
+	zipKey       string // VERSIONS.txt key: "nuclei-templates" / "sqlmap"
+	manifestFile string // per-file hash record in binDir
+	recordFile   string // archive-hash record in binDir
+}
+
+func (s managedTreeSpec) archiveName() string { return s.zipKey + ".zip" }
+
+var (
+	specTemplates = managedTreeSpec{
+		label:        "nuclei-templates",
+		zipKey:       "nuclei-templates",
+		manifestFile: bundledTemplatesManifestFile,
+		recordFile:   bundledTemplatesFile,
+	}
+	specSQLMap = managedTreeSpec{
+		label:        "sqlmap",
+		zipKey:       "sqlmap",
+		manifestFile: bundledSQLMapManifestFile,
+		recordFile:   bundledSQLMapFile,
+	}
+)
+
+// installBundledTemplates manages the bundled nuclei-templates tree at
+// target (see manageBundledTree).
+func installBundledTemplates(zipPath, target, binDir string, hashes map[string]string) {
+	manageBundledTree(zipPath, target, binDir, hashes, specTemplates)
+}
+
+// installBundledSQLMap manages the bundled sqlmap tree at
+// <binDir>/sqlmap-lib and ensures the catalog `sqlmap` binary resolves:
+// upstream sqlmap is a Python source tree (no single binary), so the
+// installer generates a small launcher <binDir>/sqlmap that runs the
+// tree's sqlmap.py with python3 (sqlmap.bat on Windows). An existing
+// launcher — e.g. a git-installed sqlmap helper wrapper — is never
+// overwritten. Requires python3 on PATH at scan time, same as the
+// existing git_script catalog installer.
+func installBundledSQLMap(zipPath, binDir string, hashes map[string]string) {
+	manageBundledTree(zipPath, filepath.Join(binDir, sqlmapTreeDirName), binDir, hashes, specSQLMap)
+	ensureSQLMapWrapper(binDir)
+}
+
+// ensureSQLMapWrapper creates the sqlmap launcher next to the managed
+// tree when the tree's entry point exists and no launcher is present yet.
+// It never overwrites an existing file: that file is the user's (or an
+// older git installer's) launcher and keeps working against its own tree.
+func ensureSQLMapWrapper(binDir string) {
+	entry := filepath.Join(binDir, sqlmapTreeDirName, "sqlmap.py")
+	if info, err := os.Stat(entry); err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	if runtime.GOOS == "windows" {
+		wrapper := filepath.Join(binDir, sqlmapWrapperName+".bat")
+		if _, err := os.Stat(wrapper); err == nil {
+			return
+		}
+		content := "@echo off\r\npython \"%~dp0sqlmap-lib\\sqlmap.py\" %*\r\n"
+		if writeFileAtomic(wrapper, []byte(content), 0o644) {
+			log.Printf("[kali-tools] installed sqlmap launcher -> %s", wrapper)
+		}
+		return
+	}
+	wrapper := filepath.Join(binDir, sqlmapWrapperName)
+	if _, err := os.Stat(wrapper); err == nil {
+		return
+	}
+	content := "#!/bin/sh\ndir=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)\nexec python3 \"$dir/sqlmap-lib/sqlmap.py\" \"$@\"\n"
+	if writeFileAtomic(wrapper, []byte(content), 0o755) {
+		log.Printf("[kali-tools] installed sqlmap launcher -> %s", wrapper)
+	}
+}
+
+func writeFileAtomic(path string, content []byte, perm os.FileMode) bool {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".bundled-*")
+	if err != nil {
+		log.Printf("[kali-tools] create %s failed: %v", path, err)
+		return false
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(content); err != nil {
+		tmp.Close()
+		log.Printf("[kali-tools] write %s failed: %v", path, err)
+		return false
+	}
+	_ = tmp.Chmod(perm)
+	if err := tmp.Close(); err != nil {
+		log.Printf("[kali-tools] write %s failed: %v", path, err)
+		return false
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		log.Printf("[kali-tools] install %s failed: %v", path, err)
+		return false
+	}
 	return true
 }
 
-// installBundledTemplates extracts the bundled nuclei-templates archive to
-// target when target does not exist yet. GitHub archives wrap everything in
-// a single top-level folder, which is stripped. Path-traversal entries are
-// rejected and total extracted size is capped.
-func installBundledTemplates(zipPath, target string) {
-	if _, err := os.Stat(target); err == nil {
-		return
-	}
+// manageBundledTree installs/upgrades one managed bundled archive tree at
+// target. GitHub archives wrap everything in a single top-level folder,
+// which is stripped; path-traversal and non-regular entries are rejected
+// and total extracted size is capped.
+//
+//   - target missing: extract to a staging sibling, then rename into
+//     place and record the per-file manifest plus the archive hash.
+//   - target present with a manifest: steady state (recorded archive hash
+//     still matches VERSIONS.txt) costs only two small record reads. On a
+//     package upgrade the new archive is staged and verified first, then
+//     applied per file: unmodified managed files update, managed files
+//     removed upstream are deleted, locally modified files and custom
+//     files are preserved.
+//   - target present without a manifest (pre-bundle install, or a
+//     v2.1.21/v2.1.22 templates extraction, which recorded nothing):
+//     left entirely untouched. Deleting the directory lets the next
+//     start adopt the bundled tree as managed.
+func manageBundledTree(zipPath, target, binDir string, hashes map[string]string, spec managedTreeSpec) {
 	if _, err := os.Stat(zipPath); err != nil {
 		return
 	}
-	zr, err := zip.OpenReader(zipPath)
-	if err != nil {
-		log.Printf("[kali-tools] open bundled nuclei-templates failed: %v", err)
+	wantSha := hashes[spec.zipKey]
+	manifest := readRecordFile(filepath.Join(binDir, spec.manifestFile))
+	if info, err := os.Stat(target); err != nil || !info.IsDir() {
+		if err == nil {
+			logPreservedOnce(spec.zipKey+"-notdir:"+target,
+				"[kali-tools] %s exists and is not a directory; leaving it alone", target)
+			return
+		}
+		installFreshManagedTree(zipPath, target, binDir, wantSha, spec)
 		return
 	}
+	if len(manifest) == 0 {
+		logPreservedOnce(spec.zipKey+"-unmanaged:"+target,
+			"[kali-tools] existing %s at %s has no bundle record; leaving it untouched (delete it to adopt the bundled %s)", spec.label, target, spec.label)
+		return
+	}
+	zipSha := wantSha
+	if zipSha == "" {
+		h, err := fileSHA256Hex(zipPath)
+		if err != nil {
+			log.Printf("[kali-tools] hash bundled %s failed: %v", spec.archiveName(), err)
+			return
+		}
+		zipSha = h
+	}
+	record := readRecordFile(filepath.Join(binDir, spec.recordFile))
+	if record["zip_sha256"] == zipSha {
+		return // steady state: managed tree already at this archive's version
+	}
+	updateManagedTree(zipPath, target, binDir, zipSha, manifest, spec)
+}
+
+// verifiedManagedZipSHA returns the archive's SHA-256, verifying it
+// against wantSha when the manifest carries one.
+func verifiedManagedZipSHA(zipPath, wantSha string, spec managedTreeSpec) (string, bool) {
+	h, err := fileSHA256Hex(zipPath)
+	if err != nil {
+		log.Printf("[kali-tools] hash bundled %s failed: %v", spec.archiveName(), err)
+		return "", false
+	}
+	if wantSha != "" && !strings.EqualFold(h, wantSha) {
+		log.Printf("[kali-tools] bundled %s failed VERSIONS.txt hash check, skipping", spec.archiveName())
+		return "", false
+	}
+	return h, true
+}
+
+func installFreshManagedTree(zipPath, target, binDir, wantSha string, spec managedTreeSpec) {
+	zipSha, ok := verifiedManagedZipSHA(zipPath, wantSha, spec)
+	if !ok {
+		return
+	}
+	parent := filepath.Dir(target)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		log.Printf("[kali-tools] create %s parent %s failed: %v", spec.label, parent, err)
+		return
+	}
+	staging, err := os.MkdirTemp(parent, ".bundled-tree-staging-*")
+	if err != nil {
+		log.Printf("[kali-tools] create %s staging dir failed: %v", spec.label, err)
+		return
+	}
+	defer os.RemoveAll(staging)
+	manifest, count, err := extractBundledArchiveTree(zipPath, staging)
+	if err != nil {
+		log.Printf("[kali-tools] extract bundled %s failed: %v", spec.label, err)
+		return
+	}
+	if count == 0 {
+		log.Printf("[kali-tools] bundled %s archive has no files, skipping", spec.archiveName())
+		return
+	}
+	if err := os.Rename(staging, target); err != nil {
+		log.Printf("[kali-tools] install bundled %s failed: %v", spec.label, err)
+		return
+	}
+	writeRecordFile(filepath.Join(binDir, spec.manifestFile), manifest)
+	writeRecordFile(filepath.Join(binDir, spec.recordFile), map[string]string{"zip_sha256": zipSha})
+	log.Printf("[kali-tools] installed bundled %s (%d files) -> %s", spec.label, count, target)
+}
+
+// extractBundledArchiveTree extracts a bundled archive zip into destDir
+// (which must already exist), stripping the archive's top-level folder.
+// It returns a manifest of slash-separated relative paths to the SHA-256
+// of each extracted file. Any entry error aborts the whole extraction so
+// callers never apply a partially staged tree.
+func extractBundledArchiveTree(zipPath, destDir string) (map[string]string, int, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return nil, 0, err
+	}
 	defer zr.Close()
+	manifest := map[string]string{}
 	var total int64
 	count := 0
 	for _, f := range zr.File {
@@ -569,40 +924,166 @@ func installBundledTemplates(zipPath, target string) {
 		}
 		dest, err := filepath.Localize(rel)
 		if err != nil {
-			continue
+			continue // path-traversal entry
 		}
-		full := filepath.Join(target, dest)
+		full := filepath.Join(destDir, dest)
 		if f.FileInfo().IsDir() {
 			_ = os.MkdirAll(full, 0o755)
 			continue
 		}
+		if !f.FileInfo().Mode().IsRegular() {
+			continue // symlinks/devices in the archive are never materialized
+		}
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			continue
+			return nil, 0, err
 		}
 		rc, err := f.Open()
 		if err != nil {
-			continue
+			return nil, 0, fmt.Errorf("read %s: %w", f.Name, err)
 		}
 		out, err := os.OpenFile(full, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 		if err != nil {
 			rc.Close()
-			continue
+			return nil, 0, err
 		}
-		n, copyErr := io.Copy(out, io.LimitReader(rc, (512<<20)+1))
+		h := sha256.New()
+		n, copyErr := io.Copy(io.MultiWriter(out, h), io.LimitReader(rc, (512<<20)+1))
 		rc.Close()
 		out.Close()
-		if copyErr != nil || n > 512<<20 {
-			continue
+		if copyErr != nil {
+			return nil, 0, fmt.Errorf("unzip %s: %w", f.Name, copyErr)
+		}
+		if n > 512<<20 {
+			return nil, 0, fmt.Errorf("archived file %s exceeds size cap", rel)
 		}
 		total += n
 		if total > 2<<30 {
-			log.Printf("[kali-tools] bundled nuclei-templates exceeds size cap, stopping extraction")
-			break
+			return nil, 0, fmt.Errorf("bundled archive exceeds total size cap")
 		}
+		manifest[filepath.ToSlash(dest)] = hex.EncodeToString(h.Sum(nil))
 		count++
 	}
-	if count > 0 {
-		log.Printf("[kali-tools] installed bundled nuclei-templates (%d files) -> %s", count, target)
+	return manifest, count, nil
+}
+
+// updateManagedTree applies a new bundled archive to the managed tree at
+// target. The archive is staged and hash-verified before anything is
+// touched; application is then per file (see manageBundledTree). Files
+// the bundle staged but the user replaced or created locally keep their
+// local bytes and their old manifest baseline, so future upgrades keep
+// preserving them too.
+func updateManagedTree(zipPath, target, binDir, zipSha string, manifest map[string]string, spec managedTreeSpec) {
+	if _, ok := verifiedManagedZipSHA(zipPath, zipSha, spec); !ok {
+		return // existing managed tree stays exactly as it is
+	}
+	parent := filepath.Dir(target)
+	staging, err := os.MkdirTemp(parent, ".bundled-tree-staging-*")
+	if err != nil {
+		log.Printf("[kali-tools] create %s staging dir failed: %v", spec.label, err)
+		return
+	}
+	defer os.RemoveAll(staging)
+	staged, count, err := extractBundledArchiveTree(zipPath, staging)
+	if err != nil {
+		log.Printf("[kali-tools] stage bundled %s update failed: %v", spec.label, err)
+		return
+	}
+	var updated, added, removed, preserved int
+	for rel, stagedHash := range staged {
+		relOS := filepath.FromSlash(rel)
+		destPath := filepath.Join(target, relOS)
+		stagedPath := filepath.Join(staging, relOS)
+		if baseHash, managed := manifest[rel]; managed {
+			if cur, herr := fileSHA256Hex(destPath); herr == nil && cur != baseHash {
+				preserved++
+				logPreservedOnce(spec.zipKey+"-modified:"+rel,
+					"[kali-tools] bundled %s file %s was modified locally; preserving your copy", spec.label, rel)
+				continue
+			}
+			if err := copyFileAtomic(stagedPath, destPath); err != nil {
+				log.Printf("[kali-tools] update bundled %s file %s failed: %v", spec.label, rel, err)
+				continue
+			}
+			manifest[rel] = stagedHash
+			updated++
+			continue
+		}
+		if _, err := os.Stat(destPath); err == nil {
+			preserved++
+			logPreservedOnce(spec.zipKey+"-custom:"+target+":"+rel,
+				"[kali-tools] existing %s file %s is not from the bundle; preserving your file", spec.label, rel)
+			continue
+		}
+		if err := copyFileAtomic(stagedPath, destPath); err != nil {
+			log.Printf("[kali-tools] add bundled %s file %s failed: %v", spec.label, rel, err)
+			continue
+		}
+		manifest[rel] = stagedHash
+		added++
+	}
+	for rel, baseHash := range manifest {
+		if _, inStaged := staged[rel]; inStaged {
+			continue
+		}
+		destPath := filepath.Join(target, filepath.FromSlash(rel))
+		cur, herr := fileSHA256Hex(destPath)
+		if herr != nil {
+			delete(manifest, rel) // already gone locally
+			continue
+		}
+		if cur != baseHash {
+			preserved++
+			logPreservedOnce(spec.zipKey+"-removed-modified:"+rel,
+				"[kali-tools] upstream removed %s file %s but your copy was modified; keeping it", spec.label, rel)
+			continue
+		}
+		if err := os.Remove(destPath); err == nil {
+			removed++
+			delete(manifest, rel)
+			pruneEmptyTreeDirs(filepath.Dir(destPath), target)
+		}
+	}
+	writeRecordFile(filepath.Join(binDir, spec.manifestFile), manifest)
+	writeRecordFile(filepath.Join(binDir, spec.recordFile), map[string]string{"zip_sha256": zipSha})
+	log.Printf("[kali-tools] updated bundled %s (%d bundled files, %d updated, %d added, %d removed, %d preserved) -> %s", spec.label, count, updated, added, removed, preserved, target)
+}
+
+// copyFileAtomic copies src to dest via a temp file in dest's directory
+// plus rename, so dest is never observed half-written.
+func copyFileAtomic(src, dest string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".bundled-file-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := io.Copy(tmp, in); err != nil {
+		tmp.Close()
+		return err
+	}
+	_ = tmp.Chmod(0o644)
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, dest)
+}
+
+// pruneEmptyTreeDirs removes dir and its parents while they are empty,
+// stopping at (and never removing) root.
+func pruneEmptyTreeDirs(dir, root string) {
+	root = filepath.Clean(root)
+	for dir = filepath.Clean(dir); dir != root && strings.HasPrefix(dir, root+string(os.PathSeparator)); dir = filepath.Dir(dir) {
+		if err := os.Remove(dir); err != nil {
+			return
+		}
 	}
 }
 

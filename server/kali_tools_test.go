@@ -5,9 +5,13 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -165,46 +169,362 @@ func TestInstallBundledToolsFrom(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	sha := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(sum[:])
+	}
 	write(toolsDir, "nuclei", "fake-nuclei-v1")
-	write(toolsDir, "VERSIONS.txt", "nuclei=v1\n")
+	write(toolsDir, "subfinder", "fake-subfinder-v1")
+	write(toolsDir, "VERSIONS.txt", "nuclei=v1\nsubfinder=v1\nkatana=v1\n")
 	write(toolsDir, "evil.sh", "must-not-install")
 	if err := os.Symlink(filepath.Join(toolsDir, "nuclei"), filepath.Join(toolsDir, "httpx")); err != nil {
 		t.Fatal(err)
 	}
+	// A pre-existing user tool with no bundle record (katana).
+	write(binDir, "katana", "user-katana")
 	installBundledToolsFrom(exeDir, binDir)
-	got, err := os.ReadFile(filepath.Join(binDir, "nuclei"))
-	if err != nil || string(got) != "fake-nuclei-v1" {
-		t.Fatalf("bundled nuclei not installed: %q %v", got, err)
+	for tool, want := range map[string]string{"nuclei": "fake-nuclei-v1", "subfinder": "fake-subfinder-v1"} {
+		got, err := os.ReadFile(filepath.Join(binDir, tool))
+		if err != nil || string(got) != want {
+			t.Fatalf("bundled %s not installed: %q %v", tool, got, err)
+		}
 	}
 	for _, skipped := range []string{"VERSIONS.txt", "evil.sh", "httpx"} {
 		if _, err := os.Stat(filepath.Join(binDir, skipped)); !os.IsNotExist(err) {
 			t.Fatalf("%s must not be installed as a tool", skipped)
 		}
 	}
-	// Same bundled version: a user-updated binary must be preserved.
+	if got := string(readFileMust(t, filepath.Join(binDir, "katana"))); got != "user-katana" {
+		t.Fatalf("user tool without bundle record was overwritten: %q", got)
+	}
+	// Hash baselines recorded for exactly the tools AntiFox installed.
+	hashes := readRecordFile(filepath.Join(binDir, bundledHashesFile))
+	if hashes["nuclei"] != sha("fake-nuclei-v1") || hashes["subfinder"] != sha("fake-subfinder-v1") {
+		t.Fatalf("hash records wrong: %v", hashes)
+	}
+	if _, ok := hashes["katana"]; ok {
+		t.Fatalf("user tool katana must not get a hash baseline: %v", hashes)
+	}
+	// Same bundled version: a user-modified binary is preserved.
 	write(binDir, "nuclei", "user-updated-nuclei")
 	installBundledToolsFrom(exeDir, binDir)
-	got, _ = os.ReadFile(filepath.Join(binDir, "nuclei"))
-	if string(got) != "user-updated-nuclei" {
-		t.Fatalf("user-updated tool was overwritten by older bundle: %q", got)
+	if got := string(readFileMust(t, filepath.Join(binDir, "nuclei"))); got != "user-updated-nuclei" {
+		t.Fatalf("user-updated tool was overwritten at same version: %q", got)
 	}
-	// Newer package bundle (version bump + new content) replaces the copy.
+	// Package upgrade: a locally modified tool is STILL preserved (its
+	// hash no longer matches the installed baseline), while an untouched
+	// managed tool updates to the new bundle.
 	write(toolsDir, "nuclei", "fake-nuclei-v2")
-	write(toolsDir, "VERSIONS.txt", "nuclei=v2\n")
+	write(toolsDir, "subfinder", "fake-subfinder-v2")
+	write(toolsDir, "VERSIONS.txt", "nuclei=v2\nsubfinder=v2\nkatana=v1\n")
 	installBundledToolsFrom(exeDir, binDir)
-	got, _ = os.ReadFile(filepath.Join(binDir, "nuclei"))
-	if string(got) != "fake-nuclei-v2" {
-		t.Fatalf("newer bundled nuclei not installed, got %q", got)
+	if got := string(readFileMust(t, filepath.Join(binDir, "nuclei"))); got != "user-updated-nuclei" {
+		t.Fatalf("locally modified tool was overwritten by package upgrade: %q", got)
 	}
-	// Pre-existing user tool with no bundled record is never overwritten.
-	write(binDir, "katana", "user-katana")
+	if got := string(readFileMust(t, filepath.Join(binDir, "subfinder"))); got != "fake-subfinder-v2" {
+		t.Fatalf("untouched managed tool did not update with package: %q", got)
+	}
+	hashes = readRecordFile(filepath.Join(binDir, bundledHashesFile))
+	if hashes["subfinder"] != sha("fake-subfinder-v2") || hashes["nuclei"] != sha("fake-nuclei-v1") {
+		t.Fatalf("hash records after upgrade wrong: %v", hashes)
+	}
+	// Bundled katana appears later; the user's record-less copy still wins.
 	write(toolsDir, "katana", "bundled-katana")
-	write(toolsDir, "VERSIONS.txt", "nuclei=v2\nkatana=v1\n")
 	installBundledToolsFrom(exeDir, binDir)
-	got, _ = os.ReadFile(filepath.Join(binDir, "katana"))
-	if string(got) != "user-katana" {
+	if got := string(readFileMust(t, filepath.Join(binDir, "katana"))); got != "user-katana" {
 		t.Fatalf("user tool without bundle record was overwritten: %q", got)
 	}
 	// No tools dir beside the executable (dev run) is a no-op, not an error.
 	installBundledToolsFrom(t.TempDir(), binDir)
+}
+
+func readFileMust(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestInstallBundledLegacyAdoption(t *testing.T) {
+	exeDir := t.TempDir()
+	toolsDir := filepath.Join(exeDir, "tools")
+	binDir := t.TempDir()
+	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(dir, name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sha := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(sum[:])
+	}
+	write(toolsDir, "httpx", "bundled-httpx-v2")
+	write(toolsDir, "katana", "bundled-katana-v2")
+	write(toolsDir, "subfinder", "bundled-subfinder-v1")
+	write(toolsDir, "VERSIONS.txt", "httpx=v2\nkatana=v2\nsubfinder=v1\n")
+	// Legacy state (v2.1.21/v2.1.22): a version record but no hash baseline.
+	// httpx still reports the recorded version (untouched bundle copy);
+	// katana is a text sentinel; subfinder is byte-identical to the bundle.
+	write(binDir, "httpx", "#!/bin/sh\necho 'Current Version: v1.13.1'\n")
+	if err := os.Chmod(filepath.Join(binDir, "httpx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(binDir, "katana", "not-a-tool-sentinel")
+	write(binDir, "subfinder", "bundled-subfinder-v1")
+	write(binDir, bundledVersionsFile, "httpx=v1.13.1\nkatana=v1.9.0\nsubfinder=v1\n")
+	installBundledToolsFrom(exeDir, binDir)
+	if got := string(readFileMust(t, filepath.Join(binDir, "httpx"))); got != "bundled-httpx-v2" {
+		t.Fatalf("legacy managed httpx did not update on package upgrade: %q", got)
+	}
+	if got := string(readFileMust(t, filepath.Join(binDir, "katana"))); got != "not-a-tool-sentinel" {
+		t.Fatalf("legacy sentinel katana was overwritten: %q", got)
+	}
+	hashes := readRecordFile(filepath.Join(binDir, bundledHashesFile))
+	if hashes["httpx"] != sha("bundled-httpx-v2") {
+		t.Fatalf("httpx hash baseline not adopted after legacy update: %v", hashes)
+	}
+	if hashes["subfinder"] != sha("bundled-subfinder-v1") {
+		t.Fatalf("subfinder hash baseline not adopted at same version: %v", hashes)
+	}
+	if _, ok := hashes["katana"]; ok {
+		t.Fatalf("sentinel katana must not get a hash baseline: %v", hashes)
+	}
+	// Once baselined, later local modification is preserved across upgrades.
+	write(binDir, "httpx", "user-httpx-again")
+	write(toolsDir, "httpx", "bundled-httpx-v3")
+	write(toolsDir, "VERSIONS.txt", "httpx=v3\nkatana=v2\nsubfinder=v1\n")
+	installBundledToolsFrom(exeDir, binDir)
+	if got := string(readFileMust(t, filepath.Join(binDir, "httpx"))); got != "user-httpx-again" {
+		t.Fatalf("modified httpx overwritten after baseline adoption: %q", got)
+	}
+}
+
+func makeTemplatesZip(t *testing.T, files map[string]string) string {
+	t.Helper()
+	zipPath := filepath.Join(t.TempDir(), "nuclei-templates.zip")
+	f, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for rel, content := range files {
+		w, err := zw.Create("nuclei-templates-9.9.9/" + rel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return zipPath
+}
+
+func TestInstallBundledTemplatesManaged(t *testing.T) {
+	home := t.TempDir()
+	target := filepath.Join(home, "nuclei-templates")
+	binDir := t.TempDir()
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	zipSha := func(zp string) map[string]string {
+		h, err := fileSHA256Hex(zp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return map[string]string{"nuclei-templates": h}
+	}
+	// Fresh install from a staged archive.
+	zipV1 := makeTemplatesZip(t, map[string]string{
+		"a/a.yaml":     "a-v1",
+		"b/gone.yaml":  "gone-v1",
+		"keep.yaml":    "keep-v1",
+		"../evil.yaml": "escape",
+	})
+	installBundledTemplates(zipV1, target, binDir, zipSha(zipV1))
+	if got := string(readFileMust(t, filepath.Join(target, "a", "a.yaml"))); got != "a-v1" {
+		t.Fatalf("fresh template a.yaml wrong: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(home, "evil.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("path-traversal template was extracted, stat err=%v", err)
+	}
+	manifest := readRecordFile(filepath.Join(binDir, bundledTemplatesManifestFile))
+	if len(manifest) != 3 {
+		t.Fatalf("expected 3 managed templates, manifest=%v", manifest)
+	}
+	// Local changes: modify a managed template, add a custom file, and
+	// pre-create a file the next bundle will add (custom collision).
+	write(filepath.Join(target, "a", "a.yaml"), "a-user-edit")
+	write(filepath.Join(target, "custom.yaml"), "custom")
+	write(filepath.Join(target, "b", "new.yaml"), "user-b")
+	// Package upgrade: a.yaml changes upstream, keep.yaml changes, b/new.yaml
+	// is added upstream, b/gone.yaml is removed upstream.
+	zipV2 := makeTemplatesZip(t, map[string]string{
+		"a/a.yaml":   "a-v2",
+		"b/new.yaml": "b-v2",
+		"keep.yaml":  "keep-v2",
+	})
+	installBundledTemplates(zipV2, target, binDir, zipSha(zipV2))
+	checks := map[string]string{
+		filepath.Join(target, "a", "a.yaml"):   "a-user-edit", // modified managed: preserved
+		filepath.Join(target, "keep.yaml"):     "keep-v2",     // untouched managed: updated
+		filepath.Join(target, "b", "new.yaml"): "user-b",      // custom collision: preserved
+		filepath.Join(target, "custom.yaml"):   "custom",      // custom file: untouched
+	}
+	for path, want := range checks {
+		if got := string(readFileMust(t, path)); got != want {
+			t.Fatalf("%s: got %q want %q", path, got, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(target, "b", "gone.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("upstream-removed managed template still present, stat err=%v", err)
+	}
+	// Steady state: re-running with the same archive changes nothing.
+	installBundledTemplates(zipV2, target, binDir, zipSha(zipV2))
+	if got := string(readFileMust(t, filepath.Join(target, "a", "a.yaml"))); got != "a-user-edit" {
+		t.Fatalf("steady-state rerun touched modified template: %q", got)
+	}
+	// Legacy unmanaged tree (exists, no manifest): left entirely alone,
+	// even though a different archive is offered.
+	legacyHome := t.TempDir()
+	legacyTarget := filepath.Join(legacyHome, "nuclei-templates")
+	write(filepath.Join(legacyTarget, "mine.yaml"), "mine")
+	installBundledTemplates(zipV2, legacyTarget, t.TempDir(), zipSha(zipV2))
+	if got := string(readFileMust(t, filepath.Join(legacyTarget, "mine.yaml"))); got != "mine" {
+		t.Fatalf("legacy unmanaged template was touched: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(legacyTarget, "keep.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("legacy unmanaged tree gained bundled files, stat err=%v", err)
+	}
+}
+
+func makeTreeZip(t *testing.T, top string, files map[string]string) string {
+	t.Helper()
+	zipPath := filepath.Join(t.TempDir(), "tree.zip")
+	f, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for rel, content := range files {
+		w, err := zw.Create(top + "/" + rel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return zipPath
+}
+
+func TestInstallBundledSQLMap(t *testing.T) {
+	binDir := t.TempDir()
+	zipSha := func(zp string) map[string]string {
+		h, err := fileSHA256Hex(zp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return map[string]string{"sqlmap": h}
+	}
+	read := func(rel string) string {
+		return string(readFileMust(t, filepath.Join(binDir, rel)))
+	}
+	zipV1 := makeTreeZip(t, "sqlmap-1.10", map[string]string{
+		"sqlmap.py":   "#!/usr/bin/env python3\nprint('sqlmap-fake-1.10')\n",
+		"lib/core.py": "core-v1",
+		"LICENSE":     "fake-mit",
+	})
+	installBundledSQLMap(zipV1, binDir, zipSha(zipV1))
+	if got := read("sqlmap-lib/lib/core.py"); got != "core-v1" {
+		t.Fatalf("sqlmap tree lib/core.py = %q, want core-v1", got)
+	}
+	wrapperRel := sqlmapWrapperName
+	if runtime.GOOS == "windows" {
+		wrapperRel += ".bat"
+	}
+	wrapper := read(wrapperRel)
+	if runtime.GOOS != "windows" {
+		if !strings.HasPrefix(wrapper, "#!/bin/sh") {
+			t.Fatalf("sqlmap launcher is not a shell script:\n%s", wrapper)
+		}
+		if _, err := exec.LookPath("python3"); err == nil {
+			out, err := exec.Command(filepath.Join(binDir, wrapperRel), "--version").CombinedOutput()
+			if err != nil || !strings.Contains(string(out), "sqlmap-fake-1.10") {
+				t.Fatalf("sqlmap launcher did not run the tree entry point: out=%q err=%v", out, err)
+			}
+		}
+	}
+	// Local changes inside the managed tree + launcher deletion.
+	if err := os.WriteFile(filepath.Join(binDir, "sqlmap-lib/lib/core.py"), []byte("core-user-edit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(binDir, "sqlmap-lib/custom.py"), []byte("custom"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(binDir, wrapperRel)); err != nil {
+		t.Fatal(err)
+	}
+	zipV2 := makeTreeZip(t, "sqlmap-1.11", map[string]string{
+		"sqlmap.py":   "#!/usr/bin/env python3\nprint('sqlmap-fake-2.0')\n",
+		"lib/core.py": "core-v2",
+		"lib/new.py":  "new-v2",
+	})
+	installBundledSQLMap(zipV2, binDir, zipSha(zipV2))
+	if got := read("sqlmap-lib/lib/core.py"); got != "core-user-edit" {
+		t.Fatalf("modified sqlmap tree file overwritten: %q", got)
+	}
+	if got := read("sqlmap-lib/custom.py"); got != "custom" {
+		t.Fatalf("custom sqlmap tree file touched: %q", got)
+	}
+	if got := read("sqlmap-lib/lib/new.py"); got != "new-v2" {
+		t.Fatalf("new managed sqlmap file not added: %q", got)
+	}
+	if got := read("sqlmap-lib/sqlmap.py"); !strings.Contains(got, "sqlmap-fake-2.0") {
+		t.Fatalf("entry point did not update with package: %q", got)
+	}
+	// Launcher regenerated after deletion, then stable in steady state.
+	before := read(wrapperRel)
+	installBundledSQLMap(zipV2, binDir, zipSha(zipV2))
+	if after := read(wrapperRel); after != before {
+		t.Fatalf("sqlmap launcher changed on steady-state rerun")
+	}
+	// Pre-existing unmanaged tree: files untouched, launcher still provided.
+	binDir2 := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(binDir2, "sqlmap-lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(binDir2, "sqlmap-lib/sqlmap.py"), []byte("#!/usr/bin/env python3\nprint('mine')\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installBundledSQLMap(zipV1, binDir2, zipSha(zipV1))
+	if got := string(readFileMust(t, filepath.Join(binDir2, "sqlmap-lib/sqlmap.py"))); !strings.Contains(got, "mine") {
+		t.Fatalf("unmanaged sqlmap tree was overwritten: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(binDir2, wrapperRel)); err != nil {
+		t.Fatalf("launcher not provided for unmanaged tree: %v", err)
+	}
 }

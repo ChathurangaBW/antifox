@@ -96,9 +96,12 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 	}
 	// Refresh the bundled scanner tools beside the executable so a one-click
 	// update also updates the bundle (the new binary's startup installer then
-	// syncs <data>/bin from the refreshed versions). Failure is a warning,
-	// not a blocker: the verified binary upgrade should still proceed.
-	if err := extractBundledTools(zipPath, filepath.Join(p.Dir, "tools")); err != nil {
+	// syncs <data>/bin from the refreshed versions). The refresh is atomic:
+	// the archive's tools are staged, hash-verified and swapped in as a
+	// whole, so a failed or interrupted refresh leaves the previous bundle
+	// fully intact. A failure is a warning, not a blocker: the verified
+	// binary upgrade should still proceed.
+	if err := extractBundledToolsAtomic(zipPath, filepath.Join(p.Dir, "tools")); err != nil {
 		prog(PhaseExtract, -1, fmt.Sprintf("warning: bundled tools refresh failed (%v); keeping previous tools", err))
 	}
 
@@ -276,7 +279,7 @@ func extractBinary(zipPath, dst string) error {
 var bundledToolFiles = map[string]bool{
 	"nuclei": true, "subfinder": true, "httpx": true,
 	"katana": true, "naabu": true, "vulnx": true,
-	"VERSIONS.txt": true, "nuclei-templates.zip": true,
+	"VERSIONS.txt": true, "nuclei-templates.zip": true, "sqlmap.zip": true,
 }
 
 const maxToolsBytes = 2 << 30 // total cap for refreshed bundled tools
@@ -343,6 +346,153 @@ func extractBundledTools(zipPath, destDir string) error {
 	}
 	if !found {
 		return fmt.Errorf("no bundled tools found in the release archive")
+	}
+	return nil
+}
+
+// stagedToolNames are the scanner binaries a complete bundle must carry
+// (matched with or without the .exe suffix).
+var stagedToolNames = []string{"nuclei", "subfinder", "httpx", "katana", "naabu", "vulnx"}
+
+// extractBundledToolsAtomic refreshes the tools/ directory beside the
+// executable all-or-nothing: the archive's bundle is extracted into a
+// staging sibling (tools.new), verified complete and hash-correct
+// against its own VERSIONS.txt, and only then swapped into place. The
+// previous bundle is kept as tools.old — exactly one rollback generation,
+// replaced by the next successful refresh — mirroring the binary's
+// antifox.old. Any failure before the swap leaves the installed bundle
+// untouched and removes the staging tree; a failure during the swap
+// renames the previous bundle back. A leftover tools.old with no tools/
+// (crash between the two renames) is restored before staging begins.
+func extractBundledToolsAtomic(zipPath, toolsDir string) error {
+	staging := toolsDir + ".new"
+	backup := toolsDir + ".old"
+	if _, err := os.Stat(toolsDir); os.IsNotExist(err) {
+		if _, err := os.Stat(backup); err == nil {
+			if rerr := os.Rename(backup, toolsDir); rerr != nil {
+				return fmt.Errorf("recover previous bundled tools: %w", rerr)
+			}
+		}
+	}
+	_ = os.RemoveAll(staging)
+	if err := extractBundledTools(zipPath, staging); err != nil {
+		_ = os.RemoveAll(staging)
+		return err
+	}
+	if err := verifyStagedBundle(staging); err != nil {
+		_ = os.RemoveAll(staging)
+		return err
+	}
+	_ = os.RemoveAll(backup)
+	movedOld := false
+	if _, err := os.Stat(toolsDir); err == nil {
+		if err := os.Rename(toolsDir, backup); err != nil {
+			_ = os.RemoveAll(staging)
+			return fmt.Errorf("set previous bundled tools aside: %w", err)
+		}
+		movedOld = true
+	}
+	if err := os.Rename(staging, toolsDir); err != nil {
+		if movedOld {
+			_ = os.Rename(backup, toolsDir) // best-effort restore; old bundle intact under .old either way
+		}
+		_ = os.RemoveAll(staging)
+		return fmt.Errorf("install refreshed bundled tools: %w", err)
+	}
+	return nil
+}
+
+// verifyStagedBundle checks a staged tools/ tree for completeness: its
+// VERSIONS.txt must parse, every tool/version it lists must be present as
+// a regular file, and every listed SHA-256 must match the staged bytes
+// (including the nuclei-templates archive when listed). Licenses are not
+// required — older packages did not ship them, and the previous bundle
+// being replaced is kept whole on any failure here.
+func verifyStagedBundle(dir string) error {
+	data, err := os.ReadFile(filepath.Join(dir, "VERSIONS.txt"))
+	if err != nil {
+		return fmt.Errorf("staged bundle has no VERSIONS.txt: %w", err)
+	}
+	versions := map[string]string{}
+	hashes := map[string]string{}
+	for _, line := range strings.Split(string(data), "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok {
+			continue
+		}
+		if strings.HasSuffix(key, ".sha256") {
+			hashes[strings.TrimSuffix(key, ".sha256")] = value
+		} else {
+			versions[key] = value
+		}
+	}
+	isTool := func(name string) bool {
+		for _, t := range stagedToolNames {
+			if t == name {
+				return true
+			}
+		}
+		return false
+	}
+	locate := func(base string) (string, error) {
+		for _, cand := range []string{base, base + ".exe"} {
+			p := filepath.Join(dir, cand)
+			if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
+				return p, nil
+			}
+		}
+		return "", fmt.Errorf("staged bundle is missing %s", base)
+	}
+	present := 0
+	for _, tool := range stagedToolNames {
+		_, listed := versions[tool]
+		_, hashed := hashes[tool]
+		if !listed && !hashed {
+			continue
+		}
+		p, err := locate(tool)
+		if err != nil {
+			return err
+		}
+		present++
+		if want := hashes[tool]; want != "" {
+			got, err := fileSHA256(p)
+			if err != nil {
+				return fmt.Errorf("hash staged tool %s: %w", tool, err)
+			}
+			if !strings.EqualFold(got, want) {
+				return fmt.Errorf("staged tool %s failed VERSIONS.txt hash check", tool)
+			}
+		}
+	}
+	// Archive-listed components (templates, sqlmap) ship as zips beside
+	// the binaries; when VERSIONS.txt lists them the zip must be staged
+	// and hash-correct too.
+	for _, archive := range []string{"nuclei-templates", "sqlmap"} {
+		if _, listed := versions[archive]; !listed {
+			continue
+		}
+		p, err := locate(archive + ".zip")
+		if err != nil {
+			return err
+		}
+		if want := hashes[archive]; want != "" {
+			got, err := fileSHA256(p)
+			if err != nil {
+				return fmt.Errorf("hash staged %s.zip: %w", archive, err)
+			}
+			if !strings.EqualFold(got, want) {
+				return fmt.Errorf("staged %s.zip failed VERSIONS.txt hash check", archive)
+			}
+		}
+	}
+	for name := range hashes {
+		if !isTool(name) && name != "nuclei-templates" && name != "sqlmap" {
+			return fmt.Errorf("staged bundle VERSIONS.txt lists unknown tool %q", name)
+		}
+	}
+	if present == 0 {
+		return fmt.Errorf("staged bundle contains no scanner tools")
 	}
 	return nil
 }
