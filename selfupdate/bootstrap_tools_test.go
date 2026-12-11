@@ -710,8 +710,8 @@ func TestResumeManualRollbackKeepsMarkerOnRepeatedFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	action, state := resumeManualRollback(p, m)
-	if action != Continue || state.Detail == "" {
-		t.Fatalf("action=%v state=%+v, want Continue with failure detail", action, state)
+	if action != Halt || state.Detail == "" {
+		t.Fatalf("action=%v state=%+v, want Halt with failure detail (never serve an unproven pair)", action, state)
 	}
 	cur, ok := readMarker(p.Marker)
 	if !ok {
@@ -820,5 +820,29 @@ func TestResumeManualRollbackSentinelOnlyStateWithFingerprint(t *testing.T) {
 	}
 	if got := readStageFile(t, p.Current); got != fakeOldBinary {
 		t.Fatalf("current after resume = %q, want previous binary", got)
+	}
+}
+
+func TestConfirmOrRollbackHaltsAndKeepsMarkerOnFailure(t *testing.T) {
+	// Automatic rollback fails (no backup binary exists): boot must
+	// Halt (never serve the repeatedly failing new binary as healthy)
+	// and keep the marker so the next boot retries the rollback.
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeNewBinary)
+	// No p.Old backup, no .failed leftover: rollback() must fail.
+	m := marker{From: "2.1.28", To: "2.1.29", Attempts: maxAttempts, Phase: phaseSwapped}
+	if err := writeMarker(p.Marker, m); err != nil {
+		t.Fatal(err)
+	}
+	action, state := confirmOrRollback(p, m)
+	if action != Halt || state.Detail == "" {
+		t.Fatalf("action=%v state=%+v, want Halt with failure detail", action, state)
+	}
+	cur, ok := readMarker(p.Marker)
+	if !ok {
+		t.Fatal("marker cleared after failed rollback; intent forgotten")
+	}
+	if cur.Attempts != maxAttempts+1 {
+		t.Fatalf("attempts = %d, want %d (incremented, kept)", cur.Attempts, maxAttempts+1)
 	}
 }

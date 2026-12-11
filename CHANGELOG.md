@@ -2,6 +2,10 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.29 "Steppe Fox" — failed rollback recovery halts instead of serving an unproven pair
+
+- **Bootstrap now halts (exit 1) when an interrupted rollback cannot be completed:** previously a failed manual-rollback resume (or a failed automatic rollback after repeated boot failures) kept its marker but still started the server, so a mixed binary/tools pair could serve as if healthy. Now the process exits non-zero before opening any port; supervisors relaunch with backoff (start.sh crash path / systemd `Restart=on-failure`) and Bootstrap re-drives the rollback on every boot until it completes — at which point the matching pair serves normally. The marker is preserved (attempt count incremented) across failures, so intent is never forgotten; clearing the fault (or, by an operator, the marker) is the only way forward.
+
 ## v2.1.28 "Steppe Fox" — rollback tools-swap ordering proof, resume never forgets intent
 
 - **Tools-generation swap can no longer be misread as done:** the rollback tools swap now renames the active tree aside *before* writing its in-progress sentinel, so sentinel presence always implies the first rename happened. As defence in depth, the rollback marker also records the previous tools generation's `VERSIONS.txt` fingerprint; resume proves by content whether the swap finished instead of inferring it from directory shapes. Every interrupt boundary (before/after each rename, sentinel-only, swap-done) now completes to a matching binary+tools pair.

@@ -21,6 +21,13 @@ type Action int
 const (
 	Continue Action = iota // start the server normally
 	Restart                // exit with ExitRestart so the supervisor relaunches us
+	// Halt: a rollback could not be completed this boot. The process
+	// exits non-zero (NOT a normal start): supervisors relaunch with
+	// backoff (start.sh crash path / systemd Restart=on-failure), and
+	// Bootstrap re-drives the rollback before anything is served.
+	// Used only when the on-disk binary/tools pair cannot be proven
+	// consistent — serving it would present a mixed pair as healthy.
+	Halt
 )
 
 // State describes the upgrade situation at this boot, so /api/update/check can tell the
@@ -242,9 +249,17 @@ func confirmOrRollback(p Paths, m marker) (Action, State) {
 	m.Attempts++
 	if m.Attempts > maxAttempts {
 		if err := rollback(p, m.Tools); err != nil {
-			log.Printf("[update] new version failed %d times and rollback failed: %v", maxAttempts, err)
-			_ = os.Remove(p.Marker)
-			return Continue, State{Detail: "new version failed to start and rollback failed: " + err.Error()}
+			// Rollback could not be completed: keep the marker (with
+			// the incremented attempt count) and Halt instead of
+			// serving. The supervisor relaunches with backoff and
+			// the next boot retries the rollback before serving —
+			// the failed new binary is never presented as healthy,
+			// and the rollback intent is never forgotten.
+			log.Printf("[update] new version failed %d times and rollback failed: %v; halting before serving, will retry rollback on next restart", maxAttempts, err)
+			if werr := writeMarker(p.Marker, m); werr != nil {
+				log.Printf("[update] persist rollback attempt count failed: %v", werr)
+			}
+			return Halt, State{Detail: "new version failed to start and rollback failed: " + err.Error()}
 		}
 		log.Printf("[update] new version failed %d times, rolled back to %s, exiting to restart (exit %d)", maxAttempts, orUnknown(m.From), ExitRestart)
 		_ = os.Remove(p.Marker)
@@ -471,16 +486,16 @@ func Rollback() error {
 // completion at boot. It reports Restart when this call replaced the
 // binary on disk (the running process is now stale and the supervisor
 // must relaunch the rolled-back binary), Continue when the binary on
-// disk already is the rolled-back one. Failures keep the marker (with
-// an incremented attempt count) and are retried on EVERY later boot:
-// the marker is never cleared on failure, because clearing it would
-// forget the rollback intent and could leave a mixed pair serving as
-// if it were healthy. (Settle likewise refuses to clear rollback
-// markers.) The current boot still Continue-s — the running binary
-// is whatever the supervisor launched — but completion is re-driven
-// before anything is served on the next boot, and the failure is
-// logged loudly each time. Rollback() itself can also be re-invoked
-// via the API, which overwrites the marker with a fresh attempt.
+// disk already is the rolled-back one. On failure it reports Halt:
+// the marker is kept (attempt count incremented) and the process must
+// NOT serve — the on-disk pair cannot be proven consistent, and
+// serving it would present a mixed pair as healthy. The supervisor
+// relaunches with backoff and Bootstrap re-drives completion before
+// anything is served, on this and every later boot, until the
+// rollback completes (or an operator removes the fault / marker).
+// (Settle likewise refuses to clear rollback markers. Rollback()
+// itself can also be re-invoked via the API, which overwrites the
+// marker with a fresh attempt.)
 func resumeManualRollback(p Paths, m marker) (Action, State) {
 	renamed, err := completeManualRollback(p, m)
 	if err != nil {
@@ -490,9 +505,9 @@ func resumeManualRollback(p Paths, m marker) (Action, State) {
 			if werr := writeMarker(p.Marker, cur); werr != nil {
 				log.Printf("[update] persist rollback attempt count failed: %v", werr)
 			}
-			log.Printf("[update] manual rollback incomplete (attempt %d); marker kept, will resume on next restart", cur.Attempts)
+			log.Printf("[update] manual rollback incomplete (attempt %d); marker kept, halting before serving, will resume on next restart", cur.Attempts)
 		}
-		return Continue, State{Detail: "manual rollback resume failed: " + err.Error()}
+		return Halt, State{Detail: "manual rollback resume failed: " + err.Error()}
 	}
 	_ = os.Remove(p.Marker)
 	if renamed {

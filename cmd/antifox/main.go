@@ -58,6 +58,15 @@ func run() int {
 	if action == selfupdate.Restart {
 		return selfupdate.ExitRestart
 	}
+	if action == selfupdate.Halt {
+		// An interrupted rollback could not be completed and the
+		// on-disk binary/tools pair cannot be proven consistent.
+		// Exit non-zero (not 0, not ExitRestart): supervisors
+		// relaunch with backoff and Bootstrap re-drives the
+		// rollback before anything is served. Never serve a
+		// mixed pair as healthy.
+		return 1
+	}
 	server.BuildVersion = version // hand the build version to the server (health + update check)
 
 	var (
