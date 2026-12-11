@@ -1,7 +1,10 @@
 package server
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -33,8 +36,16 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 	}
 	s := &Server{m: &Manager{pg: pg}, jwtKey: []byte("fixture-only-signing-key-not-for-live-use")}
 	handler := s.Handler()
-	newToken := func(name, role string) (string, string) {
+	// Unique usernames per run: CI runs the suite twice (normal + race) against
+	// the same disposable database, so fixed names would collide on the 2nd pass.
+	suffixBytes := make([]byte, 6)
+	if _, err := rand.Read(suffixBytes); err != nil {
+		t.Fatal(err)
+	}
+	suffix := hex.EncodeToString(suffixBytes)
+	newToken := func(base, role string) (string, string) {
 		t.Helper()
+		name := fmt.Sprintf("%s-%s", base, suffix)
 		user, err := pg.CreateRBACUser(name, name, "unused fixture password hash", true, []string{role})
 		if err != nil {
 			t.Fatal(err)
