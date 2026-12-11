@@ -73,10 +73,47 @@ jobs:
           go build -tags embedui -trimpath \
             -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" \
             -o "$BIN" ./cmd/antifox
+      # Bundle the latest ProjectDiscovery scanner builds into the package
+      # (tools/ beside the binary). AntiFox installs them into <data>/bin on
+      # first startup — see installBundledTools — so a fresh installation is
+      # ready to scan with no separate download step. Versions are resolved
+      # at packaging time (always latest upstream) and recorded in
+      # tools/VERSIONS.txt. CVEMap now ships as vulnx (projectdiscovery/cvemap).
+      - name: Bundle latest ProjectDiscovery tools
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          OS="$GOOS"; [ "$OS" = darwin ] && OS=macOS
+          mkdir -p bundle-tools
+          : > bundle-tools/VERSIONS.txt
+          fetch_tool() {
+            repo="$1"; base="$2"
+            tag=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o /dev/null -w '%{url_effective}' "https://github.com/projectdiscovery/${repo}/releases/latest" | sed 's|.*/tag/||')
+            asset="${base}_${tag#v}_${OS}_${GOARCH}.zip"
+            echo "bundling projectdiscovery/${repo} ${tag} (${asset})"
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o /tmp/pd.zip "https://github.com/projectdiscovery/${repo}/releases/download/${tag}/${asset}"
+            rm -rf /tmp/pd-extract && mkdir -p /tmp/pd-extract
+            unzip -qo /tmp/pd.zip -d /tmp/pd-extract
+            found=$(find /tmp/pd-extract -type f \( -name "${base}" -o -name "${base}.exe" \) | head -n 1)
+            [ -n "$found" ] || { echo "binary ${base} not found in ${asset}" >&2; exit 1; }
+            cp "$found" "bundle-tools/$(basename "$found")"
+            echo "${base}=${tag}" >> bundle-tools/VERSIONS.txt
+          }
+          fetch_tool nuclei nuclei
+          fetch_tool subfinder subfinder
+          fetch_tool httpx httpx
+          fetch_tool katana katana
+          fetch_tool naabu naabu
+          fetch_tool cvemap vulnx
+          ls -lh bundle-tools && cat bundle-tools/VERSIONS.txt
       - name: Package
         run: |
           NAME="antifox-${GITHUB_REF_NAME}-${{ matrix.goos }}-${{ matrix.goarch }}"
           mkdir -p "$NAME"
+          cp -r bundle-tools "$NAME"/tools
           cp -r skills "$NAME"/
           cp config.example.json "$NAME"/
           if [ "${{ matrix.goos }}" = "windows" ]; then
@@ -97,6 +134,12 @@ jobs:
         with:
           name: bin-linux-${{ matrix.goarch }}
           path: antifox
+      # Upload the bundled tools (linux/amd64) so the Docker image ships them too
+      - if: ${{ matrix.goos == 'linux' && matrix.goarch == 'amd64' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tools-linux-amd64
+          path: bundle-tools
 
   # 3. Collect ZIPs and create GitHub Release
   release:
@@ -149,6 +192,10 @@ jobs:
         with:
           name: bin-linux-amd64
           path: dist/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-linux-amd64
+          path: tools
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:

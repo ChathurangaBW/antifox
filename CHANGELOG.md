@@ -2,6 +2,12 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.20 "Steppe Fox" — bundled scanner tools
+
+- **Installation package bundles the latest ProjectDiscovery tools:** release ZIPs (and the Docker image) now ship nuclei, subfinder, httpx, katana, naabu, and vulnx (CVEMap's current name) under `tools/` beside the binary, resolved to the newest upstream release at packaging time and recorded in `tools/VERSIONS.txt`. On first startup AntiFox automatically installs them into `<data>/bin` (`installBundledTools`) — a fresh install is scan-ready with no separate download. Package updates replace bundled binaries when their content changes; identical copies are not rewritten.
+- **vulnx catalog entry:** the tool catalog gains vulnx (projectdiscovery/cvemap) via the GitHub-release installer; catalog seed version bumped so existing installs pick it up.
+- Note: bundles add roughly 330 MB uncompressed per platform package.
+
 ## v2.1.19 "Steppe Fox" — API numeric precision parity
 
 - **Dedup fallback is literal-exact:** the PostgreSQL importer's pre-canonical fallback no longer relies on jsonb numeric equality (which conflates 1.0 with 1.00). jsonb text is now only a prefilter; stored originals are compared by Go-side canonical literal form, so 9007199254740992.0/…993.0, 1e999/1e9999, and 1.0/1.00 all stay distinct — matching the standalone importer — while identical and reformatted pre-upgrade retries still deduplicate. Covered by new API precision regression cases in `TestScannerEvidenceHTTP` and a CLI literal-parity test.

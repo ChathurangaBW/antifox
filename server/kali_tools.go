@@ -55,7 +55,7 @@ type KaliToolStatus struct {
 	Message       string `json:"message,omitempty"`
 }
 
-const settingKaliCatalogVersion = "kali_tool_catalog_v1"
+const settingKaliCatalogVersion = "kali_tool_catalog_v2"
 
 // KaliToolCatalog returns the curated Kali Linux & ProjectDiscovery CLI toolset.
 // Descriptions explicitly include structured JSON/JSONL output flags that pair
@@ -97,6 +97,15 @@ func KaliToolCatalog() []KaliToolSpec {
 			Description:   "HTTP probe & technology fingerprinter (ProjectDiscovery). Usage: `httpx -l targets.txt -status-code -title -tech-detect -follow-redirects -silent -json -o httpx.jsonl`, then call `insert_assets(scan_file=\"httpx.jsonl\")`.",
 			InstallMethod: "github_release",
 			GitHubRepo:    "projectdiscovery/httpx",
+			VersionArgs:   []string{"-version"},
+		},
+		{
+			Key:           "vulnx",
+			Binary:        "vulnx",
+			Category:      "recon",
+			Description:   "CVE intelligence lookup (ProjectDiscovery vulnx, formerly CVEMap): query CVE details and affected products/hosts as JSON for evidence review.",
+			InstallMethod: "github_release",
+			GitHubRepo:    "projectdiscovery/cvemap",
 			VersionArgs:   []string{"-version"},
 		},
 		{
@@ -310,6 +319,11 @@ func ensureKaliBinDir(dataDir string) string {
 	cliPath := filepath.Join(binDir, "antifox-tool")
 	_ = os.WriteFile(cliPath, []byte(antifoxToolCLIScript), 0o755)
 
+	// Install any scanner binaries bundled with the distribution package
+	// (<exeDir>/tools, shipped in release ZIPs and the Docker image) into
+	// binDir so a fresh install has its tools ready with no network step.
+	installBundledTools(binDir)
+
 	// Prepend binDir and ~/.local/bin to PATH idempotently.
 	curPath := os.Getenv("PATH")
 	parts := filepath.SplitList(curPath)
@@ -339,6 +353,78 @@ func ensureKaliBinDir(dataDir string) string {
 		_ = os.Setenv("PATH", newPath)
 	}
 	return binDir
+}
+
+// installBundledTools copies binaries shipped in the distribution package's
+// tools/ directory (beside the executable, or ./tools in the working
+// directory for dev runs) into binDir. The bundled directory is part of the
+// trusted installation package, same trust level as the binary itself.
+// Files whose content already matches are left untouched, so restarts do
+// not rewrite ~100MB of tools; a package update with newer builds replaces
+// them. VERSIONS.txt (the bundle manifest) is not installed as a tool.
+func installBundledTools(binDir string) {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	installBundledToolsFrom(filepath.Dir(exe), binDir)
+}
+
+func installBundledToolsFrom(exeDir, binDir string) {
+	candidates := []string{filepath.Join(exeDir, "tools")}
+	if cwd, err := os.Getwd(); err == nil && filepath.Clean(cwd) != filepath.Clean(exeDir) {
+		candidates = append(candidates, filepath.Join(cwd, "tools"))
+	}
+	for _, dir := range candidates {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		copied := false
+		for _, entry := range entries {
+			if entry.IsDir() || entry.Name() == "VERSIONS.txt" {
+				continue
+			}
+			installBundledFile(filepath.Join(dir, entry.Name()), filepath.Join(binDir, entry.Name()))
+			copied = true
+		}
+		if copied {
+			return // first populated bundled tools dir wins
+		}
+	}
+}
+
+func installBundledFile(src, dest string) {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		log.Printf("[kali-tools] read bundled tool %s failed: %v", src, err)
+		return
+	}
+	if existing, err := os.ReadFile(dest); err == nil && bytes.Equal(existing, data) {
+		return
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".bundled-*")
+	if err != nil {
+		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
+		return
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
+		return
+	}
+	_ = tmp.Chmod(0o755)
+	if err := tmp.Close(); err != nil {
+		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
+		return
+	}
+	if err := os.Rename(tmpName, dest); err != nil {
+		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
+		return
+	}
+	log.Printf("[kali-tools] installed bundled tool %s -> %s", filepath.Base(dest), dest)
 }
 
 // seedKaliToolCatalog seeds the curated Kali & ProjectDiscovery CLI tool catalog

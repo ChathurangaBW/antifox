@@ -9,6 +9,8 @@
 #   cd web && npm run build:static && cd ..
 #   cp -r web/out server/webui/dist
 #   CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/antifox ./cmd/antifox
+#   mkdir -p tools   # bundled scanner binaries for /app/tools (CI downloads the latest
+#                      # ProjectDiscovery releases here; empty dir = none bundled)
 #   docker build -t antifox:local .
 FROM python:3.12-slim-bookworm
 ARG TARGETARCH
@@ -36,6 +38,9 @@ WORKDIR /app
 # Precompiled binary for the target architecture (dist/amd64/antifox or dist/arm64/antifox).
 COPY dist/${TARGETARCH}/antifox /app/antifox
 RUN chmod +x /app/antifox
+# Bundled ProjectDiscovery scanner binaries (latest at image build time).
+# AntiFox copies them into /app/data/bin on startup (installBundledTools).
+COPY tools/ /app/tools/
 COPY skills/ /app/skills/
 # Persistence point for data/ (SQLite, jwt.key, and on-demand latest CLI binaries in /app/data/bin).
 ENV PATH="/app/data/bin:/root/.local/bin:${PATH}"

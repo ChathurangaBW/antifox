@@ -151,3 +151,37 @@ func TestSelectReleaseAssetAndArchiveExtraction(t *testing.T) {
 		t.Fatalf("extracted tar.gz content mismatch: %q (%v)", string(gotTar), err)
 	}
 }
+
+func TestInstallBundledToolsFrom(t *testing.T) {
+	exeDir := t.TempDir()
+	toolsDir := filepath.Join(exeDir, "tools")
+	binDir := t.TempDir()
+	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(toolsDir, "nuclei"), []byte("fake-nuclei-v1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(toolsDir, "VERSIONS.txt"), []byte("nuclei=v1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installBundledToolsFrom(exeDir, binDir)
+	got, err := os.ReadFile(filepath.Join(binDir, "nuclei"))
+	if err != nil || string(got) != "fake-nuclei-v1" {
+		t.Fatalf("bundled nuclei not installed: %q %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(binDir, "VERSIONS.txt")); !os.IsNotExist(err) {
+		t.Fatalf("VERSIONS.txt must not be installed as a tool, stat err=%v", err)
+	}
+	// Same-size content change (newer build) must replace the stale copy.
+	if err := os.WriteFile(filepath.Join(toolsDir, "nuclei"), []byte("fake-nuclei-v2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installBundledToolsFrom(exeDir, binDir)
+	got, _ = os.ReadFile(filepath.Join(binDir, "nuclei"))
+	if string(got) != "fake-nuclei-v2" {
+		t.Fatalf("updated bundled nuclei not installed, got %q", got)
+	}
+	// No tools dir beside the executable (dev run) is a no-op, not an error.
+	installBundledToolsFrom(t.TempDir(), binDir)
+}
