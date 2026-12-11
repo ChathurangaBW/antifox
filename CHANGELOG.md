@@ -2,6 +2,11 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.28 "Steppe Fox" — rollback tools-swap ordering proof, resume never forgets intent
+
+- **Tools-generation swap can no longer be misread as done:** the rollback tools swap now renames the active tree aside *before* writing its in-progress sentinel, so sentinel presence always implies the first rename happened. As defence in depth, the rollback marker also records the previous tools generation's `VERSIONS.txt` fingerprint; resume proves by content whether the swap finished instead of inferring it from directory shapes. Every interrupt boundary (before/after each rename, sentinel-only, swap-done) now completes to a matching binary+tools pair.
+- **Failed rollback resume never forgets:** if completing an interrupted manual rollback keeps failing, the marker is now kept (attempt count incremented) and retried on every subsequent boot. Previously it was cleared after the attempt cap, which could leave a mixed pair serving as if healthy.
+
 ## v2.1.27 "Steppe Fox" — resumable manual rollback with matching retained pairs, SBOM/updater inventory parity
 
 - **Manual rollback survives interruption at any step:** `/api/update/rollback` now records its intent in the upgrade marker *before* touching anything and advances the marker phase after each step (tools generations swapped → binary swapped → roll-forward retain). A kill anywhere in between — including on a settled install with no prior upgrade marker — is finished by the next boot's Bootstrap instead of booting a mixed binary/tools pair. Tools swap generations (both retained) rather than restore-and-delete, so the retained backup binary always has its matching tools generation: rolling back, then rolling forward again, restores a consistent pair in both directions. A resume that keeps failing retries up to the attempt cap, then clears the marker rather than looping.

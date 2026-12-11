@@ -693,10 +693,12 @@ func TestResumeManualRollbackToolsSwapInterrupted(t *testing.T) {
 	}
 }
 
-func TestResumeManualRollbackGivesUpAfterAttempts(t *testing.T) {
+func TestResumeManualRollbackKeepsMarkerOnRepeatedFailure(t *testing.T) {
 	// Unfinishable state (tmp tree present but tools.old also
-	// present): resume retries up to maxAttempts then clears the
-	// marker and continues instead of looping forever.
+	// present): resume must NEVER clear the marker on failure — even
+	// past maxAttempts — because forgetting the rollback intent could
+	// leave a mixed pair serving as if healthy. The marker is kept
+	// (attempts incremented) so every later boot retries completion.
 	p := testToolPaths(t)
 	writeStageFile(t, p.Current, fakeNewBinary)
 	writeFullBundleTree(t, p.Tools, "old-nuclei")
@@ -711,7 +713,112 @@ func TestResumeManualRollbackGivesUpAfterAttempts(t *testing.T) {
 	if action != Continue || state.Detail == "" {
 		t.Fatalf("action=%v state=%+v, want Continue with failure detail", action, state)
 	}
+	cur, ok := readMarker(p.Marker)
+	if !ok {
+		t.Fatal("marker cleared on resume failure; rollback intent forgotten")
+	}
+	if cur.Attempts != maxAttempts+1 {
+		t.Fatalf("attempts = %d, want %d (incremented, kept)", cur.Attempts, maxAttempts+1)
+	}
+}
+
+func TestResumeManualRollbackAfterRenameBeforeSentinel(t *testing.T) {
+	// Boundary: Tools->tmp rename done, sentinel not yet written
+	// (crash between the two, in that order). tmp presence alone must
+	// drive completion: previous generation into tools/, displaced
+	// generation retained in tools.old, then the binary swap.
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeNewBinary)
+	writeStageFile(t, p.Old, fakeOldBinary)
+	writeFullBundleTree(t, p.ToolsOld, "old-nuclei")
+	writeFullBundleTree(t, p.Tools+rollbackTmpSuffix, "new-nuclei")
+	m := marker{Tools: true, Phase: phaseRollback, StagedAt: 123}
+	if err := writeMarker(p.Marker, m); err != nil {
+		t.Fatal(err)
+	}
+	action, state := resumeManualRollback(p, m)
+	if action != Restart || !state.RolledBack {
+		t.Fatalf("action=%v state=%+v, want Restart+RolledBack", action, state)
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("tools after resume = %q, want previous generation", got)
+	}
+	if got := readStageFile(t, filepath.Join(p.ToolsOld, "nuclei")); got != "new-nuclei" {
+		t.Fatalf("retained tools = %q, want displaced generation", got)
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current after resume = %q, want previous binary", got)
+	}
 	if _, err := os.Stat(p.Marker); !os.IsNotExist(err) {
-		t.Fatalf("marker not cleared after giving up, stat err=%v", err)
+		t.Fatalf("marker left after completed resume, stat err=%v", err)
+	}
+}
+
+func TestResumeManualRollbackSwapDoneSentinelPresent(t *testing.T) {
+	// Boundary: tools swap fully done (both trees present, tmp
+	// absent) but marker phase not yet advanced and sentinel still
+	// present. Resume must NOT swap generations back; it advances
+	// phases and completes the binary swap only.
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeNewBinary)
+	writeStageFile(t, p.Old, fakeOldBinary)
+	writeFullBundleTree(t, p.Tools, "old-nuclei")
+	writeFullBundleTree(t, p.ToolsOld, "new-nuclei")
+	writeStageFile(t, p.Tools+rollbackWorkingSuffix, "working\n")
+	m := marker{Tools: true, Phase: phaseRollback, StagedAt: 123}
+	if err := writeMarker(p.Marker, m); err != nil {
+		t.Fatal(err)
+	}
+	action, state := resumeManualRollback(p, m)
+	if action != Restart || !state.RolledBack {
+		t.Fatalf("action=%v state=%+v, want Restart+RolledBack", action, state)
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("tools swapped back by resume = %q, want previous generation kept", got)
+	}
+	if got := readStageFile(t, filepath.Join(p.ToolsOld, "nuclei")); got != "new-nuclei" {
+		t.Fatalf("retained tools = %q, want displaced generation kept", got)
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current after resume = %q, want previous binary", got)
+	}
+	if _, err := os.Stat(p.Tools + rollbackWorkingSuffix); !os.IsNotExist(err) {
+		t.Fatalf("sentinel left behind, stat err=%v", err)
+	}
+}
+
+func TestResumeManualRollbackSentinelOnlyStateWithFingerprint(t *testing.T) {
+	// Defensive depth: a sentinel present with both trees present
+	// and tmp absent is the "done" shape under the rename-first
+	// ordering invariant, but if the active tools still fingerprint
+	// as the CURRENT generation (marker carries the previous
+	// generation's VERSIONS.txt SHA-256), resume must perform the
+	// swap rather than trust the shape.
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeNewBinary)
+	writeStageFile(t, p.Old, fakeOldBinary)
+	writeFullBundleTree(t, p.Tools, "new-nuclei")
+	writeFullBundleTree(t, p.ToolsOld, "old-nuclei")
+	writeStageFile(t, p.Tools+rollbackWorkingSuffix, "working\n")
+	prevSHA := fileSHA256Hex(filepath.Join(p.ToolsOld, "VERSIONS.txt"))
+	if prevSHA == "" {
+		t.Fatal("could not fingerprint previous tools VERSIONS.txt")
+	}
+	m := marker{Tools: true, Phase: phaseRollback, PrevToolsSHA: prevSHA, StagedAt: 123}
+	if err := writeMarker(p.Marker, m); err != nil {
+		t.Fatal(err)
+	}
+	action, state := resumeManualRollback(p, m)
+	if action != Restart || !state.RolledBack {
+		t.Fatalf("action=%v state=%+v, want Restart+RolledBack", action, state)
+	}
+	if got := readStageFile(t, filepath.Join(p.Tools, "nuclei")); got != "old-nuclei" {
+		t.Fatalf("tools after resume = %q, want previous generation swapped in", got)
+	}
+	if got := readStageFile(t, filepath.Join(p.ToolsOld, "nuclei")); got != "new-nuclei" {
+		t.Fatalf("retained tools = %q, want displaced generation", got)
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current after resume = %q, want previous binary", got)
 	}
 }

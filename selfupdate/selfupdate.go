@@ -130,6 +130,14 @@ type marker struct {
 	// phase; they keep the legacy interpretation (post-swap when no
 	// staged binary exists).
 	Phase string `json:"phase,omitempty"`
+	// PrevToolsSHA is the SHA-256 of the previous tools generation's
+	// VERSIONS.txt, recorded by Rollback() before any step runs.
+	// resumeManualRollback uses it to prove whether the tools
+	// generation swap already happened (active tools/ fingerprints
+	// as the previous generation) instead of inferring it from
+	// directory shapes alone. Empty when unknown (older markers,
+	// or no tools.old existed at rollback time).
+	PrevToolsSHA string `json:"rollback_prev_tools_sha,omitempty"`
 }
 
 // Marker phases written by finalizeStaged / applyStaged.

@@ -454,6 +454,9 @@ func Rollback() error {
 		return fmt.Errorf("previous version won't execute, refusing to roll back: %w", err)
 	}
 	m := marker{Tools: true, Phase: phaseRollback, StagedAt: time.Now().Unix()}
+	if p.ToolsOld != "" {
+		m.PrevToolsSHA = fileSHA256Hex(filepath.Join(p.ToolsOld, "VERSIONS.txt"))
+	}
 	if err := writeMarker(p.Marker, m); err != nil {
 		return fmt.Errorf("write rollback marker: %w", err)
 	}
@@ -469,21 +472,25 @@ func Rollback() error {
 // binary on disk (the running process is now stale and the supervisor
 // must relaunch the rolled-back binary), Continue when the binary on
 // disk already is the rolled-back one. Failures keep the marker (with
-// an incremented attempt count) so the next boot retries, up to
-// maxAttempts, after which the marker is cleared and whatever
-// consistent-or-not pair is on disk is served rather than looping.
+// an incremented attempt count) and are retried on EVERY later boot:
+// the marker is never cleared on failure, because clearing it would
+// forget the rollback intent and could leave a mixed pair serving as
+// if it were healthy. (Settle likewise refuses to clear rollback
+// markers.) The current boot still Continue-s — the running binary
+// is whatever the supervisor launched — but completion is re-driven
+// before anything is served on the next boot, and the failure is
+// logged loudly each time. Rollback() itself can also be re-invoked
+// via the API, which overwrites the marker with a fresh attempt.
 func resumeManualRollback(p Paths, m marker) (Action, State) {
 	renamed, err := completeManualRollback(p, m)
 	if err != nil {
 		log.Printf("[update] resume manual rollback failed: %v", err)
 		if cur, ok := readMarker(p.Marker); ok {
 			cur.Attempts++
-			if cur.Attempts > maxAttempts {
-				log.Printf("[update] giving up manual rollback resume after %d attempts; clearing rollback marker", maxAttempts)
-				_ = os.Remove(p.Marker)
-			} else if werr := writeMarker(p.Marker, cur); werr != nil {
+			if werr := writeMarker(p.Marker, cur); werr != nil {
 				log.Printf("[update] persist rollback attempt count failed: %v", werr)
 			}
+			log.Printf("[update] manual rollback incomplete (attempt %d); marker kept, will resume on next restart", cur.Attempts)
 		}
 		return Continue, State{Detail: "manual rollback resume failed: " + err.Error()}
 	}
@@ -506,7 +513,7 @@ func completeManualRollback(p Paths, m marker) (bool, error) {
 	renamed := false
 	sentinel := p.Tools + rollbackWorkingSuffix
 	if m.Phase == phaseRollback {
-		if err := swapToolsForRollback(p); err != nil {
+		if err := swapToolsForRollback(p, m.PrevToolsSHA); err != nil {
 			return renamed, fmt.Errorf("swap bundled tools generations: %w", err)
 		}
 		m.Phase = phaseRollbackTools
@@ -543,6 +550,9 @@ func completeManualRollback(p Paths, m marker) (bool, error) {
 // Tools+".rollback-tmp" and Tools+".rollback-working" marks the swap
 // as started, so completion can tell "not started" from "done" even
 // though both end states have the same shape (two trees present).
+// The sentinel is written only AFTER the first rename (see the
+// ordering invariant in swapToolsForRollback), so its presence means
+// "swap in progress or done", never "swap not yet started".
 const (
 	rollbackTmpSuffix     = ".rollback-tmp"
 	rollbackWorkingSuffix = ".rollback-working"
@@ -557,23 +567,54 @@ const (
 // remain (Bootstrap's tools recovery may already have restored tools/
 // from tools.old — also handled). Callers gate re-entry on the marker
 // phase; this function alone must not be called on a completed swap.
-func swapToolsForRollback(p Paths) error {
+func fileSHA256Hex(path string) string {
+	sum, err := fileSHA256(path)
+	if err != nil {
+		return ""
+	}
+	return sum
+}
+
+func swapToolsForRollback(p Paths, prevToolsSHA string) error {
 	if p.Tools == "" || p.ToolsOld == "" {
 		return nil
 	}
 	tmp := p.Tools + rollbackTmpSuffix
 	sentinel := p.Tools + rollbackWorkingSuffix
-	if !fileExists(tmp) && !fileExists(sentinel) {
-		// Not started. Nothing to swap when either generation is
+	if !fileExists(tmp) {
+		// Not mid-swap. Nothing to swap when either generation is
 		// absent (binary-only installs have no tools trees).
 		if !fileExists(p.Tools) || !fileExists(p.ToolsOld) {
 			return nil
 		}
-		if err := os.WriteFile(sentinel, []byte("rollback tools swap in progress\n"), 0o644); err != nil {
-			return err
+		if fileExists(sentinel) {
+			// Swap started (ordering invariant). Prove whether it
+			// finished by content when the previous generation's
+			// fingerprint was recorded: if the active tools still
+			// fingerprint as the CURRENT generation (i.e. not as
+			// prevToolsSHA), the swap has not happened yet and we
+			// fall through to perform it. Without a fingerprint,
+			// the ordering invariant alone says "done".
+			if prevToolsSHA == "" ||
+				fileSHA256Hex(filepath.Join(p.Tools, "VERSIONS.txt")) == prevToolsSHA {
+				return nil
+			}
 		}
+		// ORDERING INVARIANT: rename FIRST, sentinel SECOND. The
+		// sentinel's presence must imply the first rename already
+		// happened — otherwise a crash between sentinel-write and
+		// rename leaves a state indistinguishable from "swap done"
+		// (both trees present, tmp absent) and resume would skip
+		// the tools swap, stranding the previous binary beside the
+		// new tools. With rename-first, every reachable boundary
+		// state is classified correctly by the finish block below:
+		// crash after rename (tmp present, sentinel absent) still
+		// finishes via tmp detection, sentinel or not.
 		if err := os.Rename(p.Tools, tmp); err != nil {
 			return fmt.Errorf("set current bundled tools aside: %w", err)
+		}
+		if err := os.WriteFile(sentinel, []byte("rollback tools swap in progress\n"), 0o644); err != nil {
+			return err
 		}
 	}
 	// Finish whichever renames remain.
