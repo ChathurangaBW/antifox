@@ -181,7 +181,35 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 	}
 	request("POST", own+evidence+"?tool=naabu&run=4", reviewer, `{"ip":"192.0.2.1","port":70000}`, http.StatusBadRequest)
 	request("POST", own+evidence+"?tool=nuclei-templates&run=4", reviewer, "id: fixture-template", http.StatusBadRequest)
+	request("POST", own+evidence+"?tool=nuclei-templates&run=4", reviewer, `{"id":"fixture-template","path":"../escape"}`, http.StatusBadRequest)
+	if result := request("POST", own+evidence+"?tool=nuclei-templates&run=4", reviewer, `{"id":"fixture-template","path":"templates/fixture.yaml"}`, http.StatusOK); !strings.Contains(result, `"inserted":1`) {
+		t.Fatalf("valid template manifest path was not saved: %s", result)
+	}
 	t.Log("all seven saved evidence sources imported; invalid port and YAML rejected")
+
+	// Upgrade regression: a row imported before canonical dedup (digest =
+	// hash of the raw bytes, respaced JSON) must still dedupe — both an
+	// identical retry and a reformatted retry, in the same run.
+	legacyTaskID, err := strconv.ParseInt(strings.TrimPrefix(own, "/api/tasks/"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const legacyRaw = `{ "url" : "https://example.invalid/legacy" , "port" : "443" }`
+	if _, err := pg.Exec(`
+		INSERT INTO task_scan_observations(task_id,run,tool,version,revision,target,template,group_id,digest,raw)
+		VALUES ($1,'legacy','httpx','','','https://example.invalid/legacy','','legacy-fixture',$2,$3)`,
+		legacyTaskID, scannerHash([]byte(legacyRaw)), legacyRaw); err != nil {
+		t.Fatal(err)
+	}
+	for _, retry := range []string{
+		legacyRaw, // identical bytes
+		`{"port":"443","url":"https://example.invalid/legacy"}`, // reformatted, same run
+	} {
+		if result := request("POST", own+evidence+"?tool=httpx&run=legacy", reviewer, retry, http.StatusOK); !strings.Contains(result, `"inserted":0`) {
+			t.Fatalf("pre-upgrade row was duplicated on retry: %s", result)
+		}
+	}
+	t.Log("legacy (pre-canonical) rows dedupe on identical and reformatted retries")
 
 	// Pagination regression: cursor paging must walk numeric IDs descending
 	// with no repeats and no gaps (the text-ordered variant broke at id 100).

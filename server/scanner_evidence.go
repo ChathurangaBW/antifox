@@ -334,11 +334,31 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		group, _ := json.Marshal([]string{tool, target, template, qualifier})
+		canonical := canonicalRecord(raw)
+		// Dedup must survive the canonical-digest upgrade: rows imported
+		// before v2.1.14 carry the hash of their raw bytes, so match those
+		// by legacy digest, by canonical digest, or — for a reformatted
+		// retry of a legacy row — by semantic JSON equality against the
+		// stored original (jsonb). The task row lock above serializes
+		// imports per task, so this check-then-insert cannot race.
+		var exists bool
+		if err := tx.QueryRowContext(r.Context(), `
+			SELECT EXISTS(SELECT 1 FROM task_scan_observations
+				WHERE task_id=$1 AND run=$2 AND tool=$3
+				AND (digest IN ($4,$5) OR raw::jsonb = $6::jsonb))`,
+			id, run, tool, scannerHash(canonical), scannerHash(raw), string(canonical)).Scan(&exists); err != nil {
+			writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
+			return
+		}
+		if exists {
+			repeated++
+			continue
+		}
 		result, err := tx.ExecContext(r.Context(), `
 			INSERT INTO task_scan_observations(task_id,run,tool,version,revision,target,template,group_id,digest,raw)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
 			ON CONFLICT (task_id,run,tool,digest) DO NOTHING`,
-			id, run, tool, version, revision, target, template, scannerHash(group), scannerHash(canonicalRecord(raw)), string(raw))
+			id, run, tool, version, revision, target, template, scannerHash(group), scannerHash(canonical), string(raw))
 		if err != nil {
 			writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
 			return

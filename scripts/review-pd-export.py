@@ -33,11 +33,35 @@ def import_file(db, args):
     def record_lines(source):
         content = source.read()
         if args.tool == "cvemap" and content.lstrip().startswith(b"["):
-            items = json.loads(content.decode("utf-8"))
-            if not isinstance(items, list):
-                raise ValueError("expected a JSON array")
-            for item in items:
-                yield json.dumps(item).encode()
+            # Yield each array element's original text verbatim (only the
+            # surrounding whitespace is trimmed), matching the web importer's
+            # RawMessage handling; never re-serialize the parsed value.
+            text = content.decode("utf-8")
+            decoder = json.JSONDecoder()
+            idx = text.index("[") + 1
+            end = len(text)
+            while True:
+                while idx < end and text[idx] in " \t\r\n":
+                    idx += 1
+                if idx >= end:
+                    raise ValueError("unterminated JSON array")
+                if text[idx] == "]":
+                    idx += 1
+                    break
+                _, stop = decoder.raw_decode(text, idx)
+                yield text[idx:stop].encode("utf-8")
+                idx = stop
+                while idx < end and text[idx] in " \t\r\n":
+                    idx += 1
+                if idx < end and text[idx] == ",":
+                    idx += 1
+                    continue
+                if idx < end and text[idx] == "]":
+                    idx += 1
+                    break
+                raise ValueError("expected , or ] in JSON array")
+            if text[idx:].strip():
+                raise ValueError("trailing data after JSON array")
         else:
             for raw in content.splitlines():
                 if raw.strip():
@@ -56,11 +80,23 @@ def import_file(db, args):
                 if args.tool == "nuclei":
                     template = required_text(record, "template-id")
                     target = required_text(record, "matched-at")
-                    qualifier = record.get("matcher-name") or ""
+                    qualifier = record.get("matcher-name")
+                    qualifier = qualifier if isinstance(qualifier, str) else ""
                     kind = "match awaiting review"
                 elif args.tool == "nuclei-templates":
-                    template = required_text(record, "id")
+                    # Mirror the API: id, falling back to template-id; an
+                    # optional path is validated and joins the group key.
+                    template = record.get("id")
+                    if not isinstance(template, str) or not template:
+                        template = record.get("template-id")
+                    if not isinstance(template, str) or not template.strip():
+                        raise ValueError("missing or invalid id")
                     target = template
+                    path = record.get("path")
+                    if isinstance(path, str) and path:
+                        if len(path) > 512 or ".." in path or "\x00" in path:
+                            raise ValueError("invalid template path in manifest")
+                        qualifier = path
                     kind = "template provenance"
                 elif args.tool == "httpx":
                     target = required_text(record, "url")
@@ -73,7 +109,8 @@ def import_file(db, args):
                     if not isinstance(request, dict):
                         raise ValueError("missing or invalid request")
                     target = required_text(request, "endpoint")
-                    qualifier = request.get("method") or ""
+                    qualifier = request.get("method")
+                    qualifier = qualifier if isinstance(qualifier, str) else ""
                     kind = "observed route"
                 elif args.tool == "naabu":
                     host = record.get("host") or record.get("ip")
@@ -83,7 +120,8 @@ def import_file(db, args):
                     if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
                         raise ValueError("missing or invalid port")
                     target = f"[{host}]:{port}" if ":" in host and not host.startswith("[") else f"{host}:{port}"
-                    qualifier = record.get("protocol") or ""
+                    qualifier = record.get("protocol")
+                    qualifier = qualifier if isinstance(qualifier, str) else ""
                     kind = "port observation"
                 else:  # cvemap
                     target = required_text(record, "cve_id")
@@ -102,6 +140,34 @@ def import_file(db, args):
             # with different key order/spacing deduplicates, matching the API.
             canonical = json.dumps(record, sort_keys=True, separators=(",", ":"),
                                    ensure_ascii=False).encode()
+            # Upgrade-safe dedup: rows imported before canonical digests
+            # (v2.1.14) carry the hash of their original bytes, and a
+            # reformatted retry of such a row matches neither digest, so
+            # also compare canonical forms of the stored originals in this
+            # run. The import runs in one transaction per invocation.
+            exists = db.execute("""
+                SELECT 1 FROM observations
+                WHERE engagement = ? AND run = ? AND tool = ?
+                  AND record_id IN (?, ?)
+            """, (args.engagement, args.run, args.tool,
+                  digest(canonical), digest(raw))).fetchone()
+            if exists is None:
+                for (stored,) in db.execute("""
+                    SELECT raw FROM observations
+                    WHERE engagement = ? AND run = ? AND tool = ?
+                """, (args.engagement, args.run, args.tool)):
+                    try:
+                        stored_record = json.loads(stored.decode("utf-8"))
+                    except (UnicodeError, ValueError):
+                        continue
+                    if json.dumps(stored_record, sort_keys=True,
+                                  separators=(",", ":"),
+                                  ensure_ascii=False).encode() == canonical:
+                        exists = True
+                        break
+            if exists:
+                repeated += 1
+                continue
             cur = db.execute("""
                 INSERT INTO observations
                   (engagement, run, tool, version, revision, kind, target, template,

@@ -2,6 +2,13 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.15 "Steppe Fox" — post-review fixes
+
+- **Upgrade-safe dedup:** rows imported before canonical digests (v2.1.14) still dedupe on identical and reformatted retries, in both the PostgreSQL API importer (legacy digest + semantic JSON match under the per-task lock) and the standalone SQLite script. Includes a PostgreSQL legacy-row regression test.
+- **Template-manifest parity:** the standalone importer now mirrors the API — `template-id` fallback, validated optional `path` (parent traversal rejected) used as the group qualifier.
+- **CVEMap array fidelity:** the standalone importer stores each array element's original text verbatim instead of re-serializing the parsed value.
+- **Pinned scan tooling:** the operator httpx build is installed from the pinned `v1.13.1` module (verified binary identity), per the runbook workflow.
+
 ## v2.1.14 "Steppe Fox" — QA hardening
 
 - **Canonical dedup:** scanner-evidence records deduplicate by canonical JSON (sorted keys), so re-exports with different key order/spacing no longer create duplicates. Applies to the web/API importer and the standalone script.
