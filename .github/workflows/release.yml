@@ -100,7 +100,12 @@ jobs:
             found=$(find /tmp/pd-extract -type f \( -name "${base}" -o -name "${base}.exe" \) | head -n 1)
             [ -n "$found" ] || { echo "binary ${base} not found in ${asset}" >&2; exit 1; }
             cp "$found" "bundle-tools/$(basename "$found")"
+            mkdir -p bundle-tools/licenses
+            for lic in /tmp/pd-extract/LICENSE*; do
+              if [ -f "$lic" ]; then cp "$lic" "bundle-tools/licenses/${base}-$(basename "$lic")"; fi
+            done
             echo "${base}=${tag}" >> bundle-tools/VERSIONS.txt
+            echo "${base}.sha256=$(sha256sum "bundle-tools/$(basename "$found")" | cut -d' ' -f1)" >> bundle-tools/VERSIONS.txt
           }
           fetch_tool nuclei nuclei
           fetch_tool subfinder subfinder
@@ -108,6 +113,11 @@ jobs:
           fetch_tool katana katana
           fetch_tool naabu naabu
           fetch_tool cvemap vulnx
+          ttag=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o /dev/null -w '%{url_effective}' "https://github.com/projectdiscovery/nuclei-templates/releases/latest" | sed 's|.*/tag/||')
+          echo "bundling nuclei-templates ${ttag}"
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o bundle-tools/nuclei-templates.zip "https://github.com/projectdiscovery/nuclei-templates/archive/refs/tags/${ttag}.zip"
+          echo "nuclei-templates=${ttag}" >> bundle-tools/VERSIONS.txt
+          echo "nuclei-templates.sha256=$(sha256sum bundle-tools/nuclei-templates.zip | cut -d' ' -f1)" >> bundle-tools/VERSIONS.txt
           ls -lh bundle-tools && cat bundle-tools/VERSIONS.txt
       - name: Package
         run: |

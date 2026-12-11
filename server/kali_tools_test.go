@@ -159,10 +159,16 @@ func TestInstallBundledToolsFrom(t *testing.T) {
 	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(toolsDir, "nuclei"), []byte("fake-nuclei-v1"), 0o644); err != nil {
-		t.Fatal(err)
+	write := func(dir, name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := os.WriteFile(filepath.Join(toolsDir, "VERSIONS.txt"), []byte("nuclei=v1\n"), 0o644); err != nil {
+	write(toolsDir, "nuclei", "fake-nuclei-v1")
+	write(toolsDir, "VERSIONS.txt", "nuclei=v1\n")
+	write(toolsDir, "evil.sh", "must-not-install")
+	if err := os.Symlink(filepath.Join(toolsDir, "nuclei"), filepath.Join(toolsDir, "httpx")); err != nil {
 		t.Fatal(err)
 	}
 	installBundledToolsFrom(exeDir, binDir)
@@ -170,17 +176,34 @@ func TestInstallBundledToolsFrom(t *testing.T) {
 	if err != nil || string(got) != "fake-nuclei-v1" {
 		t.Fatalf("bundled nuclei not installed: %q %v", got, err)
 	}
-	if _, err := os.Stat(filepath.Join(binDir, "VERSIONS.txt")); !os.IsNotExist(err) {
-		t.Fatalf("VERSIONS.txt must not be installed as a tool, stat err=%v", err)
+	for _, skipped := range []string{"VERSIONS.txt", "evil.sh", "httpx"} {
+		if _, err := os.Stat(filepath.Join(binDir, skipped)); !os.IsNotExist(err) {
+			t.Fatalf("%s must not be installed as a tool", skipped)
+		}
 	}
-	// Same-size content change (newer build) must replace the stale copy.
-	if err := os.WriteFile(filepath.Join(toolsDir, "nuclei"), []byte("fake-nuclei-v2"), 0o644); err != nil {
-		t.Fatal(err)
+	// Same bundled version: a user-updated binary must be preserved.
+	write(binDir, "nuclei", "user-updated-nuclei")
+	installBundledToolsFrom(exeDir, binDir)
+	got, _ = os.ReadFile(filepath.Join(binDir, "nuclei"))
+	if string(got) != "user-updated-nuclei" {
+		t.Fatalf("user-updated tool was overwritten by older bundle: %q", got)
 	}
+	// Newer package bundle (version bump + new content) replaces the copy.
+	write(toolsDir, "nuclei", "fake-nuclei-v2")
+	write(toolsDir, "VERSIONS.txt", "nuclei=v2\n")
 	installBundledToolsFrom(exeDir, binDir)
 	got, _ = os.ReadFile(filepath.Join(binDir, "nuclei"))
 	if string(got) != "fake-nuclei-v2" {
-		t.Fatalf("updated bundled nuclei not installed, got %q", got)
+		t.Fatalf("newer bundled nuclei not installed, got %q", got)
+	}
+	// Pre-existing user tool with no bundled record is never overwritten.
+	write(binDir, "katana", "user-katana")
+	write(toolsDir, "katana", "bundled-katana")
+	write(toolsDir, "VERSIONS.txt", "nuclei=v2\nkatana=v1\n")
+	installBundledToolsFrom(exeDir, binDir)
+	got, _ = os.ReadFile(filepath.Join(binDir, "katana"))
+	if string(got) != "user-katana" {
+		t.Fatalf("user tool without bundle record was overwritten: %q", got)
 	}
 	// No tools dir beside the executable (dev run) is a no-op, not an error.
 	installBundledToolsFrom(t.TempDir(), binDir)

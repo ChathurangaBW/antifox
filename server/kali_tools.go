@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -355,13 +358,14 @@ func ensureKaliBinDir(dataDir string) string {
 	return binDir
 }
 
-// installBundledTools copies binaries shipped in the distribution package's
-// tools/ directory (beside the executable, or ./tools in the working
-// directory for dev runs) into binDir. The bundled directory is part of the
-// trusted installation package, same trust level as the binary itself.
-// Files whose content already matches are left untouched, so restarts do
-// not rewrite ~100MB of tools; a package update with newer builds replaces
-// them. VERSIONS.txt (the bundle manifest) is not installed as a tool.
+// installBundledTools copies scanner binaries shipped in the distribution
+// package's tools/ directory (beside the executable — the only trusted
+// location) into binDir. Only the six bundled tool names are considered,
+// symlink entries are ignored, and VERSIONS.txt hashes are verified when
+// present. A tool the user installed/updated themselves (no bundled-version
+// record) is never overwritten by an older bundled copy; a newer package
+// bundle replaces the previously bundled version. Bundled
+// nuclei-templates.zip is extracted to ~/nuclei-templates when missing.
 func installBundledTools(binDir string) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -370,61 +374,233 @@ func installBundledTools(binDir string) {
 	installBundledToolsFrom(filepath.Dir(exe), binDir)
 }
 
-func installBundledToolsFrom(exeDir, binDir string) {
-	candidates := []string{filepath.Join(exeDir, "tools")}
-	if cwd, err := os.Getwd(); err == nil && filepath.Clean(cwd) != filepath.Clean(exeDir) {
-		candidates = append(candidates, filepath.Join(cwd, "tools"))
+var bundledToolNames = map[string]bool{
+	"nuclei": true, "subfinder": true, "httpx": true,
+	"katana": true, "naabu": true, "vulnx": true,
+}
+
+func parseBundledManifest(dir string) (versions, hashes map[string]string) {
+	versions, hashes = map[string]string{}, map[string]string{}
+	data, err := os.ReadFile(filepath.Join(dir, "VERSIONS.txt"))
+	if err != nil {
+		return versions, hashes
 	}
-	for _, dir := range candidates {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
+	for _, line := range strings.Split(string(data), "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok {
 			continue
 		}
-		copied := false
-		for _, entry := range entries {
-			if entry.IsDir() || entry.Name() == "VERSIONS.txt" {
-				continue
-			}
-			installBundledFile(filepath.Join(dir, entry.Name()), filepath.Join(binDir, entry.Name()))
-			copied = true
+		if strings.HasSuffix(key, ".sha256") {
+			hashes[strings.TrimSuffix(key, ".sha256")] = value
+		} else {
+			versions[key] = value
 		}
-		if copied {
-			return // first populated bundled tools dir wins
+	}
+	return versions, hashes
+}
+
+func readBundledRecord(binDir string) map[string]string {
+	record := map[string]string{}
+	data, err := os.ReadFile(filepath.Join(binDir, ".bundled-versions"))
+	if err != nil {
+		return record
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if key, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok {
+			record[key] = value
 		}
+	}
+	return record
+}
+
+func writeBundledRecord(binDir string, record map[string]string) {
+	keys := make([]string, 0, len(record))
+	for key := range record {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	for _, key := range keys {
+		fmt.Fprintf(&b, "%s=%s\n", key, record[key])
+	}
+	tmp, err := os.CreateTemp(binDir, ".bundled-versions-*")
+	if err != nil {
+		return
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.WriteString(b.String()); err != nil {
+		tmp.Close()
+		return
+	}
+	if err := tmp.Close(); err == nil {
+		_ = os.Rename(tmpName, filepath.Join(binDir, ".bundled-versions"))
 	}
 }
 
-func installBundledFile(src, dest string) {
+func fileSHA256Hex(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	sum := sha256.New()
+	if _, err := io.Copy(sum, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+func installBundledToolsFrom(exeDir, binDir string) {
+	dir := filepath.Join(exeDir, "tools")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	versions, hashes := parseBundledManifest(dir)
+	record := readBundledRecord(binDir)
+	recordChanged := false
+	for _, entry := range entries {
+		name := entry.Name()
+		toolName := strings.TrimSuffix(name, ".exe")
+		if !bundledToolNames[toolName] {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue // regular files only; symlinks/dirs are never installed
+		}
+		src := filepath.Join(dir, name)
+		dest := filepath.Join(binDir, name)
+		if want := hashes[toolName]; want != "" {
+			got, err := fileSHA256Hex(src)
+			if err != nil || !strings.EqualFold(got, want) {
+				log.Printf("[kali-tools] bundled tool %s failed VERSIONS.txt hash check, skipping", name)
+				continue
+			}
+		}
+		bundledVer := versions[toolName]
+		if _, err := os.Stat(dest); err == nil {
+			recordedVer := record[toolName]
+			if recordedVer == "" {
+				continue // user-installed tool: never overwrite/downgrade it
+			}
+			if bundledVer != "" && recordedVer == bundledVer {
+				continue // same bundled version already installed
+			}
+		}
+		if installBundledFile(src, dest) && bundledVer != "" && record[toolName] != bundledVer {
+			record[toolName] = bundledVer
+			recordChanged = true
+		}
+	}
+	if recordChanged {
+		writeBundledRecord(binDir, record)
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		installBundledTemplates(filepath.Join(dir, "nuclei-templates.zip"), filepath.Join(home, "nuclei-templates"))
+	}
+}
+
+func installBundledFile(src, dest string) bool {
 	data, err := os.ReadFile(src)
 	if err != nil {
 		log.Printf("[kali-tools] read bundled tool %s failed: %v", src, err)
-		return
+		return false
 	}
 	if existing, err := os.ReadFile(dest); err == nil && bytes.Equal(existing, data) {
-		return
+		return false
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(dest), ".bundled-*")
 	if err != nil {
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return
+		return false
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return
+		return false
 	}
 	_ = tmp.Chmod(0o755)
 	if err := tmp.Close(); err != nil {
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return
+		return false
 	}
 	if err := os.Rename(tmpName, dest); err != nil {
 		log.Printf("[kali-tools] install bundled tool %s failed: %v", dest, err)
-		return
+		return false
 	}
 	log.Printf("[kali-tools] installed bundled tool %s -> %s", filepath.Base(dest), dest)
+	return true
+}
+
+// installBundledTemplates extracts the bundled nuclei-templates archive to
+// target when target does not exist yet. GitHub archives wrap everything in
+// a single top-level folder, which is stripped. Path-traversal entries are
+// rejected and total extracted size is capped.
+func installBundledTemplates(zipPath, target string) {
+	if _, err := os.Stat(target); err == nil {
+		return
+	}
+	if _, err := os.Stat(zipPath); err != nil {
+		return
+	}
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		log.Printf("[kali-tools] open bundled nuclei-templates failed: %v", err)
+		return
+	}
+	defer zr.Close()
+	var total int64
+	count := 0
+	for _, f := range zr.File {
+		slash := strings.Index(f.Name, "/")
+		if slash < 0 {
+			continue
+		}
+		rel := f.Name[slash+1:]
+		if rel == "" {
+			continue
+		}
+		dest, err := filepath.Localize(rel)
+		if err != nil {
+			continue
+		}
+		full := filepath.Join(target, dest)
+		if f.FileInfo().IsDir() {
+			_ = os.MkdirAll(full, 0o755)
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			continue
+		}
+		out, err := os.OpenFile(full, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+		if err != nil {
+			rc.Close()
+			continue
+		}
+		n, copyErr := io.Copy(out, io.LimitReader(rc, (512<<20)+1))
+		rc.Close()
+		out.Close()
+		if copyErr != nil || n > 512<<20 {
+			continue
+		}
+		total += n
+		if total > 2<<30 {
+			log.Printf("[kali-tools] bundled nuclei-templates exceeds size cap, stopping extraction")
+			break
+		}
+		count++
+	}
+	if count > 0 {
+		log.Printf("[kali-tools] installed bundled nuclei-templates (%d files) -> %s", count, target)
+	}
 }
 
 // seedKaliToolCatalog seeds the curated Kali & ProjectDiscovery CLI tool catalog
@@ -1187,6 +1363,7 @@ install_one() {
     httpx)             install_gh_release "projectdiscovery/httpx" "httpx" ;;
     katana)            install_gh_release "projectdiscovery/katana" "katana" ;;
     nuclei)            install_gh_release "projectdiscovery/nuclei" "nuclei" && "$BIN_DIR/nuclei" -ut -silent || true ;;
+    vulnx)             install_gh_release "projectdiscovery/cvemap" "vulnx" ;;
     interactsh_client) install_gh_release "projectdiscovery/interactsh" "interactsh-client" ;;
     ffuf)              install_gh_release "ffuf/ffuf" "ffuf" ;;
     gobuster)          install_gh_release "OJ/gobuster" "gobuster" ;;
@@ -1211,7 +1388,7 @@ install_one() {
   esac
 }
 
-ALL_TOOLS=(subfinder dnsx naabu httpx nmap whatweb wafw00f katana ffuf gobuster feroxbuster arjun nuclei nikto dalfox testssl sslscan sqlmap interactsh_client jwt_tool hydra)
+ALL_TOOLS=(subfinder dnsx naabu httpx nmap whatweb wafw00f katana ffuf gobuster feroxbuster arjun nuclei nikto dalfox testssl sslscan sqlmap interactsh_client jwt_tool hydra vulnx)
 
 cmd="${1:-status}"
 shift || true

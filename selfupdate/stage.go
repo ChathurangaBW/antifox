@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -92,6 +93,13 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 	}
 	if err := smokeTest(binPath); err != nil {
 		return fmt.Errorf("new binary won't run on this system: %w", err)
+	}
+	// Refresh the bundled scanner tools beside the executable so a one-click
+	// update also updates the bundle (the new binary's startup installer then
+	// syncs <data>/bin from the refreshed versions). Failure is a warning,
+	// not a blocker: the verified binary upgrade should still proceed.
+	if err := extractBundledTools(zipPath, filepath.Join(p.Dir, "tools")); err != nil {
+		prog(PhaseExtract, -1, fmt.Sprintf("warning: bundled tools refresh failed (%v); keeping previous tools", err))
 	}
 
 	// Persist the staged binary's own sha256: the next boot re-verifies before swapping,
@@ -261,6 +269,82 @@ func extractBinary(zipPath, dst string) error {
 		return f.Sync()
 	}
 	return fmt.Errorf("%s not found in the release archive", want)
+}
+
+// bundledToolFiles is the allowlist of package tools refreshed on update
+// (VERSIONS.txt and licenses/ are refreshed alongside the binaries).
+var bundledToolFiles = map[string]bool{
+	"nuclei": true, "subfinder": true, "httpx": true,
+	"katana": true, "naabu": true, "vulnx": true,
+	"VERSIONS.txt": true, "nuclei-templates.zip": true,
+}
+
+const maxToolsBytes = 2 << 30 // total cap for refreshed bundled tools
+
+// extractBundledTools pulls the tools/ tree out of the release archive into
+// destDir (beside the installed executable). Entries are matched by their
+// path segment after "/tools/"; anything else in the archive is ignored and
+// path-traversal entries are rejected.
+func extractBundledTools(zipPath, destDir string) error {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return fmt.Errorf("open archive: %w", err)
+	}
+	defer zr.Close()
+	var total int64
+	found := false
+	for _, entry := range zr.File {
+		if entry.FileInfo().IsDir() {
+			continue
+		}
+		idx := strings.Index(entry.Name, "/tools/")
+		if idx < 0 {
+			continue
+		}
+		rel := entry.Name[idx+len("/tools/"):]
+		base := strings.TrimSuffix(path.Base(rel), ".exe")
+		if !bundledToolFiles[base] && !bundledToolFiles[path.Base(rel)] && !strings.HasPrefix(rel, "licenses/") {
+			continue
+		}
+		local, err := filepath.Localize(rel)
+		if err != nil {
+			continue
+		}
+		dest := filepath.Join(destDir, local)
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return err
+		}
+		rc, err := entry.Open()
+		if err != nil {
+			return fmt.Errorf("read %s: %w", entry.Name, err)
+		}
+		f, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+		if err != nil {
+			rc.Close()
+			return err
+		}
+		n, copyErr := io.Copy(f, io.LimitReader(rc, maxBinarySize+1))
+		closeErr := f.Close()
+		rc.Close()
+		if copyErr != nil {
+			return fmt.Errorf("unzip %s: %w", entry.Name, copyErr)
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		if n > maxBinarySize {
+			return fmt.Errorf("archived tool %s exceeds %s, refusing", rel, humanSize(maxBinarySize))
+		}
+		total += n
+		if total > maxToolsBytes {
+			return fmt.Errorf("bundled tools exceed %s total, refusing", humanSize(maxToolsBytes))
+		}
+		found = true
+	}
+	if !found {
+		return fmt.Errorf("no bundled tools found in the release archive")
+	}
+	return nil
 }
 
 // checkWritable confirms the executable's directory is writable up front, so a non-root

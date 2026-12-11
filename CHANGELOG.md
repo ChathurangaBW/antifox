@@ -2,6 +2,14 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.21 "Steppe Fox" — bundle integrity & update safety
+
+- **No more downgrades on restart:** bundled-tool setup is version-aware via a `.bundled-versions` record — a tool you updated yourself is never overwritten by an older bundled copy, while a newer package bundle still replaces the previously bundled version.
+- **Hardened bundle install:** only `<exeDir>/tools` is trusted (no working-directory fallback), only the six expected tool names (regular files, no symlinks) are installed, and `VERSIONS.txt` SHA-256 entries are verified before copying. Upstream LICENSE files are retained under `tools/licenses/`.
+- **One-click updater refreshes the bundle:** self-update now also extracts `tools/` (binaries, VERSIONS.txt, licenses, templates archive) from the verified release zip; failure degrades to a warning.
+- **Nuclei templates bundled:** the latest nuclei-templates archive ships in `tools/` and is extracted to `~/nuclei-templates` on first run (15k files, ~20 MB compressed), so nuclei works offline out of the box.
+- **vulnx standalone helper:** `antifox-tool` now lists/installs vulnx too.
+
 ## v2.1.20 "Steppe Fox" — bundled scanner tools
 
 - **Installation package bundles the latest ProjectDiscovery tools:** release ZIPs (and the Docker image) now ship nuclei, subfinder, httpx, katana, naabu, and vulnx (CVEMap's current name) under `tools/` beside the binary, resolved to the newest upstream release at packaging time and recorded in `tools/VERSIONS.txt`. On first startup AntiFox automatically installs them into `<data>/bin` (`installBundledTools`) — a fresh install is scan-ready with no separate download. Package updates replace bundled binaries when their content changes; identical copies are not rewritten.
