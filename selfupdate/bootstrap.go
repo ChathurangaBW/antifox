@@ -72,10 +72,19 @@ func Bootstrap() (Action, State) {
 		_ = os.Remove(p.Current + ".swap")
 		return Continue, State{}
 	}
+	if isManualRollbackPhase(m.Phase) {
+		// A manual rollback interrupted at any step: finish it before
+		// serving anything, so the boot never runs a mixed pair.
+		return resumeManualRollback(p, m)
+	}
 	if action, state, handled := discardIncompleteStaging(p, m); handled {
 		return action, state
 	}
 	return confirmOrRollback(p, m)
+}
+
+func isManualRollbackPhase(phase string) bool {
+	return phase == phaseRollback || phase == phaseRollbackTools || phase == phaseRollbackSwapped
 }
 
 // discardIncompleteStaging recognises a Stage interrupted after the
@@ -255,8 +264,12 @@ func Settle() {
 	if err != nil {
 		return
 	}
-	if _, ok := readMarker(p.Marker); !ok {
+	m, ok := readMarker(p.Marker)
+	if !ok {
 		return // not a post-upgrade boot
+	}
+	if isManualRollbackPhase(m.Phase) {
+		return // a rollback resume owns this marker; Settle must not clear it
 	}
 	if err := os.Remove(p.Marker); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Printf("[update] clear upgrade marker failed: %v", err)
@@ -417,6 +430,17 @@ func rollback(p Paths, withTools bool) error {
 
 // Rollback is /api/update/rollback: deliberately go back to the previous version. It
 // only swaps; the restart is left to the supervisor (caller exits with ExitRestart).
+//
+// The rollback is recorded in the upgrade marker BEFORE anything is
+// swapped, and completeManualRollback advances the marker phase after
+// each step (tools generations swapped → binary swapped → roll-forward
+// retain). A process killed at any point therefore leaves a resumable
+// state that the next boot's Bootstrap finishes (resumeManualRollback)
+// instead of serving a mixed pair — including on a settled install
+// that had no upgrade marker at all. Tools swap generations rather
+// than restore-and-delete, so the retained backup binary always has
+// its matching tools generation beside it and a second rollback
+// (roll forward) swaps a consistent pair back.
 func Rollback() error {
 	p, err := ResolvePaths()
 	if err != nil {
@@ -429,29 +453,165 @@ func Rollback() error {
 	if err := smokeTest(p.Old); err != nil {
 		return fmt.Errorf("previous version won't execute, refusing to roll back: %w", err)
 	}
-	// Roll the bundled tools back with the binary FIRST: the previous
-	// tools generation (tools.old) only matches the rolled-back binary,
-	// and restorePreviousTools is idempotent, so if the process dies
-	// after this step a retried rollback (or the supervisor-restored
-	// old binary on next boot) finds a consistent old pair instead of
-	// new tools beside the old binary.
-	if err := restorePreviousTools(p); err != nil {
-		return fmt.Errorf("restore previous bundled tools: %w", err)
+	m := marker{Tools: true, Phase: phaseRollback, StagedAt: time.Now().Unix()}
+	if err := writeMarker(p.Marker, m); err != nil {
+		return fmt.Errorf("write rollback marker: %w", err)
 	}
-	tmp := p.Current + ".swap"
-	_ = os.Remove(tmp)
-	if err := os.Rename(p.Current, tmp); err != nil {
-		return fmt.Errorf("move current aside: %w", err)
-	}
-	if err := os.Rename(p.Old, p.Current); err != nil {
-		_ = os.Rename(tmp, p.Current)
-		return fmt.Errorf("install previous version: %w", err)
-	}
-	if err := os.Rename(tmp, p.Old); err != nil { // keep it so we can roll forward again
-		log.Printf("[update] post-rollback backup tidy failed (harmless): %v", err)
+	if _, err := completeManualRollback(p, m); err != nil {
+		return fmt.Errorf("manual rollback interrupted; it will resume on next restart: %w", err)
 	}
 	_ = os.Remove(p.Marker)
 	return nil
+}
+
+// resumeManualRollback drives an interrupted manual rollback to
+// completion at boot. It reports Restart when this call replaced the
+// binary on disk (the running process is now stale and the supervisor
+// must relaunch the rolled-back binary), Continue when the binary on
+// disk already is the rolled-back one. Failures keep the marker (with
+// an incremented attempt count) so the next boot retries, up to
+// maxAttempts, after which the marker is cleared and whatever
+// consistent-or-not pair is on disk is served rather than looping.
+func resumeManualRollback(p Paths, m marker) (Action, State) {
+	renamed, err := completeManualRollback(p, m)
+	if err != nil {
+		log.Printf("[update] resume manual rollback failed: %v", err)
+		if cur, ok := readMarker(p.Marker); ok {
+			cur.Attempts++
+			if cur.Attempts > maxAttempts {
+				log.Printf("[update] giving up manual rollback resume after %d attempts; clearing rollback marker", maxAttempts)
+				_ = os.Remove(p.Marker)
+			} else if werr := writeMarker(p.Marker, cur); werr != nil {
+				log.Printf("[update] persist rollback attempt count failed: %v", werr)
+			}
+		}
+		return Continue, State{Detail: "manual rollback resume failed: " + err.Error()}
+	}
+	_ = os.Remove(p.Marker)
+	if renamed {
+		log.Printf("[update] manual rollback completed on resume, exiting to restart (exit %d)", ExitRestart)
+		return Restart, State{RolledBack: true, Detail: "manual rollback completed"}
+	}
+	log.Printf("[update] manual rollback already completed; continuing with rolled-back version")
+	return Continue, State{RolledBack: true, Detail: "manual rollback completed"}
+}
+
+// completeManualRollback performs the remaining steps of a manual
+// rollback for marker phase m.Phase, advancing the on-disk marker
+// after each step. It is idempotent across interruptions: every
+// filesystem state reachable by dying between its renames is
+// recognised and finished. renamed reports whether this call replaced
+// the binary at p.Current.
+func completeManualRollback(p Paths, m marker) (bool, error) {
+	renamed := false
+	sentinel := p.Tools + rollbackWorkingSuffix
+	if m.Phase == phaseRollback {
+		if err := swapToolsForRollback(p); err != nil {
+			return renamed, fmt.Errorf("swap bundled tools generations: %w", err)
+		}
+		m.Phase = phaseRollbackTools
+		if err := writeMarker(p.Marker, m); err != nil {
+			return renamed, fmt.Errorf("advance rollback marker: %w", err)
+		}
+		_ = os.Remove(sentinel)
+	} else {
+		_ = os.Remove(sentinel)
+	}
+	if m.Phase == phaseRollbackTools {
+		r, err := swapBinaryForRollback(p)
+		renamed = r
+		if err != nil {
+			return renamed, err
+		}
+		m.Phase = phaseRollbackSwapped
+		if err := writeMarker(p.Marker, m); err != nil {
+			return renamed, fmt.Errorf("advance rollback marker: %w", err)
+		}
+	}
+	// Retain the displaced binary as the roll-forward backup.
+	swap := p.Current + ".swap"
+	if fileExists(swap) && !fileExists(p.Old) {
+		if err := os.Rename(swap, p.Old); err != nil {
+			return renamed, fmt.Errorf("retain rolled-back binary as backup: %w", err)
+		}
+	}
+	return renamed, nil
+}
+
+// Filesystem records for an in-progress tools-generation swap during
+// manual rollback: the displaced current tree waits in
+// Tools+".rollback-tmp" and Tools+".rollback-working" marks the swap
+// as started, so completion can tell "not started" from "done" even
+// though both end states have the same shape (two trees present).
+const (
+	rollbackTmpSuffix     = ".rollback-tmp"
+	rollbackWorkingSuffix = ".rollback-working"
+)
+
+// swapToolsForRollback swaps the installed tools tree with the
+// previous generation (tools/), keeping both: after a manual rollback
+// tools.old is the generation that matches the retained backup binary,
+// so rolling forward again also restores a matching pair. The swap is
+// rename-only and resumable: dying between renames leaves the
+// sentinel + tmp tree behind, and re-entry finishes whichever renames
+// remain (Bootstrap's tools recovery may already have restored tools/
+// from tools.old — also handled). Callers gate re-entry on the marker
+// phase; this function alone must not be called on a completed swap.
+func swapToolsForRollback(p Paths) error {
+	if p.Tools == "" || p.ToolsOld == "" {
+		return nil
+	}
+	tmp := p.Tools + rollbackTmpSuffix
+	sentinel := p.Tools + rollbackWorkingSuffix
+	if !fileExists(tmp) && !fileExists(sentinel) {
+		// Not started. Nothing to swap when either generation is
+		// absent (binary-only installs have no tools trees).
+		if !fileExists(p.Tools) || !fileExists(p.ToolsOld) {
+			return nil
+		}
+		if err := os.WriteFile(sentinel, []byte("rollback tools swap in progress\n"), 0o644); err != nil {
+			return err
+		}
+		if err := os.Rename(p.Tools, tmp); err != nil {
+			return fmt.Errorf("set current bundled tools aside: %w", err)
+		}
+	}
+	// Finish whichever renames remain.
+	if !fileExists(p.Tools) && fileExists(p.ToolsOld) {
+		if err := os.Rename(p.ToolsOld, p.Tools); err != nil {
+			return fmt.Errorf("install previous bundled tools: %w", err)
+		}
+	}
+	if fileExists(tmp) {
+		if fileExists(p.ToolsOld) {
+			return errors.New("tools.old unexpectedly present during rollback tools swap")
+		}
+		if err := os.Rename(tmp, p.ToolsOld); err != nil {
+			return fmt.Errorf("retain current bundled tools as previous generation: %w", err)
+		}
+	}
+	return nil
+}
+
+// swapBinaryForRollback replaces Current with the backup binary,
+// retaining the displaced current binary in Current+".swap" for the
+// roll-forward retain step. A present .swap file means the swap
+// already happened (Current on disk is the previous binary — possibly
+// restored by the supervisor after a crash) and is a no-op, as is a
+// missing backup when no .swap exists (already rolled back).
+func swapBinaryForRollback(p Paths) (bool, error) {
+	swap := p.Current + ".swap"
+	if fileExists(swap) || !fileExists(p.Old) {
+		return false, nil
+	}
+	if err := os.Rename(p.Current, swap); err != nil {
+		return false, fmt.Errorf("move current aside: %w", err)
+	}
+	if err := os.Rename(p.Old, p.Current); err != nil {
+		_ = os.Rename(swap, p.Current)
+		return false, fmt.Errorf("install previous version: %w", err)
+	}
+	return true, nil
 }
 
 // HasBackup reports whether a previous version is available to roll back to.

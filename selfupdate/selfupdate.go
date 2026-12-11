@@ -138,6 +138,23 @@ const (
 	phaseSwapped = "swapped"
 )
 
+// Marker phases for a manual rollback (Rollback / resumeManualRollback).
+// The marker is written BEFORE any rollback step touches disk and its
+// phase advances after each completed step, so a rollback interrupted
+// at ANY point — including on a settled install with no prior upgrade
+// marker — is recognised and driven to completion on the next boot
+// instead of stranding a mixed binary/tools pair:
+//
+//	rollback (intent recorded, nothing swapped yet)
+//	→ rollback-tools (tools generations swapped, binary pending)
+//	→ rollback-swapped (binary swapped, roll-forward retain pending)
+//	→ marker removed
+const (
+	phaseRollback        = "rollback"
+	phaseRollbackTools   = "rollback-tools"
+	phaseRollbackSwapped = "rollback-swapped"
+)
+
 func readMarker(path string) (marker, bool) {
 	b, err := os.ReadFile(path)
 	if err != nil {

@@ -195,9 +195,9 @@ def bundled_components(zf: zipfile.ZipFile, entries, versions, hashes):
     omits it."""
     comps = []
     for base, repo in sorted(TOOL_REPOS.items()):
-        if base not in versions:
+        if not versions.get(base, "").strip():
             raise SystemExit(
-                f"error: packaged bundle is incomplete: VERSIONS.txt has no {base} "
+                f"error: packaged bundle is incomplete: VERSIONS.txt has no (non-empty) version for {base} "
                 f"(required inventory is fixed by the generator, not the manifest)"
             )
         info = locate_entry(entries, base)
@@ -206,9 +206,9 @@ def bundled_components(zf: zipfile.ZipFile, entries, versions, hashes):
         digest = checked_digest(base, entry_digest(zf, info), hashes)
         comps.append(tool_component(base, repo, versions[base], digest))
     for base, (zip_name, repo) in sorted(ARCHIVE_COMPONENTS.items()):
-        if base not in versions:
+        if not versions.get(base, "").strip():
             raise SystemExit(
-                f"error: packaged bundle is incomplete: VERSIONS.txt has no {base} "
+                f"error: packaged bundle is incomplete: VERSIONS.txt has no (non-empty) version for {base} "
                 f"(required inventory is fixed by the generator, not the manifest)"
             )
         if zip_name not in entries:
@@ -416,8 +416,8 @@ def cmd_verify(args) -> int:
 
     if zf is not None:
         for base, repo in sorted(TOOL_REPOS.items()):
-            if base not in versions:
-                errors.append(f"{base}: required bundle component missing from package VERSIONS.txt")
+            if not versions.get(base, "").strip():
+                errors.append(f"{base}: required bundle component missing/blank version in package VERSIONS.txt")
                 continue
             info = locate_entry(entries, base)
             if info is None:
@@ -425,8 +425,8 @@ def cmd_verify(args) -> int:
                 continue
             check_component(base, tool_purl(repo, versions[base]), info)
         for base, (zip_name, repo) in sorted(ARCHIVE_COMPONENTS.items()):
-            if base not in versions:
-                errors.append(f"{base}: required bundle component missing from package VERSIONS.txt")
+            if not versions.get(base, "").strip():
+                errors.append(f"{base}: required bundle component missing/blank version in package VERSIONS.txt")
                 continue
             if zip_name not in entries:
                 errors.append(f"{base}: bundled archive {zip_name} missing inside the package ZIP")

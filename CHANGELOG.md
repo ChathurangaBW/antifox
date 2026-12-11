@@ -2,6 +2,11 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.27 "Steppe Fox" — resumable manual rollback with matching retained pairs, SBOM/updater inventory parity
+
+- **Manual rollback survives interruption at any step:** `/api/update/rollback` now records its intent in the upgrade marker *before* touching anything and advances the marker phase after each step (tools generations swapped → binary swapped → roll-forward retain). A kill anywhere in between — including on a settled install with no prior upgrade marker — is finished by the next boot's Bootstrap instead of booting a mixed binary/tools pair. Tools swap generations (both retained) rather than restore-and-delete, so the retained backup binary always has its matching tools generation: rolling back, then rolling forward again, restores a consistent pair in both directions. A resume that keeps failing retries up to the attempt cap, then clears the marker rather than looping.
+- **SBOM checker matches the updater's inventory:** a present-but-blank version entry (`httpx=`) is now rejected by SBOM generation and verification, exactly as staging verification already rejected it. Presence of the key alone no longer passes the release gate.
+
 ## v2.1.26 "Steppe Fox" — crash-proof activation, mandatory bundle versions, SBOMs bound to the actual ZIP bytes
 
 - **Interrupted staging can no longer half-activate:** the upgrade marker is now written atomically (temp file + rename), and Bootstrap fail-safes every interruption point — a staged binary without a readable marker, or a marker still in phase "staged" with `tools.new` present but no staged binary, discards the whole staged pair and keeps the current binary+tools exactly as they were. Previously a kill between landing `antifox.new` and recording the marker could activate the new binary alone and silently drop the staged tools.
