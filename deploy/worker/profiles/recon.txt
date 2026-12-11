@@ -1,0 +1,7 @@
+# profile=recon — asset and service discovery
+# Format: <tool>  source=<bundled|catalog>  version=<pinned-by-operator>  sha256=<pinned-at-build>
+subfinder source=bundled
+httpx source=bundled
+naabu source=bundled
+vulnx source=bundled
+nmap source=catalog (apt; provision in image, do not apt-get at runtime)
