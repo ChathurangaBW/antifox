@@ -2,6 +2,12 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.30 "Steppe Fox" — published-release qualification and build provenance
+
+- **Signed build provenance for release artifacts:** the release workflow now generates a GitHub artifact attestation for each platform ZIP and for the published GHCR image digest. The attestations bind the exact artifact digests to the workflow and source commit that produced them, complementing the existing checksums and per-ZIP CycloneDX SBOMs.
+- **Native published-asset qualification:** a manually dispatched qualification workflow downloads the exact assets attached to a release, verifies checksums and SBOM bindings, starts each packaged binary twice on native Linux AMD64/ARM64, macOS AMD64/ARM64 and Windows AMD64 runners, and checks health, embedded UI and clean shutdown. The container job pulls the published image, checks it across a restart, and runs the runtime inventory inside it. Aggregate reports can be attached to the GitHub Release as durable evidence.
+- **Release runbook updated:** the qualification procedure and the supported v2.1.22-to-current complete-package migration route (required when bundled sqlmap must be installed) are now documented in `docs/release-runbook.md`.
+
 ## v2.1.29 "Steppe Fox" — failed rollback recovery halts instead of serving an unproven pair
 
 - **Bootstrap now halts (exit 1) when an interrupted rollback cannot be completed:** previously a failed manual-rollback resume (or a failed automatic rollback after repeated boot failures) kept its marker but still started the server, so a mixed binary/tools pair could serve as if healthy. Now the process exits non-zero before opening any port; supervisors relaunch with backoff (start.sh crash path / systemd `Restart=on-failure`) and Bootstrap re-drives the rollback on every boot until it completes — at which point the matching pair serves normally. The marker is preserved (attempt count incremented) across failures, so intent is never forgotten; clearing the fault (or, by an operator, the marker) is the only way forward.
