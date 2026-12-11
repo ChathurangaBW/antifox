@@ -2,6 +2,10 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.16 "Steppe Fox" — CLI array strictness
+
+- **CVEMap array validation (standalone importer):** the JSON-array scanner is now a strict state machine matching the API's whole-document parse — trailing commas, leading/double commas, trailing data, and unterminated arrays are rejected and the whole batch rolls back to zero rows. Valid arrays still store each element's original text verbatim.
+
 ## v2.1.15 "Steppe Fox" — post-review fixes
 
 - **Upgrade-safe dedup:** rows imported before canonical digests (v2.1.14) still dedupe on identical and reformatted retries, in both the PostgreSQL API importer (legacy digest + semantic JSON match under the per-task lock) and the standalone SQLite script. Includes a PostgreSQL legacy-row regression test.

@@ -40,23 +40,36 @@ def import_file(db, args):
             decoder = json.JSONDecoder()
             idx = text.index("[") + 1
             end = len(text)
+            # State machine matching a whole-document JSON parse: after a
+            # separator comma an element is mandatory, so a trailing comma
+            # (or a leading/double comma) is rejected, never silently
+            # closed. The empty array [] remains valid (yields nothing).
+            need_element = False
             while True:
                 while idx < end and text[idx] in " \t\r\n":
                     idx += 1
                 if idx >= end:
                     raise ValueError("unterminated JSON array")
                 if text[idx] == "]":
+                    if need_element:
+                        raise ValueError("expected a JSON array element")
                     idx += 1
                     break
+                if text[idx] == ",":
+                    raise ValueError("expected a JSON array element")
                 _, stop = decoder.raw_decode(text, idx)
                 yield text[idx:stop].encode("utf-8")
                 idx = stop
+                need_element = False
                 while idx < end and text[idx] in " \t\r\n":
                     idx += 1
-                if idx < end and text[idx] == ",":
+                if idx >= end:
+                    raise ValueError("unterminated JSON array")
+                if text[idx] == ",":
                     idx += 1
+                    need_element = True
                     continue
-                if idx < end and text[idx] == "]":
+                if text[idx] == "]":
                     idx += 1
                     break
                 raise ValueError("expected , or ] in JSON array")
