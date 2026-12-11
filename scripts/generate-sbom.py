@@ -9,10 +9,18 @@ themselves (as file components with their SHA256SUMS hashes). The
 document targets CycloneDX spec version 1.5 (see the vendored
 scripts/bom-1.5.schema.json); only schema-valid fields are emitted.
 
-  generate --tag v2.1.24 --tools-dir <pkg>/tools --sums SHA256SUMS \
+  generate --tag v2.1.24 --platform linux/amd64 \
+      --zip-name antifox-v2.1.24-linux-amd64.zip \
+      --tools-dir <pkg>/tools --sums SHA256SUMS \
       --out antifox-v2.1.24-linux-amd64.cdx.json [--repo-root .]
   verify   --sbom antifox-v2.1.24-linux-amd64.cdx.json \
+      --platform linux/amd64 --zip-name antifox-v2.1.24-linux-amd64.zip \
       --tools-dir <pkg>/tools --sums SHA256SUMS
+
+Each SBOM is bound to exactly one platform package: its serial number
+derives from tag+platform, and its sole release-zip file component is
+that package's ZIP with the SHA256SUMS digest. Verifying an SBOM
+against another platform's ZIP (or platform) fails.
 
 Schema conformance is checked separately with
 scripts/validate-sbom-schema.js (Node/Ajv against the vendored
@@ -101,7 +109,14 @@ def tool_purl(repo: str, version: str) -> str:
 def checked_digest(base: str, path: Path, hashes) -> str:
     digest = sha256_file(path)
     want = hashes.get(base, "")
-    if want and want != digest:
+    if not want:
+        # Checksums are part of the required inventory: presence of the
+        # file alone is never trusted.
+        raise SystemExit(
+            f"error: VERSIONS.txt has no sha256 for {base} (required checksum missing); "
+            f"refusing to emit SBOM"
+        )
+    if want != digest:
         raise SystemExit(
             f"error: {path.name} sha256 {digest} != VERSIONS.txt {want}; refusing to emit SBOM"
         )
@@ -223,16 +238,20 @@ def parse_sums(path: Path):
     return files
 
 
-def zip_components(sums) -> list:
-    """Release ZIPs as file components (top-level `files` is not part
-    of CycloneDX 1.5 and must not be emitted)."""
+def zip_components(sums, zip_name: str) -> list:
+    """The SBOM's own platform ZIP as a file component (top-level
+    `files` is not part of CycloneDX 1.5 and must not be emitted).
+    Each per-platform SBOM lists exactly its own ZIP, so documents for
+    different platforms are distinguishable and cross-verification
+    fails."""
+    if zip_name not in sums:
+        raise SystemExit(f"error: {zip_name} not found in SHA256SUMS; cannot bind SBOM to its package")
     return [
         {
             "type": "file",
-            "name": name,
-            "hashes": [{"alg": "SHA-256", "content": digest}],
+            "name": zip_name,
+            "hashes": [{"alg": "SHA-256", "content": sums[zip_name]}],
         }
-        for name, digest in sorted(sums.items())
     ]
 
 
@@ -240,13 +259,14 @@ def cmd_generate(args) -> int:
     tools_dir = Path(args.tools_dir)
     versions, hashes = parse_versions_txt(tools_dir)
     bundled = bundled_components(tools_dir, versions, hashes)
-    zips = zip_components(parse_sums(Path(args.sums)))
+    zips = zip_components(parse_sums(Path(args.sums)), args.zip_name)
     components = bundled + go_components(Path(args.repo_root)) + npm_components(Path(args.repo_root)) + zips
     components.sort(key=lambda c: (c.get("purl") or "", c["name"]))
     sbom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
-        "serialNumber": "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, f"antifox-{args.tag}")),
+        "serialNumber": "urn:uuid:"
+        + str(uuid.uuid5(uuid.NAMESPACE_URL, f"antifox-{args.tag}-{args.platform}")),
         "version": 1,
         "metadata": {
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -266,7 +286,7 @@ def cmd_generate(args) -> int:
         f"wrote {out}: {len(components)} components "
         f"({sum(1 for c in components if c.get('purl','').startswith('pkg:golang/'))} go, "
         f"{sum(1 for c in components if c.get('purl','').startswith('pkg:npm/'))} npm, "
-        f"{len(bundled)} bundled, {len(zips)} release zips)"
+        f"{len(bundled)} bundled, bound to {args.zip_name} ({args.platform}))"
     )
     return 0
 
@@ -297,7 +317,9 @@ def cmd_verify(args) -> int:
         if sbom_hashes.get("SHA-256") != actual:
             errors.append(f"{base}: SBOM hash {sbom_hashes.get('SHA-256')} != package file {actual}")
         want = hashes.get(base, "")
-        if want and want != actual:
+        if not want:
+            errors.append(f"{base}: VERSIONS.txt has no sha256 (required checksum missing)")
+        elif want != actual:
             errors.append(f"{base}: package file {actual} != VERSIONS.txt {want}")
 
     for base, repo in sorted(TOOL_REPOS.items()):
@@ -321,11 +343,28 @@ def cmd_verify(args) -> int:
         if not c.get("purl") and (c.get("name") or "").endswith(".zip"):
             digests = {h.get("alg"): (h.get("content") or "").lower() for h in c.get("hashes") or []}
             sbom_zips[c["name"]] = digests.get("SHA-256", "")
-    for name, digest in sorted(sums.items()):
-        if sbom_zips.get(name) != digest:
-            errors.append(f"release zip {name}: SBOM hash {sbom_zips.get(name)} != SHA256SUMS {digest}")
-    if len(sbom_zips) != len(sums):
-        errors.append(f"SBOM lists {len(sbom_zips)} release zips, SHA256SUMS lists {len(sums)}")
+    # The SBOM must be bound to exactly the expected platform package:
+    # one zip file component, named --zip-name, with the SHA256SUMS
+    # digest, and a serial number derived from tag+platform. Verifying
+    # against another platform's ZIP/platform therefore fails.
+    if args.zip_name not in sums:
+        errors.append(f"{args.zip_name}: not found in SHA256SUMS")
+    elif sbom_zips.get(args.zip_name) != sums[args.zip_name]:
+        errors.append(
+            f"release zip {args.zip_name}: SBOM hash {sbom_zips.get(args.zip_name)} != SHA256SUMS {sums[args.zip_name]}"
+        )
+    if set(sbom_zips) != {args.zip_name}:
+        errors.append(
+            f"SBOM zip components {sorted(sbom_zips)} do not equal exactly the bound package {[args.zip_name]}"
+        )
+    meta_version = ((sbom.get("metadata") or {}).get("component") or {}).get("version", "")
+    expected_serial = "urn:uuid:" + str(
+        uuid.uuid5(uuid.NAMESPACE_URL, f"antifox-v{meta_version}-{args.platform}")
+    )
+    if sbom.get("serialNumber") != expected_serial:
+        errors.append(
+            f"serialNumber {sbom.get('serialNumber')} != expected {expected_serial} for platform {args.platform}"
+        )
 
     purls = list(by_purl)
     if not any(p.startswith("pkg:golang/") for p in purls):
@@ -349,12 +388,16 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     gen = sub.add_parser("generate")
     gen.add_argument("--tag", required=True)
+    gen.add_argument("--platform", required=True, help="e.g. linux/amd64")
+    gen.add_argument("--zip-name", required=True, help="the platform ZIP this SBOM binds to")
     gen.add_argument("--tools-dir", required=True)
     gen.add_argument("--sums", required=True)
     gen.add_argument("--out", required=True)
     gen.add_argument("--repo-root", default=".")
     ver = sub.add_parser("verify")
     ver.add_argument("--sbom", required=True)
+    ver.add_argument("--platform", required=True, help="e.g. linux/amd64")
+    ver.add_argument("--zip-name", required=True, help="the platform ZIP this SBOM must bind to")
     ver.add_argument("--tools-dir", required=True)
     ver.add_argument("--sums", required=True)
     args = parser.parse_args()

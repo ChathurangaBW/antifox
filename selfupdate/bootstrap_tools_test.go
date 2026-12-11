@@ -255,3 +255,110 @@ func TestApplyStagedLegacyMarkerAdoptsJointRollback(t *testing.T) {
 		t.Fatalf("tools not restored on legacy-marker rollback: %q", got)
 	}
 }
+
+func TestFinalizeStagedMarkerFailureCleansUp(t *testing.T) {
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeOldBinary)
+	binPath := filepath.Join(p.Dir, "antifox.new.part")
+	writeStageFile(t, binPath, fakeNewBinary)
+	if err := os.WriteFile(p.Sum, []byte("deadbeef"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeStageFile(t, filepath.Join(p.ToolsNew, "nuclei"), "staged-nuclei")
+	// Marker path occupied by a directory: writeMarker must fail.
+	if err := os.MkdirAll(p.Marker, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := finalizeStaged(p, binPath, "2.1.24", "2.1.25", true); err == nil {
+		t.Fatal("finalizeStaged succeeded despite unwritable marker")
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current binary touched by failed finalize: %q", got)
+	}
+	if _, err := os.Stat(p.New); !os.IsNotExist(err) {
+		t.Fatalf("staged binary left behind after marker failure, stat err=%v", err)
+	}
+	if _, err := os.Stat(p.Sum); !os.IsNotExist(err) {
+		t.Fatalf("sum file left behind after marker failure, stat err=%v", err)
+	}
+	if _, err := os.Stat(p.ToolsNew); !os.IsNotExist(err) {
+		t.Fatalf("tools staging left behind after marker failure, stat err=%v", err)
+	}
+}
+
+func TestFinalizeStagedSuccess(t *testing.T) {
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeOldBinary)
+	binPath := filepath.Join(p.Dir, "antifox.new.part")
+	writeStageFile(t, binPath, fakeNewBinary)
+	if err := os.WriteFile(p.Sum, []byte("cafe"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeStageFile(t, filepath.Join(p.ToolsNew, "nuclei"), "staged-nuclei")
+	if err := finalizeStaged(p, binPath, "2.1.24", "2.1.25", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := readStageFile(t, p.New); got != fakeNewBinary {
+		t.Fatalf("staged binary wrong: %q", got)
+	}
+	m, ok := readMarker(p.Marker)
+	if !ok || !m.Tools || m.To != "2.1.25" || m.From != "2.1.24" {
+		t.Fatalf("marker wrong: %+v ok=%v", m, ok)
+	}
+	if _, err := os.Stat(p.ToolsNew); err != nil {
+		t.Fatalf("tools staging must remain for Bootstrap activation: %v", err)
+	}
+}
+
+func TestSwapReplacesCurrentWithoutMissingWindow(t *testing.T) {
+	if isWindows() {
+		t.Skip("unix rename-replace semantics")
+	}
+	p := testToolPaths(t)
+	writeStageFile(t, p.Current, fakeOldBinary)
+	writeStageFile(t, p.New, fakeNewBinary)
+	writeStageFile(t, p.Old, "stale-backup")
+	if err := os.WriteFile(p.Sum, []byte("cafe"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := swap(p); err != nil {
+		t.Fatal(err)
+	}
+	if got := readStageFile(t, p.Current); got != fakeNewBinary {
+		t.Fatalf("current = %q, want staged", got)
+	}
+	if got := readStageFile(t, p.Old); got != fakeOldBinary {
+		t.Fatalf("backup = %q, want previous current", got)
+	}
+	if _, err := os.Stat(p.Sum); !os.IsNotExist(err) {
+		t.Fatalf("sum not cleared, stat err=%v", err)
+	}
+	// Missing staged binary: current and backup both stay intact.
+	writeStageFile(t, p.Current, fakeOldBinary)
+	if err := swap(p); err == nil {
+		t.Fatal("swap with missing staged binary succeeded")
+	}
+	if got := readStageFile(t, p.Current); got != fakeOldBinary {
+		t.Fatalf("current touched by failed swap: %q", got)
+	}
+}
+
+func TestVerifyStagedBundleRequiresChecksums(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "tools")
+	writeFullBundleTree(t, dir, "some-nuclei")
+	manifestPath := filepath.Join(dir, "VERSIONS.txt")
+	lines := strings.Split(string(readStageFileBytes(t, manifestPath)), "\n")
+	kept := lines[:0]
+	for _, l := range lines {
+		if !strings.HasPrefix(l, "httpx.sha256=") {
+			kept = append(kept, l)
+		}
+	}
+	if err := os.WriteFile(manifestPath, []byte(strings.Join(kept, "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := verifyStagedBundle(dir)
+	if err == nil || !strings.Contains(err.Error(), "httpx") {
+		t.Fatalf("bundle missing httpx checksum accepted (err=%v)", err)
+	}
+}

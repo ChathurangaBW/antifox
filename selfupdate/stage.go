@@ -117,27 +117,40 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 	if err := os.WriteFile(p.Sum, []byte(binSum), 0o644); err != nil {
 		return fmt.Errorf("write checksum: %w", err)
 	}
-	if err := os.Rename(binPath, p.New); err != nil {
-		_ = os.Remove(p.Sum)
-		_ = os.RemoveAll(p.ToolsNew)
-		return fmt.Errorf("stage new binary: %w", err)
-	}
-
-	if err := writeMarker(p.Marker, marker{
-		From:     currentVersion,
-		To:       strings.TrimPrefix(rel.TagName, "v"),
-		StagedAt: time.Now().Unix(),
-		Tools:    stagedTools,
-	}); err != nil {
-		// The marker drives the joint binary+bundle activation and
-		// auto-rollback; without it the staged bundle must not be left
-		// behind to swap in half-agreed. The staged binary is in place,
-		// so don't abort the binary upgrade itself.
-		_ = os.RemoveAll(p.ToolsNew)
-		prog(PhaseStaged, -1, "warning: failed to write upgrade marker; auto-rollback and bundled-tools refresh will be unavailable")
+	if err := finalizeStaged(p, binPath, currentVersion, strings.TrimPrefix(rel.TagName, "v"), stagedTools); err != nil {
+		return err
 	}
 
 	prog(PhaseStaged, 100, "new version ready, restarting…")
+	return nil
+}
+
+// finalizeStaged moves the staged binary into place and records the
+// upgrade marker Bootstrap needs for joint binary+bundle activation and
+// rollback. Marker failure is FATAL to the upgrade: without the marker
+// the next boot cannot agree on activation or roll back as a pair, so
+// every staged piece (new binary, its sum file, staged tools) is removed
+// and the running installation is left exactly as it was. The current
+// binary is never touched here.
+func finalizeStaged(p Paths, binPath, currentVersion, to string, stagedTools bool) error {
+	cleanup := func() {
+		_ = os.Remove(p.New)
+		_ = os.Remove(p.Sum)
+		_ = os.RemoveAll(p.ToolsNew)
+	}
+	if err := os.Rename(binPath, p.New); err != nil {
+		cleanup()
+		return fmt.Errorf("stage new binary: %w", err)
+	}
+	if err := writeMarker(p.Marker, marker{
+		From:     currentVersion,
+		To:       to,
+		StagedAt: time.Now().Unix(),
+		Tools:    stagedTools,
+	}); err != nil {
+		cleanup()
+		return fmt.Errorf("write upgrade marker: %w", err)
+	}
 	return nil
 }
 
@@ -493,7 +506,10 @@ func verifyStagedBundle(dir string) error {
 	verifyHash := func(base, path string) error {
 		want := hashes[base]
 		if want == "" {
-			return nil
+			// Checksums are part of the required inventory: a bundle
+			// whose manifest omits one is rejected, never trusted
+			// on presence alone.
+			return fmt.Errorf("staged bundle VERSIONS.txt has no sha256 for %s (required checksum missing)", base)
 		}
 		got, err := fileSHA256(path)
 		if err != nil {

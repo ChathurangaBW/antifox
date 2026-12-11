@@ -189,13 +189,16 @@ jobs:
           npm install --prefix "$AJV_HOME" ajv@8 ajv-formats@3 >/dev/null
           for z in dist/*.zip; do
             name=$(basename "$z" .zip)
+            zipname=$(basename "$z")
+            rel=${name#antifox-${GITHUB_REF_NAME}-}
+            plat="${rel%-*}/${rel##*-}"
             rm -rf sbom-pkg && mkdir -p sbom-pkg
             unzip -qo "$z" -d sbom-pkg
             TOOLS_DIR=$(find sbom-pkg -type d -name tools | head -n 1)
             [ -n "$TOOLS_DIR" ] || { echo "tools/ not found in $z" >&2; exit 1; }
-            python3 scripts/generate-sbom.py generate --tag "${GITHUB_REF_NAME}" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS --out "dist/${name}.cdx.json"
+            python3 scripts/generate-sbom.py generate --tag "${GITHUB_REF_NAME}" --platform "$plat" --zip-name "$zipname" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS --out "dist/${name}.cdx.json"
             NODE_PATH="$AJV_HOME/node_modules" node scripts/validate-sbom-schema.js scripts/bom-1.5.schema.json "dist/${name}.cdx.json"
-            python3 scripts/generate-sbom.py verify --sbom "dist/${name}.cdx.json" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS
+            python3 scripts/generate-sbom.py verify --sbom "dist/${name}.cdx.json" --platform "$plat" --zip-name "$zipname" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS
           done
       # Keep the "This update" summary concise: use the topmost version section from CHANGELOG as the release body.
       - name: Extract release notes

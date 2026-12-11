@@ -2,6 +2,13 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.25 "Steppe Fox" — fail-safe staging, no missing-executable window, mandatory checksums, platform-bound SBOMs
+
+- **Marker failure now aborts the upgrade:** recording the upgrade marker (`finalizeStaged`) is part of staging itself — if the marker cannot be written, the staged binary, its checksum file and the staged tools are all removed and the running installation is left exactly as it was. Previously the tools could be dropped while the binary update proceeded without joint rollback state.
+- **No missing-executable window on Unix:** the binary swap now copies the current binary to the backup slot and atomically renames the staged binary *over* `./antifox`, so the executable path is never absent at any instant (the Windows two-rename path is unchanged — rename-overwrite is forbidden there). As a second line of defence, `start.sh` restores `./antifox.old` if it ever finds `./antifox` missing after an interrupted update, then relaunches the old binary whose Bootstrap re-drives or discards the staged update.
+- **Checksums are mandatory inventory:** bundle verification (updater staging) and SBOM generation/verification now require a `VERSIONS.txt` SHA-256 for *every* required component. A package missing a checksum — not just a missing file or version — fails staging and the release gate.
+- **SBOMs bound to their platform package:** each per-platform SBOM now derives its serial number from tag+platform and contains exactly one release-ZIP component — its own platform ZIP with the SHA256SUMS digest. Verifying one platform's SBOM against another platform's ZIP or platform fails (serial and binding mismatch), instead of every document listing every ZIP under one shared identity.
+
 ## v2.1.24 "Steppe Fox" — joint atomic updates, strict bundles, trusted legacy adoption, valid per-platform SBOM
 
 - **App and tools update and roll back together:** the one-click updater now stages the new binary and the new tools bundle side by side, and the next boot verifies and swaps *both* in one step (tools first, then the binary; any failure restores the previous tools and discards both staged pieces). A bundle that fails staging/verification aborts the whole upgrade instead of half-upgrading. Auto-rollback after failed boots and the manual rollback restore the previous binary and the previous tools generation (`tools.old`) as one pair; a crash between the renames is recovered on the next boot. Tools-less legacy archives still update the binary alone.

@@ -163,6 +163,15 @@ func writeStageFile(t *testing.T, path, content string) {
 	}
 }
 
+func readStageFileBytes(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
 func readStageFile(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -338,8 +347,20 @@ func TestVerifyStagedBundleRejectsStrippedManifest(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "missing subfinder") {
 		t.Fatalf("stripped-manifest bundle accepted or wrong error: %v", err)
 	}
-	// Restoring the required file (manifest still silent about it) passes.
+	// Restoring the file alone is NOT enough: its VERSIONS.txt entries
+	// (version + required checksum) are part of the fixed inventory.
 	writeStageFile(t, filepath.Join(dir, "subfinder"), "fake-subfinder-bin")
+	if err := verifyStagedBundle(dir); err == nil {
+		t.Fatal("bundle with restored file but missing manifest checksum accepted")
+	}
+	// Restoring the manifest entries completes the bundle again.
+	sum := sha256.Sum256([]byte("fake-subfinder-bin"))
+	manifestPath := filepath.Join(dir, "VERSIONS.txt")
+	manifestText := string(readStageFileBytes(t, manifestPath))
+	manifestText += "subfinder=v1\nsubfinder.sha256=" + hex.EncodeToString(sum[:]) + "\n"
+	if err := os.WriteFile(manifestPath, []byte(manifestText), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := verifyStagedBundle(dir); err != nil {
 		t.Fatalf("complete bundle rejected: %v", err)
 	}

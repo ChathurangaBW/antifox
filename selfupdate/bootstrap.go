@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -133,6 +134,11 @@ func applyStaged(p Paths) (Action, State) {
 	if err := swap(p); err != nil {
 		return discard(err, "swap failed")
 	}
+	if !m.Tools {
+		// Binary-only upgrade (or a tools-less archive): drop any
+		// orphaned tools staging so it cannot half-apply later.
+		_ = os.RemoveAll(p.ToolsNew)
+	}
 	m.Attempts = 0
 	if m.StagedAt == 0 {
 		m.StagedAt = time.Now().Unix()
@@ -255,10 +261,35 @@ func smokeTest(bin string) error {
 	return nil
 }
 
-// swap replaces the current binary with the staged one. Both Unix and Windows allow
-// renaming a running executable (Windows forbids delete/overwrite, not rename), so no
-// platform split and no need to stop ourselves first.
+// swap replaces the current binary with the staged one.
+//
+// Unix: the current binary is COPIED to the backup slot (temp + atomic
+// rename over Old) and the staged binary is then renamed OVER Current —
+// rename-replace is atomic, so Current is never missing at any instant
+// and a crash anywhere leaves a runnable binary plus an intact backup.
+// (Renaming Current away first would open a window with no executable
+// at all, which the supervisor cannot relaunch from.)
+//
+// Windows forbids rename-overwrite of a running executable (but allows
+// renaming it), so there the existing two-rename dance is kept: Current
+// moves aside to Old, New takes its place, and any failure renames Old
+// back. The supervisor script mirrors this recovery for a crash between
+// those renames.
 func swap(p Paths) error {
+	if isWindows() {
+		return swapWindows(p)
+	}
+	if err := copyBinaryFile(p.Current, p.Old); err != nil {
+		return fmt.Errorf("back up current: %w", err)
+	}
+	if err := os.Rename(p.New, p.Current); err != nil {
+		return fmt.Errorf("install new: %w", err)
+	}
+	_ = os.Remove(p.Sum)
+	return nil
+}
+
+func swapWindows(p Paths) error {
 	if err := os.Remove(p.Old); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("clear old backup %s: %w", p.Old, err)
 	}
@@ -273,6 +304,31 @@ func swap(p Paths) error {
 	}
 	_ = os.Remove(p.Sum)
 	return nil
+}
+
+// copyBinaryFile copies src to dest via a temp file in dest's directory
+// plus an atomic rename over dest.
+func copyBinaryFile(src, dest string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".backup-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := io.Copy(tmp, in); err != nil {
+		tmp.Close()
+		return err
+	}
+	_ = tmp.Chmod(0o755)
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, dest)
 }
 
 // rollback puts the swap's backup back (automatic path, on repeated boot

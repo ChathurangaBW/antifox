@@ -21,6 +21,14 @@ set -u
 cd "$(dirname "$0")" || exit 1
 
 BIN=./antifox
+# Interrupted-update recovery: a crash between the binary-swap renames
+# (Windows path) can leave ./antifox missing while the previous binary
+# survives as ./antifox.old. Restore it so the supervisor can relaunch
+# the old binary, whose Bootstrap then re-drives or discards the update.
+if [ ! -e "$BIN" ] && [ -f ./antifox.old ]; then
+  echo "[antifox] executable missing after interrupted update; restoring backup ./antifox.old" >&2
+  mv ./antifox.old "$BIN" || exit 1
+fi
 [ -x "$BIN" ] || { echo "[antifox] executable not found: $BIN" >&2; exit 1; }
 
 RESTART_CODE=75
