@@ -267,23 +267,43 @@ func TestInstallBundledLegacyAdoption(t *testing.T) {
 	write(toolsDir, "httpx", "bundled-httpx-v2")
 	write(toolsDir, "katana", "bundled-katana-v2")
 	write(toolsDir, "subfinder", "bundled-subfinder-v1")
-	write(toolsDir, "VERSIONS.txt", "httpx=v2\nkatana=v2\nsubfinder=v1\n")
-	// Legacy state (v2.1.21/v2.1.22): a version record but no hash baseline.
-	// httpx still reports the recorded version (untouched bundle copy);
-	// katana is a text sentinel; subfinder is byte-identical to the bundle.
-	write(binDir, "httpx", "#!/bin/sh\necho 'Current Version: v1.13.1'\n")
-	if err := os.Chmod(filepath.Join(binDir, "httpx"), 0o755); err != nil {
+	write(toolsDir, "naabu", "bundled-naabu-v2")
+	write(toolsDir, "VERSIONS.txt",
+		"httpx=v2\nhttpx.sha256="+sha("bundled-httpx-v2")+"\n"+
+			"katana=v2\nkatana.sha256="+sha("bundled-katana-v2")+"\n"+
+			"subfinder=v1\nsubfinder.sha256="+sha("bundled-subfinder-v1")+"\n"+
+			"naabu=v2\nnaabu.sha256="+sha("bundled-naabu-v2")+"\n")
+	// Previous bundle generation (tools.old) supplies trusted hashes:
+	// httpx and subfinder installed copies match it byte-for-byte.
+	prevDir := filepath.Join(exeDir, "tools.old")
+	if err := os.MkdirAll(prevDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	write(prevDir, "VERSIONS.txt",
+		"httpx=v1.13.1\nhttpx.sha256="+sha("bundled-httpx-v1")+"\n"+
+			"subfinder=v1\nsubfinder.sha256="+sha("bundled-subfinder-v1")+"\n")
+	// Legacy state (v2.1.21/v2.1.22): version records, no hash baseline.
+	// httpx is the untouched trusted copy; katana is a text sentinel;
+	// subfinder is byte-identical to the current bundle; naabu is a
+	// script that PRINTS the recorded version — version output alone
+	// must not earn adoption (its bytes match no trusted hash).
+	write(binDir, "httpx", "bundled-httpx-v1")
 	write(binDir, "katana", "not-a-tool-sentinel")
 	write(binDir, "subfinder", "bundled-subfinder-v1")
-	write(binDir, bundledVersionsFile, "httpx=v1.13.1\nkatana=v1.9.0\nsubfinder=v1\n")
+	write(binDir, "naabu", "#!/bin/sh\necho 'Current Version: 2.8.0'\n")
+	if err := os.Chmod(filepath.Join(binDir, "naabu"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(binDir, bundledVersionsFile, "httpx=v1.13.1\nkatana=v1.9.0\nsubfinder=v1\nnaabu=2.8.0\n")
 	installBundledToolsFrom(exeDir, binDir)
 	if got := string(readFileMust(t, filepath.Join(binDir, "httpx"))); got != "bundled-httpx-v2" {
-		t.Fatalf("legacy managed httpx did not update on package upgrade: %q", got)
+		t.Fatalf("trusted legacy httpx did not update on package upgrade: %q", got)
 	}
 	if got := string(readFileMust(t, filepath.Join(binDir, "katana"))); got != "not-a-tool-sentinel" {
 		t.Fatalf("legacy sentinel katana was overwritten: %q", got)
+	}
+	if got := string(readFileMust(t, filepath.Join(binDir, "naabu"))); !strings.Contains(got, "Current Version") {
+		t.Fatalf("version-printing naabu was overwritten without trusted bytes: %q", got)
 	}
 	hashes := readRecordFile(filepath.Join(binDir, bundledHashesFile))
 	if hashes["httpx"] != sha("bundled-httpx-v2") {
@@ -292,16 +312,43 @@ func TestInstallBundledLegacyAdoption(t *testing.T) {
 	if hashes["subfinder"] != sha("bundled-subfinder-v1") {
 		t.Fatalf("subfinder hash baseline not adopted at same version: %v", hashes)
 	}
-	if _, ok := hashes["katana"]; ok {
-		t.Fatalf("sentinel katana must not get a hash baseline: %v", hashes)
+	for _, tool := range []string{"katana", "naabu"} {
+		if _, ok := hashes[tool]; ok {
+			t.Fatalf("%s must not get a hash baseline: %v", tool, hashes)
+		}
 	}
 	// Once baselined, later local modification is preserved across upgrades.
 	write(binDir, "httpx", "user-httpx-again")
 	write(toolsDir, "httpx", "bundled-httpx-v3")
-	write(toolsDir, "VERSIONS.txt", "httpx=v3\nkatana=v2\nsubfinder=v1\n")
+	write(toolsDir, "VERSIONS.txt",
+		"httpx=v3\nhttpx.sha256="+sha("bundled-httpx-v3")+"\n"+
+			"katana=v2\nkatana.sha256="+sha("bundled-katana-v2")+"\n"+
+			"subfinder=v1\nsubfinder.sha256="+sha("bundled-subfinder-v1")+"\n"+
+			"naabu=v2\nnaabu.sha256="+sha("bundled-naabu-v2")+"\n")
 	installBundledToolsFrom(exeDir, binDir)
 	if got := string(readFileMust(t, filepath.Join(binDir, "httpx"))); got != "user-httpx-again" {
 		t.Fatalf("modified httpx overwritten after baseline adoption: %q", got)
+	}
+}
+
+func TestLegacyBundledHashTableComplete(t *testing.T) {
+	for _, platform := range []string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64"} {
+		byTool, ok := legacyBundledHashes[platform]
+		if !ok {
+			t.Fatalf("missing embedded legacy hashes for %s", platform)
+		}
+		for _, tool := range []string{"nuclei", "subfinder", "httpx", "katana", "naabu", "vulnx"} {
+			if len(byTool[tool]) != 64 {
+				t.Fatalf("%s %s hash malformed: %q", platform, tool, byTool[tool])
+			}
+		}
+	}
+	// Spot-check against the published v2.1.22 linux/arm64 VERSIONS.txt.
+	if got := legacyBundledHashes["linux/arm64"]["httpx"]; got != "f38e8bddbcd3cf4e60a583e3f045467049e53f503b2743cf7a0495912d5a14a9" {
+		t.Fatalf("linux/arm64 httpx legacy hash wrong: %s", got)
+	}
+	if got := legacyTrustedHash("nuclei", nil); got == "" && runtime.GOOS+"/"+runtime.GOARCH == "linux/arm64" {
+		t.Fatal("legacyTrustedHash empty for current platform with embedded baseline")
 	}
 }
 

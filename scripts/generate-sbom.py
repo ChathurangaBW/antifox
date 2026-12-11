@@ -4,22 +4,32 @@
 The SBOM is an inventory of what ships: Go modules (go.mod), npm
 dependencies (web/package-lock.json), the bundled ProjectDiscovery tool
 binaries and source archives (sqlmap, nuclei-templates) with the
-SHA-256 of the actual files in the package, and the release ZIPs with
-their SHA256SUMS hashes.
+SHA-256 of the actual files in the package, and the release ZIPs
+themselves (as file components with their SHA256SUMS hashes). The
+document targets CycloneDX spec version 1.5 (see the vendored
+scripts/bom-1.5.schema.json); only schema-valid fields are emitted.
 
-  generate --tag v2.1.23 --tools-dir <pkg>/tools --sums SHA256SUMS \
-      --out antifox-v2.1.23.cdx.json [--repo-root .]
-  verify   --sbom antifox-v2.1.23.cdx.json --tools-dir <pkg>/tools \
-      --sums SHA256SUMS
+  generate --tag v2.1.24 --tools-dir <pkg>/tools --sums SHA256SUMS \
+      --out antifox-v2.1.24-linux-amd64.cdx.json [--repo-root .]
+  verify   --sbom antifox-v2.1.24-linux-amd64.cdx.json \
+      --tools-dir <pkg>/tools --sums SHA256SUMS
 
-`generate` refuses to emit an SBOM when a packaged file's hash differs
-from tools/VERSIONS.txt. `verify` re-checks an SBOM against a tools/
-tree and SHA256SUMS and exits non-zero on any mismatch — the release
-workflow runs it against the extracted linux/amd64 package before
-publishing, so a stale or tampered SBOM fails the release.
+Schema conformance is checked separately with
+scripts/validate-sbom-schema.js (Node/Ajv against the vendored
+official CycloneDX 1.5 schema in scripts/bom-1.5.schema.json).
 
-Stdlib only. Component order is deterministic (sorted by purl); the
-metadata timestamp is the only non-deterministic field.
+The required bundle inventory (six binaries + both archives) is fixed
+in this script, never inferred from the incoming VERSIONS.txt: a
+package missing a required component fails generation/verification
+even if its manifest also omits it. `generate` refuses to emit an SBOM
+when a packaged file's hash differs from tools/VERSIONS.txt. `verify`
+re-checks an SBOM against a tools/ tree and SHA256SUMS and exits
+non-zero on any mismatch — the release workflow runs it per platform
+package (plus the schema validator) before publishing, so a stale,
+incomplete, or tampered SBOM fails the release.
+
+Stdlib only. Component order is deterministic (sorted by purl, then
+name); the metadata timestamp is the only non-deterministic field.
 """
 
 import argparse
@@ -76,12 +86,7 @@ def parse_versions_txt(tools_dir: Path):
     return versions, hashes
 
 
-def locate(tools_dir: Path, base: str, archive: bool = False) -> Path:
-    if archive:
-        cand = tools_dir / (base + ".zip")
-        if cand.is_file():
-            return cand
-        raise SystemExit(f"error: bundled archive for {base} missing in {tools_dir}")
+def locate(tools_dir: Path, base: str) -> Path:
     for name in (base, base + ".exe"):
         cand = tools_dir / name
         if cand.is_file():
@@ -89,23 +94,27 @@ def locate(tools_dir: Path, base: str, archive: bool = False) -> Path:
     raise SystemExit(f"error: bundled tool {base} missing in {tools_dir}")
 
 
-def tool_purl(base: str, repo: str, version: str) -> str:
+def tool_purl(repo: str, version: str) -> str:
     return f"pkg:github/{repo}@{trimmed(version)}"
 
 
-def tool_component(base, repo, version, path, hashes):
+def checked_digest(base: str, path: Path, hashes) -> str:
     digest = sha256_file(path)
     want = hashes.get(base, "")
     if want and want != digest:
         raise SystemExit(
             f"error: {path.name} sha256 {digest} != VERSIONS.txt {want}; refusing to emit SBOM"
         )
+    return digest
+
+
+def tool_component(base, repo, version, path, hashes):
     return {
         "type": "application",
         "name": base,
         "version": trimmed(version),
-        "purl": tool_purl(base, repo, version),
-        "hashes": [{"alg": "SHA-256", "content": digest}],
+        "purl": tool_purl(repo, version),
+        "hashes": [{"alg": "SHA-256", "content": checked_digest(base, path, hashes)}],
         "externalReferences": [
             {"type": "vcs", "url": f"https://github.com/{repo}"},
             {"type": "website", "url": f"https://github.com/{repo}/releases/tag/{version}"},
@@ -117,18 +126,12 @@ def archive_component(base, zip_name, repo, version, tools_dir, hashes):
     path = tools_dir / zip_name
     if not path.is_file():
         raise SystemExit(f"error: bundled archive {zip_name} missing in {tools_dir}")
-    digest = sha256_file(path)
-    want = hashes.get(base, "")
-    if want and want != digest:
-        raise SystemExit(
-            f"error: {zip_name} sha256 {digest} != VERSIONS.txt {want}; refusing to emit SBOM"
-        )
     return {
         "type": "file",
         "name": base,
         "version": trimmed(version),
-        "purl": f"pkg:github/{repo}@{trimmed(version)}",
-        "hashes": [{"alg": "SHA-256", "content": digest}],
+        "purl": tool_purl(repo, version),
+        "hashes": [{"alg": "SHA-256", "content": checked_digest(base, path, hashes)}],
         "externalReferences": [
             {"type": "vcs", "url": f"https://github.com/{repo}"},
             {"type": "website", "url": f"https://github.com/{repo}/releases/tag/{version}"},
@@ -137,14 +140,23 @@ def archive_component(base, zip_name, repo, version, tools_dir, hashes):
 
 
 def bundled_components(tools_dir: Path, versions, hashes):
+    """Required bundle components. The inventory is fixed here: a
+    package missing a required tool/archive fails even if its
+    VERSIONS.txt also omits it."""
     comps = []
     for base, repo in sorted(TOOL_REPOS.items()):
         if base not in versions:
-            continue
+            raise SystemExit(
+                f"error: packaged bundle is incomplete: VERSIONS.txt has no {base} "
+                f"(required inventory is fixed by the generator, not the manifest)"
+            )
         comps.append(tool_component(base, repo, versions[base], locate(tools_dir, base), hashes))
     for base, (zip_name, repo) in sorted(ARCHIVE_COMPONENTS.items()):
         if base not in versions:
-            continue
+            raise SystemExit(
+                f"error: packaged bundle is incomplete: VERSIONS.txt has no {base} "
+                f"(required inventory is fixed by the generator, not the manifest)"
+            )
         comps.append(archive_component(base, zip_name, repo, versions[base], tools_dir, hashes))
     return comps
 
@@ -211,17 +223,26 @@ def parse_sums(path: Path):
     return files
 
 
+def zip_components(sums) -> list:
+    """Release ZIPs as file components (top-level `files` is not part
+    of CycloneDX 1.5 and must not be emitted)."""
+    return [
+        {
+            "type": "file",
+            "name": name,
+            "hashes": [{"alg": "SHA-256", "content": digest}],
+        }
+        for name, digest in sorted(sums.items())
+    ]
+
+
 def cmd_generate(args) -> int:
     tools_dir = Path(args.tools_dir)
     versions, hashes = parse_versions_txt(tools_dir)
-    components = bundled_components(tools_dir, versions, hashes)
-    components += go_components(Path(args.repo_root))
-    components += npm_components(Path(args.repo_root))
-    components.sort(key=lambda c: c.get("purl", ""))
-    files = [
-        {"name": name, "hashes": [{"alg": "SHA-256", "content": digest}]}
-        for name, digest in sorted(parse_sums(Path(args.sums)).items())
-    ]
+    bundled = bundled_components(tools_dir, versions, hashes)
+    zips = zip_components(parse_sums(Path(args.sums)))
+    components = bundled + go_components(Path(args.repo_root)) + npm_components(Path(args.repo_root)) + zips
+    components.sort(key=lambda c: (c.get("purl") or "", c["name"]))
     sbom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
@@ -238,15 +259,14 @@ def cmd_generate(args) -> int:
             },
         },
         "components": components,
-        "files": files,
     }
     out = Path(args.out)
     out.write_text(json.dumps(sbom, indent=2) + "\n")
     print(
         f"wrote {out}: {len(components)} components "
-        f"({sum(1 for c in components if c['purl'].startswith('pkg:golang/'))} go, "
-        f"{sum(1 for c in components if c['purl'].startswith('pkg:npm/'))} npm, "
-        f"{len(bundled_components(tools_dir, versions, hashes))} bundled), {len(files)} release files"
+        f"({sum(1 for c in components if c.get('purl','').startswith('pkg:golang/'))} go, "
+        f"{sum(1 for c in components if c.get('purl','').startswith('pkg:npm/'))} npm, "
+        f"{len(bundled)} bundled, {len(zips)} release zips)"
     )
     return 0
 
@@ -256,9 +276,14 @@ def cmd_verify(args) -> int:
     tools_dir = Path(args.tools_dir)
     versions, hashes = parse_versions_txt(tools_dir)
     sbom = json.loads(Path(args.sbom).read_text())
-    by_purl = {c.get("purl", ""): c for c in sbom.get("components") or []}
+    by_purl = {c["purl"]: c for c in sbom.get("components") or [] if c.get("purl")}
+    for c in sbom.get("components") or []:
+        if not c.get("purl") and not (
+            c.get("type") == "file" and (c.get("name") or "").endswith(".zip")
+        ):
+            errors.append(f"purl-less component {c.get('name')!r} is not a release-zip file component")
 
-    def check_component(base, repo, purl, path):
+    def check_component(base, purl, path):
         comp = by_purl.get(purl)
         if comp is None:
             errors.append(f"{base}: component {purl} missing from SBOM")
@@ -276,22 +301,31 @@ def cmd_verify(args) -> int:
             errors.append(f"{base}: package file {actual} != VERSIONS.txt {want}")
 
     for base, repo in sorted(TOOL_REPOS.items()):
-        if base in versions:
-            check_component(base, repo, tool_purl(base, repo, versions[base]), locate(tools_dir, base))
+        if base not in versions:
+            errors.append(f"{base}: required bundle component missing from package VERSIONS.txt")
+            continue
+        check_component(base, tool_purl(repo, versions[base]), locate(tools_dir, base))
     for base, (zip_name, repo) in sorted(ARCHIVE_COMPONENTS.items()):
-        if base in versions:
-            check_component(base, repo, f"pkg:github/{repo}@{trimmed(versions[base])}", tools_dir / zip_name)
+        if base not in versions:
+            errors.append(f"{base}: required bundle component missing from package VERSIONS.txt")
+            continue
+        path = tools_dir / zip_name
+        if not path.is_file():
+            errors.append(f"{base}: bundled archive {zip_name} missing from package")
+            continue
+        check_component(base, tool_purl(repo, versions[base]), path)
 
     sums = parse_sums(Path(args.sums))
-    sbom_files = {
-        f.get("name"): ((f.get("hashes") or [{}])[0].get("content") or "").lower()
-        for f in sbom.get("files") or []
-    }
+    sbom_zips = {}
+    for c in sbom.get("components") or []:
+        if not c.get("purl") and (c.get("name") or "").endswith(".zip"):
+            digests = {h.get("alg"): (h.get("content") or "").lower() for h in c.get("hashes") or []}
+            sbom_zips[c["name"]] = digests.get("SHA-256", "")
     for name, digest in sorted(sums.items()):
-        if sbom_files.get(name) != digest:
-            errors.append(f"release file {name}: SBOM hash {sbom_files.get(name)} != SHA256SUMS {digest}")
-    if len(sbom_files) != len(sums):
-        errors.append(f"SBOM lists {len(sbom_files)} release files, SHA256SUMS lists {len(sums)}")
+        if sbom_zips.get(name) != digest:
+            errors.append(f"release zip {name}: SBOM hash {sbom_zips.get(name)} != SHA256SUMS {digest}")
+    if len(sbom_zips) != len(sums):
+        errors.append(f"SBOM lists {len(sbom_zips)} release zips, SHA256SUMS lists {len(sums)}")
 
     purls = list(by_purl)
     if not any(p.startswith("pkg:golang/") for p in purls):
@@ -304,7 +338,7 @@ def cmd_verify(args) -> int:
             print(f"SBOM verification FAILED: {e}", file=sys.stderr)
         return 1
     print(
-        f"SBOM verification OK: {len(by_purl)} components, {len(sbom_files)} release files, "
+        f"SBOM verification OK: {len(by_purl)} purl components, {len(sbom_zips)} release zips, "
         f"bundled tools/archives match package files and VERSIONS.txt"
     )
     return 0

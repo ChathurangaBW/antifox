@@ -72,12 +72,15 @@ func AssetName(tag, goos, goarch string) string {
 // CWD — a service's working dir may be / or anywhere, which would scatter the staged
 // files and break the swap).
 type Paths struct {
-	Dir     string // directory holding the executable
-	Current string // the running binary            antifox      / antifox.exe
-	New     string // staged new version            antifox.new  / antifox.new.exe
-	Sum     string // staged version's sha256 hex   antifox.new.sha256 / …
-	Old     string // pre-swap backup               antifox.old  / antifox.old.exe
-	Marker  string // upgrade-state marker          antifox.upgrade.json
+	Dir      string // directory holding the executable
+	Current  string // the running binary            antifox      / antifox.exe
+	New      string // staged new version            antifox.new  / antifox.new.exe
+	Sum      string // staged version's sha256 hex   antifox.new.sha256 / …
+	Old      string // pre-swap backup               antifox.old  / antifox.old.exe
+	Marker   string // upgrade-state marker          antifox.upgrade.json
+	Tools    string // installed bundled tools       tools/
+	ToolsNew string // staged next tools bundle      tools.new/
+	ToolsOld string // previous tools bundle         tools.old/
 }
 
 // ResolvePaths derives all upgrade paths from the current executable. On Windows the
@@ -96,12 +99,15 @@ func ResolvePaths() (Paths, error) {
 	stem := strings.TrimSuffix(name, ext)
 	join := func(suffix string) string { return filepath.Join(dir, stem+suffix+ext) }
 	return Paths{
-		Dir:     dir,
-		Current: exe,
-		New:     join(".new"),
-		Sum:     join(".new") + ".sha256",
-		Old:     join(".old"),
-		Marker:  filepath.Join(dir, stem+".upgrade.json"),
+		Dir:      dir,
+		Current:  exe,
+		New:      join(".new"),
+		Sum:      join(".new") + ".sha256",
+		Old:      join(".old"),
+		Marker:   filepath.Join(dir, stem+".upgrade.json"),
+		Tools:    filepath.Join(dir, "tools"),
+		ToolsNew: filepath.Join(dir, "tools.new"),
+		ToolsOld: filepath.Join(dir, "tools.old"),
 	}, nil
 }
 
@@ -111,6 +117,10 @@ type marker struct {
 	To       string `json:"to"`
 	Attempts int    `json:"attempts"`
 	StagedAt int64  `json:"staged_at"`
+	// Tools records that this upgrade staged a bundled-tools tree
+	// (tools.new) to activate and roll back together with the binary.
+	// Absent/false for binary-only upgrades staged by older versions.
+	Tools bool `json:"tools,omitempty"`
 }
 
 func readMarker(path string) (marker, bool) {
@@ -138,6 +148,9 @@ func writeMarker(path string, m marker) error {
 func cleanStaged(p Paths) {
 	_ = os.Remove(p.New)
 	_ = os.Remove(p.Sum)
+	if p.ToolsNew != "" {
+		_ = os.RemoveAll(p.ToolsNew)
+	}
 }
 
 // CompareVersions returns -1/0/1 for a<b / a==b / a>b. ok=false when either side is not

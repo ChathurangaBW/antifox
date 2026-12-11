@@ -368,9 +368,10 @@ func ensureKaliBinDir(dataDir string) string {
 // AntiFox recorded when it installed it (.bundled-hashes). A tool with no
 // record, or whose bytes were changed locally, is preserved — never
 // overwritten or downgraded. Legacy v2.1.21/v2.1.22 installs recorded only
-// a version (.bundled-versions): same-version copies that match the bundle
-// byte-for-byte get a hash baseline adopted, and on a package upgrade a
-// legacy copy is replaced only if it still reports the recorded version.
+// a version (.bundled-versions): a hash baseline is adopted only for
+// copies whose bytes match a trusted hash (the previous bundle's
+// tools.old/VERSIONS.txt, or the embedded published v2.1.22 hashes) —
+// version output from the installed file is never trusted or executed.
 // Bundled nuclei-templates.zip is extracted to ~/nuclei-templates and
 // tracked per file (.bundled-templates-manifest) so upgrades update,
 // add and remove managed templates while preserving local modifications
@@ -468,47 +469,73 @@ func logPreservedOnce(key, format string, args ...any) {
 	log.Printf(format, args...)
 }
 
-// cappedWriter keeps only the first limit bytes written to it, so a
-// misbehaving binary spewing output during a version probe cannot grow
-// memory without bound. Writes always report full consumption.
-type cappedWriter struct {
-	buf   *bytes.Buffer
-	limit int64
+// legacyBundledHashes are the SHA-256 of the six bundled tool
+// binaries in the published v2.1.22 release packages, per
+// platform (from each package's tools/VERSIONS.txt). They are
+// the trust baseline for adopting legacy version-only records
+// (v2.1.21/v2.1.22 installs wrote .bundled-versions but no
+// hashes): an installed copy is treated as bundle-managed
+// only when its bytes match these hashes — or the hashes in
+// the previous bundle's tools.old/VERSIONS.txt (see
+// legacyTrustedHash). A locally modified binary can print any
+// version string, so version output is never trusted.
+var legacyBundledHashes = map[string]map[string]string{
+	"darwin/amd64": {
+		"nuclei":    "210c3a197ff53659af7905e2363391664c41755d0569a0ab0566e9884b811ad1",
+		"subfinder": "d955da837d78dfdc0736a3b7c20f0566b95a248ce047f4e34395a050394aa6b2",
+		"httpx":     "77d8781d9830f18faedb5aa0328070a08760d25b2f863677329ee74d2b66c4d4",
+		"katana":    "f7378c4c26c8df36529588c1b89f805b2938f3b3ca0e9c921ca02aea76a1e6e4",
+		"naabu":     "b00ee18a3c8cee2f2c17529a00fbbea0e43ebb2a73695bf7ff5c0bcffc81e8da",
+		"vulnx":     "3f562879e3e678f1ce149973f4d44d6891f984baf6669b106a98dbc7385656b4",
+	},
+	"darwin/arm64": {
+		"nuclei":    "f427ae885dcd60be25cf27c34a416ef18a803b29e153d5568057d7b6012a454d",
+		"subfinder": "ddef1d9d1eb6659987d3685b49fdf4a8680be4b4dbf14545d5c25a8aba436f92",
+		"httpx":     "1271cb3f416016ef1b4d0105c3eadd86ae84ec3ac257d3ae0b83bb98fa74fdbf",
+		"katana":    "0638a12261511ccfd12acbeb8d71f76dabe5f4baa4b3dc200409df4d4a86551c",
+		"naabu":     "9254f50ffde1202ff6b181affea34e61a9313562092c1fd99c378c571bc0162d",
+		"vulnx":     "846e114fd98545525f1d441cd0d28456ebe7f936e0c0c223fa9f50465a073b1d",
+	},
+	"linux/amd64": {
+		"nuclei":    "c49588140f357cbdddd5436dec11201953a4c5390faeec90777f9ee2cfd70251",
+		"subfinder": "bf4ad8590702b0bb92be9b3be185f96a230b047c9b97f2831cf8914344f0b15a",
+		"httpx":     "c7cb77a48c3666d02b5a972da948ac9c7d55277422415a9c5787c17fb40c43b9",
+		"katana":    "8e9a8abe00a7bfa5d1408704ae70286661612bae0b4cdcc4640b0ae6be978228",
+		"naabu":     "db3f4a827af78e4cf9f1b67742e1a5461ae2fe1f63e085cd7119eea6f8800635",
+		"vulnx":     "b6ab552b90410ac9a85b5bd5d6d0917626a0b9ae48ac846256e79170049784d0",
+	},
+	"linux/arm64": {
+		"nuclei":    "f27098e0be0cc370af52274611608ad61896d7f0a024e35b136327d39e725477",
+		"subfinder": "e6a8fb863f26315b8ab79a956d79847fd91970045979c374874e0755cabe7588",
+		"httpx":     "f38e8bddbcd3cf4e60a583e3f045467049e53f503b2743cf7a0495912d5a14a9",
+		"katana":    "08ff7ff7b0c1203e974f3e17a0b4e24940b948e7291137abd0918217fdec5332",
+		"naabu":     "5af5533b48f413ff08f68b2ed724e3e44cf532fe788d71c5be9498d663d7a545",
+		"vulnx":     "b4f268f78d256a01f703f74188cb7daedcca5ea5bb437903f62a8d93ab511258",
+	},
+	"windows/amd64": {
+		"nuclei":    "73d5e5b0dde9ea5d5fc15dcc34c756148ccae20dc431a21e611af11b8649b480",
+		"subfinder": "163c509636aaea3d333c5f3119fd9152cf661d7aef7212522509c14aa20475c6",
+		"httpx":     "b7d21ca3003c24b261bef79b610834431bd2c6f1ce88b73558335c7296e273de",
+		"katana":    "8b3d145db473a3a24f1559c2f25cb8415aa9930e516cee1d9ee81a9fac3eb05d",
+		"naabu":     "2867cdfafa95160c2123cd778da571032a25f48bbc5c9e83149fbb3ca590b1d8",
+		"vulnx":     "3508518f29585cf3bd263056bd95ada60733b8e00e5a015299b98e86010ace66",
+	},
 }
 
-func (w *cappedWriter) Write(p []byte) (int, error) {
-	if room := w.limit - int64(w.buf.Len()); room > 0 {
-		if int64(len(p)) > room {
-			w.buf.Write(p[:room])
-		} else {
-			w.buf.Write(p)
-		}
+// legacyTrustedHash returns the trusted SHA-256 baseline for a
+// legacy-recorded tool: the previous bundle generation's
+// manifest (tools.old/VERSIONS.txt beside the executable)
+// when present, else the embedded published v2.1.22 hashes
+// for this platform. Empty means no trusted baseline exists.
+func legacyTrustedHash(toolName string, prevHashes map[string]string) string {
+	if h := prevHashes[toolName]; h != "" {
+		return h
 	}
-	return len(p), nil
-}
-
-// probeInstalledVersion reports whether the executable at dest still
-// identifies as recordedVer (e.g. "v1.13.1" or "2.8.0"). Used only to
-// adopt legacy version-only records: a bundled copy AntiFox installed
-// itself reports exactly the recorded version, while a text sentinel or a
-// user-updated newer binary does not. The binary lives in the
-// operator-writable data/bin, same trust level as running catalog tools.
-func probeInstalledVersion(dest, recordedVer string) bool {
-	if recordedVer == "" {
-		return false
+	if byTool, ok := legacyBundledHashes[runtime.GOOS+"/"+runtime.GOARCH]; ok {
+		return byTool[toolName]
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, dest, "-version")
-	var buf bytes.Buffer
-	w := &cappedWriter{buf: &buf, limit: 64 << 10}
-	cmd.Stdout = w
-	cmd.Stderr = w
-	_ = cmd.Run() // vulnx exits 1 after printing its version; output is what matters
-	out := buf.String()
-	return strings.Contains(out, recordedVer) || strings.Contains(out, strings.TrimPrefix(recordedVer, "v"))
+	return ""
 }
-
 func fileSHA256Hex(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -529,6 +556,7 @@ func installBundledToolsFrom(exeDir, binDir string) {
 		return
 	}
 	versions, hashes := parseBundledManifest(dir)
+	_, prevHashes := parseBundledManifest(filepath.Join(exeDir, "tools.old"))
 	vRecord := readRecordFile(filepath.Join(binDir, bundledVersionsFile))
 	hRecord := readRecordFile(filepath.Join(binDir, bundledHashesFile))
 	vChanged, hChanged := false, false
@@ -587,32 +615,25 @@ func installBundledToolsFrom(exeDir, binDir string) {
 					continue
 				}
 			} else {
-				// Legacy v2.1.21/v2.1.22 record: version recorded, no hash baseline.
-				if bundledVer != "" && recordedVer == bundledVer {
-					// Same version: adopt a hash baseline only when the
-					// installed bytes are exactly the bundled bytes.
-					want := bundledHash
-					if want == "" {
-						if sh, serr := fileSHA256Hex(src); serr == nil {
-							want = sh
-						}
-					}
-					if want != "" && destHash == want {
-						setHash(toolName, destHash)
-					} else {
-						logPreservedOnce("legacy-samever:"+toolName+":"+recordedVer,
-							"[kali-tools] bundled tool %s (%s) differs from the bundled bytes at the same version; preserving your copy", toolName, recordedVer)
-					}
+				// Legacy v2.1.21/v2.1.22 record: version recorded, no
+				// hash baseline. Adoption requires trusted bytes —
+				// never execution of the installed file: a locally
+				// modified binary can print any version string.
+				if bundledHash != "" && destHash == bundledHash {
+					// Byte-identical to this bundle: adopt baseline.
+					setHash(toolName, destHash)
+					setVersion(toolName, bundledVer)
 					continue
 				}
-				// Package upgrade under a legacy record: replace only when
-				// the installed copy still reports the recorded version. A
-				// text sentinel or a user-updated newer binary does not.
-				if !probeInstalledVersion(dest, recordedVer) {
-					logPreservedOnce("legacy-preserve:"+toolName+":"+bundledVer+":"+recordedVer,
-						"[kali-tools] cannot confirm local %s reports recorded bundled version %s; preserving your copy over bundled %s", toolName, recordedVer, bundledVer)
+				trusted := legacyTrustedHash(toolName, prevHashes)
+				if trusted == "" || !strings.EqualFold(destHash, trusted) {
+					logPreservedOnce("legacy-untrusted:"+toolName+":"+bundledVer+":"+recordedVer,
+						"[kali-tools] local %s does not match any trusted bundled hash (recorded %s); preserving your copy over bundled %s", toolName, recordedVer, bundledVer)
 					continue
 				}
+				// Untouched legacy bundle copy: managed. Fall through
+				// to install the current bundle (the hash record is
+				// re-baselined to the new bytes below).
 			}
 		}
 		// A copy may happen now: verify the bundled bytes against

@@ -175,19 +175,28 @@ jobs:
       # The file name is the basename (sha256sum is generated inside dist/), and it matches selfupdate.AssetName exactly.
       - name: Generate SHA256SUMS
         run: cd dist && sha256sum *.zip > SHA256SUMS && cat SHA256SUMS
-      # CycloneDX SBOM of what ships (Go/npm dependencies + bundled tools
-      # with their file hashes + the ZIPs above), generated from the final
-      # package contents and verified against the extracted linux/amd64
-      # package before anything is published.
-      - name: Generate and verify SBOM
+      # CycloneDX SBOMs of what ships (Go/npm dependencies + bundled tools
+      # with their file hashes + the ZIPs above): generated per platform
+      # from that package's extracted tools/, validated against the
+      # official CycloneDX 1.5 schema, and verified against the package
+      # contents before anything is published. A missing component, a
+      # schema violation, or a hash mismatch on ANY platform fails here.
+      - name: Generate and verify SBOMs
         run: |
           set -euo pipefail
-          mkdir -p sbom-pkg
-          unzip -qo "dist/antifox-${GITHUB_REF_NAME}-linux-amd64.zip" -d sbom-pkg
-          TOOLS_DIR=$(find sbom-pkg -type d -name tools | head -n 1)
-          [ -n "$TOOLS_DIR" ] || { echo "tools/ not found in the linux-amd64 package" >&2; exit 1; }
-          python3 scripts/generate-sbom.py generate --tag "${GITHUB_REF_NAME}" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS --out "dist/antifox-${GITHUB_REF_NAME}.cdx.json"
-          python3 scripts/generate-sbom.py verify --sbom "dist/antifox-${GITHUB_REF_NAME}.cdx.json" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS
+          AJV_HOME=$(mktemp -d)
+          npm init -y --prefix "$AJV_HOME" >/dev/null
+          npm install --prefix "$AJV_HOME" ajv@8 ajv-formats@3 >/dev/null
+          for z in dist/*.zip; do
+            name=$(basename "$z" .zip)
+            rm -rf sbom-pkg && mkdir -p sbom-pkg
+            unzip -qo "$z" -d sbom-pkg
+            TOOLS_DIR=$(find sbom-pkg -type d -name tools | head -n 1)
+            [ -n "$TOOLS_DIR" ] || { echo "tools/ not found in $z" >&2; exit 1; }
+            python3 scripts/generate-sbom.py generate --tag "${GITHUB_REF_NAME}" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS --out "dist/${name}.cdx.json"
+            NODE_PATH="$AJV_HOME/node_modules" node scripts/validate-sbom-schema.js scripts/bom-1.5.schema.json "dist/${name}.cdx.json"
+            python3 scripts/generate-sbom.py verify --sbom "dist/${name}.cdx.json" --tools-dir "$TOOLS_DIR" --sums dist/SHA256SUMS
+          done
       # Keep the "This update" summary concise: use the topmost version section from CHANGELOG as the release body.
       - name: Extract release notes
         id: notes

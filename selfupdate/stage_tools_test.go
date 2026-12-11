@@ -59,28 +59,60 @@ func TestExtractBundledTools(t *testing.T) {
 	}
 }
 
+// omitBundleFile is the makeBundleZip sentinel content that drops a file
+// from the fixture archive entirely (simulating a stripped bundle).
+const omitBundleFile = "\x00omit-from-test-bundle"
+
 // makeBundleZip builds a release-style archive whose tools/ tree holds
 // files (name -> content) and a VERSIONS.txt generated from versions
 // (tool -> version) with correct SHA-256 lines, unless shaOverride
-// supplies a different digest for a tool.
+// supplies a different digest for a tool. The fixture always carries the
+// full required inventory (six binaries + both archives) unless a file's
+// content is omitBundleFile; require-by-default mirrors the real bundle
+// contract verifyStagedBundle enforces.
 func makeBundleZip(t *testing.T, files, versions, shaOverride map[string]string) string {
 	t.Helper()
-	keys := make([]string, 0, len(versions))
-	for k := range versions {
+	full := map[string]string{
+		"nuclei": "fake-nuclei-bin", "subfinder": "fake-subfinder-bin",
+		"httpx": "fake-httpx-bin", "katana": "fake-katana-bin",
+		"naabu": "fake-naabu-bin", "vulnx": "fake-vulnx-bin",
+		"nuclei-templates.zip": "fake-templates-archive",
+		"sqlmap.zip":           "fake-sqlmap-archive",
+	}
+	for name, content := range files {
+		full[name] = content
+	}
+	omitted := func(base string) bool {
+		return full[base] == omitBundleFile || full[base+".zip"] == omitBundleFile
+	}
+	vers := map[string]string{}
+	for k, v := range versions {
+		vers[k] = v
+	}
+	for _, tool := range stagedToolNames {
+		if _, ok := vers[tool]; !ok && !omitted(tool) {
+			vers[tool] = "v1"
+		}
+	}
+	for _, arch := range requiredBundleArchives {
+		if _, ok := vers[arch]; !ok && !omitted(arch) {
+			vers[arch] = "v1"
+		}
+	}
+	keys := make([]string, 0, len(vers))
+	for k := range vers {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	var manifest strings.Builder
 	for _, tool := range keys {
-		fmt.Fprintf(&manifest, "%s=%s\n", tool, versions[tool])
+		fmt.Fprintf(&manifest, "%s=%s\n", tool, vers[tool])
 		digest := shaOverride[tool]
-		if digest == "" {
-			// Archive components (sqlmap) are keyed by their zip filename.
-			content, ok := files[tool]
-			if !ok {
-				content, ok = files[tool+".zip"]
-			}
-			if ok {
+		if digest == "" && !omitted(tool) {
+			if content, ok := full[tool]; ok {
+				sum := sha256.Sum256([]byte(content))
+				digest = hex.EncodeToString(sum[:])
+			} else if content, ok := full[tool+".zip"]; ok {
 				sum := sha256.Sum256([]byte(content))
 				digest = hex.EncodeToString(sum[:])
 			}
@@ -105,7 +137,10 @@ func makeBundleZip(t *testing.T, files, versions, shaOverride map[string]string)
 		}
 	}
 	add("antifox-v9/antifox", "binary")
-	for name, content := range files {
+	for name, content := range full {
+		if content == omitBundleFile {
+			continue
+		}
 		add("antifox-v9/tools/"+name, content)
 	}
 	add("antifox-v9/tools/VERSIONS.txt", manifest.String())
@@ -175,7 +210,7 @@ func TestExtractBundledToolsAtomicIncompleteKeepsOld(t *testing.T) {
 	// subfinder is listed in VERSIONS.txt but missing from the archive:
 	// the staged bundle is incomplete and must be rejected whole.
 	zipPath := makeBundleZip(t,
-		map[string]string{"nuclei": "new-nuclei"},
+		map[string]string{"nuclei": "new-nuclei", "subfinder": omitBundleFile},
 		map[string]string{"nuclei": "v3", "subfinder": "v2"},
 		nil)
 	if err := extractBundledToolsAtomic(zipPath, toolsDir); err == nil {
@@ -220,7 +255,7 @@ func TestExtractBundledToolsAtomicRecoversBackup(t *testing.T) {
 	// the previous bundle sits in tools.old.
 	writeStageFile(t, filepath.Join(toolsDir+".old", "nuclei"), "backup-nuclei")
 	badZip := makeBundleZip(t,
-		map[string]string{"nuclei": "new-nuclei"},
+		map[string]string{"nuclei": "new-nuclei", "subfinder": omitBundleFile},
 		map[string]string{"nuclei": "v3", "subfinder": "v2"},
 		nil)
 	if err := extractBundledToolsAtomic(badZip, toolsDir); err == nil {
@@ -251,7 +286,7 @@ func TestExtractBundledToolsAtomicRecoversBackup(t *testing.T) {
 func TestExtractBundledToolsAtomicSQLMapArchive(t *testing.T) {
 	versions := map[string]string{"nuclei": "v3", "sqlmap": "1.10"}
 	withZip := map[string]string{"nuclei": "new-nuclei", "sqlmap.zip": "fake-sqlmap-archive"}
-	withoutZip := map[string]string{"nuclei": "new-nuclei"}
+	withoutZip := map[string]string{"nuclei": "new-nuclei", "sqlmap.zip": omitBundleFile}
 
 	// Complete bundle including sqlmap.zip swaps in whole.
 	toolsDir := filepath.Join(t.TempDir(), "tools")
@@ -277,5 +312,35 @@ func TestExtractBundledToolsAtomicSQLMapArchive(t *testing.T) {
 	}
 	if _, err := os.Stat(toolsDir2 + ".new"); !os.IsNotExist(err) {
 		t.Fatalf("staging dir left behind after rejection, stat err=%v", err)
+	}
+}
+
+func TestVerifyStagedBundleRejectsStrippedManifest(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "tools")
+	files := map[string]string{}
+	for _, tool := range stagedToolNames {
+		if tool == "subfinder" {
+			continue // missing file AND missing manifest entries below
+		}
+		files[tool] = "fake-" + tool + "-bin"
+	}
+	files["nuclei-templates.zip"] = "fake-templates-archive"
+	files["sqlmap.zip"] = "fake-sqlmap-archive"
+	var manifest strings.Builder
+	for name, content := range files {
+		writeStageFile(t, filepath.Join(dir, name), content)
+		key := strings.TrimSuffix(name, ".zip")
+		sum := sha256.Sum256([]byte(content))
+		manifest.WriteString(key + "=v1\n" + key + ".sha256=" + hex.EncodeToString(sum[:]) + "\n")
+	}
+	writeStageFile(t, filepath.Join(dir, "VERSIONS.txt"), manifest.String())
+	err := verifyStagedBundle(dir)
+	if err == nil || !strings.Contains(err.Error(), "missing subfinder") {
+		t.Fatalf("stripped-manifest bundle accepted or wrong error: %v", err)
+	}
+	// Restoring the required file (manifest still silent about it) passes.
+	writeStageFile(t, filepath.Join(dir, "subfinder"), "fake-subfinder-bin")
+	if err := verifyStagedBundle(dir); err != nil {
+		t.Fatalf("complete bundle rejected: %v", err)
 	}
 }
