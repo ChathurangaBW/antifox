@@ -266,7 +266,7 @@ CREATE TABLE IF NOT EXISTS task_scan_observations (
     id BIGSERIAL PRIMARY KEY,
     task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     run TEXT NOT NULL,
-    tool TEXT NOT NULL CHECK (tool IN ('nuclei', 'httpx')),
+    tool TEXT NOT NULL,
     version TEXT NOT NULL,
     revision TEXT NOT NULL,
     target TEXT NOT NULL,
@@ -277,6 +277,17 @@ CREATE TABLE IF NOT EXISTS task_scan_observations (
     imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (task_id, run, tool, digest)
 );
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'task_scan_observations_source_check'
+        AND conrelid = 'task_scan_observations'::regclass
+    ) THEN
+        ALTER TABLE task_scan_observations DROP CONSTRAINT IF EXISTS task_scan_observations_tool_check;
+        ALTER TABLE task_scan_observations ADD CONSTRAINT task_scan_observations_source_check
+            CHECK (tool IN ('nuclei', 'nuclei-templates', 'httpx', 'subfinder', 'katana', 'naabu', 'cvemap'));
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_task_scan_page ON task_scan_observations(task_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_tasks_alive  ON tasks(created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)          WHERE deleted_at IS NULL;

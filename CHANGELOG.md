@@ -2,6 +2,11 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## v2.1.11 "Red Panda"
+
+- **ProjectDiscovery evidence, all seven sources:** Task Overview now imports saved Nuclei, Nuclei Templates manifests, Subfinder, httpx, CVEMap, Katana, and Naabu exports. Each source is labeled by what its evidence establishes (match awaiting review, template provenance, candidate hostname, endpoint/route/port observation, CVE reference). Imports stay offline, original records are preserved as text, retries skip duplicates, later runs keep history, and a missing result never marks an issue fixed.
+- **Skills:** added `project-discovery` (codebase architecture mapping), `projectdiscovery-evidence-review`, and `nuclei-evidence-review` to the shipped skill library.
+
 ## v2.1.10 "Arctic Fox"
 
 - **Layout preferences back on Task Details:** the gear menu (theme, fonts, page layout, navbar behavior, sidebar style/collapse) is available in the Task Details header again. Sidebar style and collapse changes now apply immediately without a reload.

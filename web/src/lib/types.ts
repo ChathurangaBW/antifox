@@ -913,7 +913,7 @@ export interface ScannerEvidencePage {
   items: {
     id: string;
     run: string;
-    tool: "nuclei" | "httpx";
+    tool: "nuclei" | "nuclei-templates" | "httpx" | "subfinder" | "katana" | "naabu" | "cvemap";
     version: string;
     revision: string;
     target: string;

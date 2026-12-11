@@ -7,9 +7,20 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import type { RBACUser, ScannerEvidencePage } from "@/lib/types";
 
+const sources = {
+  nuclei: { label: "Nuclei", kind: "Match awaiting review", format: "JSONL: matched-at and template-id" },
+  "nuclei-templates": { label: "Nuclei Templates", kind: "Template provenance", format: "Reviewer-curated JSONL manifest: id per entry" },
+  httpx: { label: "httpx", kind: "Endpoint observation", format: "JSONL: url" },
+  subfinder: { label: "Subfinder", kind: "Candidate hostname", format: "JSONL: host" },
+  katana: { label: "Katana", kind: "Observed route", format: "JSONL: request.endpoint" },
+  naabu: { label: "Naabu", kind: "Port observation", format: "JSONL: host or ip, and port" },
+  cvemap: { label: "CVEMap", kind: "CVE reference", format: "JSON array or JSONL: cve_id per record" },
+};
+type EvidenceSource = keyof typeof sources;
+
 export function ScannerEvidence({ taskId }: { taskId: string }) {
   const [page, setPage] = useState<ScannerEvidencePage>();
-  const [tool, setTool] = useState("nuclei");
+  const [tool, setTool] = useState<EvidenceSource>("nuclei");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [raw, setRaw] = useState<{ id: string; text: string }>();
@@ -88,22 +99,23 @@ export function ScannerEvidence({ taskId }: { taskId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Scanner evidence</CardTitle>
-        <CardDescription>Saved exports only. Nuclei matches await review; httpx records describe endpoints.</CardDescription>
+        <CardDescription>Review saved ProjectDiscovery evidence. An observation or scanner match is not a confirmed finding.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {message && <p role="status">{message}</p>}
         {page?.can_import && (
           <form className="grid gap-2 sm:grid-cols-2" onSubmit={upload}>
             <label>Scanner
-              <select className="block rounded border bg-background p-2" value={tool} onChange={(event) => setTool(event.target.value)}>
-                <option value="nuclei">Nuclei</option>
-                <option value="httpx">httpx</option>
+              <select className="block rounded border bg-background p-2" value={tool} onChange={(event) => setTool(event.target.value as EvidenceSource)}>
+                {Object.entries(sources).map(([id, source]) => <option key={id} value={id}>{source.label}</option>)}
               </select>
             </label>
             <label>Run ID<Input name="run" required maxLength={128} placeholder="Reuse for retries" /></label>
             <label>Scanner version (optional)<Input name="version" maxLength={128} /></label>
-            {tool === "nuclei" && <label>Template revision (optional)<Input name="revision" maxLength={128} /></label>}
-            <label>Redacted JSONL export<Input name="evidence" type="file" accept=".jsonl,.ndjson" required /></label>
+            {(tool === "nuclei" || tool === "nuclei-templates") && <label>Template revision (optional)<Input name="revision" maxLength={128} /></label>}
+            <label>Redacted export<Input name="evidence" type="file" accept={tool === "cvemap" ? ".json,.jsonl,.ndjson" : ".jsonl,.ndjson"} required />
+              <span className="text-xs text-muted-foreground">{sources[tool].format}</span>
+            </label>
             <Button type="submit" className="self-end" disabled={busy}>Import evidence</Button>
           </form>
         )}
@@ -123,7 +135,7 @@ export function ScannerEvidence({ taskId }: { taskId: string }) {
         <ul className="divide-y">
           {page?.items.map((item) => (
             <li key={item.id} className="space-y-1 py-2">
-              <div className="font-medium">{item.tool === "nuclei" ? "Match awaiting review" : "Endpoint observation"}</div>
+              <div className="font-medium">{sources[item.tool]?.kind ?? "Observation"}</div>
               <div dir="ltr" className="break-all">{item.target}</div>
               <div className="break-all text-muted-foreground">
                 Run {item.run} · {item.tool} {item.version || "(version unknown)"}

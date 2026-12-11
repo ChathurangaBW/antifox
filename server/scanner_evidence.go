@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"database/sql"
@@ -10,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,6 +18,66 @@ import (
 )
 
 const scannerEvidenceLimit = 4 << 20
+
+func scannerEvidenceSource(tool string) bool {
+	switch tool {
+	case "nuclei", "nuclei-templates", "httpx", "subfinder", "katana", "naabu", "cvemap":
+		return true
+	}
+	return false
+}
+
+func scannerRecord(tool string, raw []byte) (target, template, qualifier string, err error) {
+	var item map[string]json.RawMessage
+	if !utf8.Valid(raw) || json.Unmarshal(raw, &item) != nil || item == nil {
+		return "", "", "", errors.New("expected a UTF-8 JSON object")
+	}
+	text := func(key string) string {
+		var value string
+		_ = json.Unmarshal(item[key], &value)
+		return value
+	}
+	switch tool {
+	case "nuclei":
+		target, template, qualifier = text("matched-at"), text("template-id"), text("matcher-name")
+		if strings.TrimSpace(template) == "" {
+			return "", "", "", errors.New("missing Nuclei template-id")
+		}
+	case "nuclei-templates":
+		template = text("id")
+		target = template
+	case "httpx":
+		target = text("url")
+	case "subfinder":
+		target = text("host")
+	case "katana":
+		var request struct {
+			Endpoint string `json:"endpoint"`
+			Method   string `json:"method"`
+		}
+		if json.Unmarshal(item["request"], &request) != nil {
+			return "", "", "", errors.New("expected a Katana request object")
+		}
+		target, qualifier = request.Endpoint, request.Method
+	case "naabu":
+		host := text("host")
+		if strings.TrimSpace(host) == "" {
+			host = text("ip")
+		}
+		var port int
+		if json.Unmarshal(item["port"], &port) != nil || strings.TrimSpace(host) == "" || port < 1 || port > 65535 {
+			return "", "", "", errors.New("expected a host or IP and a valid port")
+		}
+		target, qualifier = net.JoinHostPort(host, strconv.Itoa(port)), text("protocol")
+	case "cvemap":
+		target = text("cve_id")
+	}
+	if strings.TrimSpace(target) == "" || len(target) > 8192 || len(template) > 256 ||
+		len(qualifier) > 256 || strings.ContainsRune(target+template+qualifier, 0) {
+		return "", "", "", errors.New("invalid or missing source fields")
+	}
+	return target, template, qualifier, nil
+}
 
 type scannerObservation struct {
 	ID         string    `json:"id"`
@@ -187,7 +247,7 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 	run, tool := strings.TrimSpace(query.Get("run")), query.Get("tool")
 	version, revision := strings.TrimSpace(query.Get("version")), strings.TrimSpace(query.Get("revision"))
 	if run == "" || len(run) > 128 || len(version) > 128 || len(revision) > 128 ||
-		(tool != "nuclei" && tool != "httpx") || (tool == "httpx" && revision != "") ||
+		!scannerEvidenceSource(tool) || (revision != "" && tool != "nuclei" && tool != "nuclei-templates") ||
 		!utf8.ValidString(run+version+revision) || strings.ContainsRune(run+version+revision, 0) {
 		writeErr(w, http.StatusBadRequest, "Invalid scanner or run metadata")
 		return
@@ -201,6 +261,31 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, "Could not read scanner export")
 		}
 		return
+	}
+	label := "Line"
+	records := func(yield func(int, []byte) bool) {
+		line := 0
+		for raw := range bytes.SplitSeq(body, []byte{'\n'}) {
+			line++
+			if len(bytes.TrimSpace(raw)) != 0 && !yield(line, bytes.TrimSuffix(raw, []byte{'\r'})) {
+				return
+			}
+		}
+	}
+	if tool == "cvemap" && bytes.HasPrefix(bytes.TrimSpace(body), []byte{'['}) {
+		var items []json.RawMessage
+		if json.Unmarshal(body, &items) != nil {
+			writeErr(w, http.StatusBadRequest, "Invalid CVEMap JSON array")
+			return
+		}
+		label = "Record"
+		records = func(yield func(int, []byte) bool) {
+			for i, raw := range items {
+				if !yield(i+1, raw) {
+					return
+				}
+			}
+		}
 	}
 	tx, err := s.m.pg.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -220,35 +305,14 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "Could not import scanner evidence")
 		return
 	}
-	scanner := bufio.NewScanner(bytes.NewReader(body))
-	scanner.Buffer(make([]byte, 64<<10), scannerEvidenceLimit+1)
 	var inserted, repeated int64
-	for line := 1; scanner.Scan(); line++ {
-		raw := scanner.Bytes()
-		if len(bytes.TrimSpace(raw)) == 0 {
-			continue
-		}
-		var item struct {
-			URL      string `json:"url"`
-			Matched  string `json:"matched-at"`
-			Template string `json:"template-id"`
-			Matcher  string `json:"matcher-name"`
-		}
-		if !utf8.Valid(raw) || json.Unmarshal(raw, &item) != nil {
-			writeErr(w, http.StatusBadRequest, fmt.Sprintf("Line %d: expected a UTF-8 JSON object", line))
+	for index, raw := range records {
+		target, template, qualifier, err := scannerRecord(tool, raw)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, fmt.Sprintf("%s %d: %s", label, index, err))
 			return
 		}
-		target, template, matcher := item.URL, "", ""
-		if tool == "nuclei" {
-			target, template, matcher = item.Matched, item.Template, item.Matcher
-		}
-		if strings.TrimSpace(target) == "" || (tool == "nuclei" && strings.TrimSpace(template) == "") ||
-			len(target) > 8192 || len(template) > 256 || len(matcher) > 256 ||
-			strings.ContainsRune(target+template+matcher, 0) {
-			writeErr(w, http.StatusBadRequest, fmt.Sprintf("Line %d: invalid or missing scanner fields", line))
-			return
-		}
-		group, _ := json.Marshal([]string{tool, target, template, matcher})
+		group, _ := json.Marshal([]string{tool, target, template, qualifier})
 		result, err := tx.ExecContext(r.Context(), `
 			INSERT INTO task_scan_observations(task_id,run,tool,version,revision,target,template,group_id,digest,raw)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
@@ -261,10 +325,6 @@ func (s *Server) importScannerEvidence(w http.ResponseWriter, r *http.Request) {
 		n, _ := result.RowsAffected()
 		inserted += n
 		repeated += 1 - n
-	}
-	if err := scanner.Err(); err != nil {
-		writeErr(w, http.StatusBadRequest, "Could not read scanner export")
-		return
 	}
 	if inserted+repeated == 0 {
 		writeErr(w, http.StatusBadRequest, "Scanner export is empty")

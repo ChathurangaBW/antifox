@@ -82,8 +82,8 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 		return w.Body.String()
 	}
 	const evidence = "/scanner-evidence"
-	const nuclei = `{"template-id":"fixture","matched-at":"https://example.invalid","fixture":"<script>inert</script>"}`
-	const httpx = `{"url":"https://example.invalid","status_code":200}`
+	const nuclei = `{"template-id":"fixture","matched-at":"https://example.invalid","request":"inert request text","fixture":"<script>inert</script>"}`
+	const httpx = `{"url":"https://example.invalid","port":"443","status_code":200}`
 	request("GET", own+evidence, "", "", http.StatusUnauthorized)
 	request("GET", own+evidence, reviewer, "", http.StatusNotFound)
 	request("PUT", own+"/scanner-reviewers/"+reviewerID, reviewer, `{"granted":true}`, http.StatusForbidden)
@@ -124,6 +124,25 @@ func TestScannerEvidenceHTTP(t *testing.T) {
 		t.Fatalf("original not preserved: %+v %v", original, err)
 	}
 	request("GET", peer+record, admin, "", http.StatusNotFound)
+	for _, input := range []struct{ tool, body, target string }{
+		{"nuclei-templates", `{"id":"fixture-template"}`, "fixture-template"},
+		{"subfinder", `{"host":"asset.example.invalid"}`, "asset.example.invalid"},
+		{"katana", `{"request":{"endpoint":"https://example.invalid/docs","method":"GET"}}`, "https://example.invalid/docs"},
+		{"naabu", `{"ip":"2001:db8::1","port":443,"protocol":"tcp"}`, "[2001:db8::1]:443"},
+		{"cvemap", "[\n  {\"cve_id\":\"CVE-2000-0001\"}\n]", "CVE-2000-0001"},
+	} {
+		result := request("POST", own+evidence+"?tool="+input.tool+"&run=4", reviewer, input.body, http.StatusOK)
+		if !strings.Contains(result, `"inserted":1`) {
+			t.Fatalf("%s was not saved: %s", input.tool, result)
+		}
+		result = request("GET", own+evidence, reviewer, "", http.StatusOK)
+		if !strings.Contains(result, input.target) {
+			t.Fatalf("%s missing normalized label %q", input.tool, input.target)
+		}
+	}
+	request("POST", own+evidence+"?tool=naabu&run=4", reviewer, `{"ip":"192.0.2.1","port":70000}`, http.StatusBadRequest)
+	request("POST", own+evidence+"?tool=nuclei-templates&run=4", reviewer, "id: fixture-template", http.StatusBadRequest)
+	t.Log("all seven saved evidence sources imported; invalid port and YAML rejected")
 	request("PUT", own+"/scanner-reviewers/"+reviewerID, admin, `{"granted":false}`, http.StatusNoContent)
 	request("GET", own+record, reviewer, "", http.StatusNotFound)
 	t.Log("duplicate skipped; later run retained; malformed batch rolled back; original preserved; wrong-task record and revoked access denied")
