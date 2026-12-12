@@ -19,18 +19,14 @@ Updated: 2026-12-13.
   at an empty disposable `antifox_optout_fixture` database.
 - [x] Offline regression: `TestDuckDuckGoHTTP202IsNotSearchSuccess` requires
   a rate-limit error and zero results even when the 202 body resembles a hit.
-- [x] Portal and the `web`, `recon` and `reporting` nodes run
-  `localhost/antifox-worker-web:tools-net-full` (the web image plus the 11
-  missing catalog tools). All 42 declared binaries resolve as user 10001. The
-  recipe is `deploy/worker/Dockerfile.fulltools`; it is a local derived image
-  built on the existing tag.
-- [x] The `windows` and `re` nodes run `tools-net-universal` (the full image
-  plus pwntools; impacket and seclists were already present). All six running
-  nodes resolve all 42 declared catalog binaries (`missing=0`), verified
-  inside each container. Recipe: `deploy/worker/Dockerfile.universal`.
+- [x] All six nodes run `localhost/antifox-worker-web:tools-net-universal`
+  (the full tool set plus pwntools; impacket and seclists are present). All 42
+  declared catalog binaries resolve inside each container (`missing=0`).
+  Recipes: `deploy/worker/Dockerfile.fulltools` and
+  `Dockerfile.universal`; both are local derived images.
 - [ ] Direct UI verification still needs an administrator: the fresh
   database has not completed `/setup`.
-- [x] Local SearXNG service deployed and wired at `434fa18`. Workers reach it
+- [x] Local SearXNG service is running; it was wired at `434fa18`. Workers reach it
   at `169.254.1.2:8080` through an `EGRESS_ALLOW` rule; portal, web, windows and
   re returned HTTP 200, and the provider probe returned three real results.
 - [ ] **Live search unsuccessful:** `web`, `windows`, `re` and the disposable
@@ -42,7 +38,8 @@ Updated: 2026-12-13.
   provider now retries HTTP 202/429 up to three attempts with capped
   exponential backoff (`TestDuckDuckGoRetriesRateLimit`,
   `TestDuckDuckGoHTTP202IsNotSearchSuccess`,
-  `TestDuckDuckGoDoesNotRetryOtherErrors`). It is deployed at `97f7833`, but a
+  `TestDuckDuckGoDoesNotRetryOtherErrors`). The retry is in the current
+  deployment (`2428052`), but a
   host probe still received HTTP 202 after all three attempts (1.6 s). It does
   not overcome persistent rate limiting. The Settings-page test was not run:
   the fresh database has no administrator yet.
@@ -118,8 +115,10 @@ changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
   `v2.1.30`. The `v2.1.29` and `v2.1.34` releases were retired; their Git tags
   are preserved.
-- Last recorded deployment: `97f7833` on all six nodes, superseding `bd87b95`, `00d52ba`
-  and `a971cf3`. The portal database was preserved for this binary-only update:
+- Last recorded deployment: `2428052` on all six nodes from a clean wipe on
+  2026-12-13. The runtime and PostgreSQL cluster were recreated, all six
+  databases were initialized, and the SearXNG settings were restored.
+  Supersedes `97f7833`, `bd87b95`, `00d52ba` and `a971cf3`:
   - portal: `http://127.0.0.1:8787`
   - web: `http://127.0.0.1:8788`
   - recon: `http://127.0.0.1:8789`
