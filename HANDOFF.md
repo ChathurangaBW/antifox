@@ -4,13 +4,13 @@ Updated: 2026-12-13.
 
 ## Current state
 
-- `main` is `a971cf3`, pushed; working tree clean at that commit.
+- `main` is the latest pushed commit. Deployment is **held**: newer commits are verified locally but not deployed until acceptance.
 - GitHub release `v2.1.35` (tag `v2.1.35` → `507d6ec`) is complete: 13 assets and
   `qualification-summary.json` with result `pass` for all six platform reports.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
   `v2.1.30`. The `v2.1.29` and `v2.1.34` releases were retired; their Git tags
   are preserved.
-- Local deployment runs `v2.1.35-dev.a971cf3` on all six nodes:
+- The live deployment runs `v2.1.35-dev.a971cf3` on all six nodes (built from code `a971cf3`):
   - portal: `http://127.0.0.1:8787`
   - web: `http://127.0.0.1:8788`
   - recon: `http://127.0.0.1:8789`
@@ -64,8 +64,11 @@ setup tokens or passwords.
 - Activity summary/detail text is redacted on write for named credentials
   (`password=`, `token=`, `api_key=`...), auth headers, `--password`/`sshpass`
   values, known token formats and PEM private keys. Rows written before the
-  redaction existed are not rewritten; treat older activity as potentially
-  sensitive.
+  redaction existed are not rewritten automatically; treat older activity as
+  potentially sensitive. A dry run of `go run ./scripts/redact-activity`
+  against a copy of the live portal database found 158 of 1,745 stored rows
+  with credential-shaped text. Applying it (`-apply`) is destructive and
+  requires an explicit operator decision.
 - `in_profile` is informational today. Execution is not gated by profile.
 - Each worker sets `ANTIFOX_NODE_PROFILE=<profile>` and
   `ANTIFOX_PROFILE_DIR=/opt/antifox-deploy/profiles`.

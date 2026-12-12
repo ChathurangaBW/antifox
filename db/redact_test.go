@@ -30,6 +30,16 @@ func TestRedactSecrets(t *testing.T) {
 			`{"api_key": "[REDACTED]", "target": "x"}`,
 		},
 		{
+			"curl basic auth",
+			`curl -u admin:hunter2 https://example.com`,
+			`curl -u [REDACTED] https://example.com`,
+		},
+		{
+			"url userinfo",
+			`git clone https://bob:hunter2@github.com/x/y`,
+			`git clone https://bob:[REDACTED]@github.com/x/y`,
+		},
+		{
 			"github token",
 			`git clone https://ghp_abcdefghijklmnopqrstuvwxyz0123456789@github.com/x/y`,
 			`git clone https://[REDACTED]@github.com/x/y`,
@@ -57,8 +67,8 @@ func TestRedactSecrets(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := redactSecrets(c.in); got != c.want {
-				t.Fatalf("redactSecrets(%q)\n got %q\nwant %q", c.in, got, c.want)
+			if got := RedactSecrets(c.in); got != c.want {
+				t.Fatalf("RedactSecrets(%q)\n got %q\nwant %q", c.in, got, c.want)
 			}
 		})
 	}
