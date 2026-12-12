@@ -190,7 +190,7 @@ service's current session or its data.
 | Reproducible rebuilds | not established | recorded versions are post-build observations |
 | Continuous isolation | fixed, verified | The entrypoint applies the allowlist before the app starts; the host timer remains a fallback. |
 | Worker auto-restart | not reliable | After `podman kill`, the container stayed `Exited (137)` despite `restart: unless-stopped`. |
-| Complete log coverage | unverified | Filtered excerpts and periodic counts do not establish a complete audit trail. |
+| Complete log coverage | audited through 14:33 | Journal: 268 lines, every line classified; all 36 error-keyword lines explained (34 MCP `npx` autodiscovery failures before the sandbox fix, 2 retried model errors). Activity: 3,667 rows, every row classified. Monitoring ended with the watch window. |
 
 Multi-instance support was inspected in the code, not assumed. Engine
 `Started`/`IsPaused` state is process-local (`server/engine.go:148-157`), so a
