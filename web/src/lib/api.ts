@@ -661,12 +661,13 @@ export const api = {
   rbacUpdateRole: (id: string, b: { name: string; description: string; scope: string; permissions: string[] }) =>
     put<{ role: RBACRole }>(`/rbac/roles/${id}`, b),
   rbacDeleteRole: (id: string) => del<{ ok: boolean }>(`/rbac/roles/${id}`),
-  auditLogs: (opts: { category?: string; action?: string; result?: string; actor?: string; limit?: number; offset?: number } = {}) => {
+  auditLogs: (opts: { category?: string; action?: string; result?: string; actor?: string; limit?: number; offset?: number; through?: number } = {}) => {
     const p = new URLSearchParams();
     if (opts.category) p.set("category", opts.category);
     if (opts.action) p.set("action", opts.action);
     if (opts.result) p.set("result", opts.result);
     if (opts.actor) p.set("actor", opts.actor);
+    if (opts.through) p.set("through", String(opts.through));
     p.set("limit", String(opts.limit ?? 50));
     p.set("offset", String(opts.offset ?? 0));
     return get<{ logs: AuditLog[]; total: number }>(`/audit/logs?${p.toString()}`);

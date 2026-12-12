@@ -23,7 +23,16 @@ func (s *Server) auditLogs(w http.ResponseWriter, r *http.Request) {
 	result := strings.TrimSpace(q.Get("result"))
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	offset, _ := strconv.Atoi(q.Get("offset"))
-	logs, total, err := pg.ListAuditLogs(category, actor, action, result, limit, offset)
+	var through int64
+	if q.Has("through") {
+		id, err := strconv.ParseInt(q.Get("through"), 10, 64)
+		if err != nil || id <= 0 {
+			writeErr(w, http.StatusBadRequest, "Invalid audit boundary")
+			return
+		}
+		through = id
+	}
+	logs, total, err := pg.ListAuditLogsThrough(category, actor, action, result, limit, offset, through)
 	if err != nil {
 		writeErr(w, 500, "Failed to obtain audit log")
 		return

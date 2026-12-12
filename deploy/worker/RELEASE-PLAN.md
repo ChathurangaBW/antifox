@@ -7,8 +7,9 @@ the fix, how it is verified, and who can unblock it.
 
 | Item | Fix | Verification | State |
 |---|---|---|---|
-| Continuous egress isolation | Worker entrypoint applies the allowlist with `NET_ADMIN` before AntiFox starts; host timer stays as fallback | Entrypoint log line; ruleset present at start; 3 concurrent startups with zero health-OK-without-rules samples; dropped probe to 1.1.1.1:443; working DNS | done |
-| Complete log coverage | Full journal and activity dump, every line classified | 268 journal lines classified, all 36 error-keyword lines explained; 3,667 activity rows classified and reconciled | done through the watch window |
+| Continuous isolation | Startup observations | One sample per start across three starts | partial; continuous enforcement unproven |
+| Log coverage | Reconcile captured counts and disclose gaps | 113 of 268 nonblank journal lines unclassified; 3,667 activity rows grouped | partial |
+| Audit pagination | Bound each review to its initial newest ID until refresh | Authenticated Chromium and disposable PostgreSQL: 101 original entries on three pages with four concurrent appends | verified locally |
 | Portal shell/tool availability | Read-only `/usr` plus `/tools-bin` in the sandbox, tools copied from local images | Binaries present in the live process; Bash calls succeeding | done, partial tool set |
 | Audit refusal display | Refused results get their own badge, filter and error banner | TypeScript build; 15 badge cases in 3 locales | done |
 

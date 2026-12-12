@@ -291,6 +291,7 @@ function AuditLogPanel() {
   const [page, setPage] = React.useState(0);
   const [category, setCategory] = React.useState("");
   const request = React.useRef(0);
+  const through = React.useRef<number | undefined>(undefined);
   const [result, setResult] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [err, setErr] = React.useState("");
@@ -312,8 +313,10 @@ function AuditLogPanel() {
         result: result || undefined,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
+        through: through.current,
       });
       if (current !== request.current) return;
+      through.current ??= data.logs?.[0]?.id;
       setLogs(data.logs ?? []);
       setTotal(data.total ?? 0);
     } catch {
@@ -328,10 +331,12 @@ function AuditLogPanel() {
   }, [load]);
 
   function changeCategory(v: string) {
+    through.current = undefined;
     setCategory(v);
     setPage(0);
   }
   function changeResult(v: string) {
+    through.current = undefined;
     setResult(v);
     setPage(0);
   }
@@ -356,7 +361,11 @@ function AuditLogPanel() {
           <NativeSelectOption value="fail">{t("logs.audit.resFail")}</NativeSelectOption>
           <NativeSelectOption value="refused">{t("logs.audit.resRefused")}</NativeSelectOption>
         </NativeSelect>
-        <Button size="sm" variant="outline" className="h-7" onClick={() => void load()} disabled={loading}>
+        <Button size="sm" variant="outline" className="h-7" onClick={() => {
+          through.current = undefined;
+          if (page === 0) void load();
+          else setPage(0);
+        }} disabled={loading}>
           {loading ? t("common.loading") : t("logs.audit.refresh")}
         </Button>
         <span className="ml-auto text-xs text-muted-foreground">

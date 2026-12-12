@@ -188,9 +188,16 @@ service's current session or its data.
 | Private registry | blocked on user | Images are local-only. |
 | Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
 | Reproducible builds | pinned, verified for recon | `install-tools.sh` now consumes the committed locks (apt versions, pipx versions, git/template commits) and the release-bundle manifest for ProjectDiscovery binaries. A rebuild from the recorded base digest matched `locks/recon.lock` for all 7 tools. Residual: base OS packages and the bundle binaries still come from the Kali archive and the release bundle. |
-| Continuous isolation | fixed, verified | The entrypoint applies the allowlist before the app starts; the host timer remains a fallback. |
+| Continuous isolation | partially tested | One sample per startup does not establish uninterrupted enforcement. |
 | Worker auto-restart | fixed, verified | A systemd user unit (`antifox-worker-web.service`, `Restart=always`) supervises the container. Two kills were each recovered in ~5 s with egress re-applied by the entrypoint (NRestarts 1, 2). Rootless Podman itself does not honour `restart: unless-stopped`. |
-| Complete log coverage | audited through 14:33 | Journal: 268 lines, every line classified; all 36 error-keyword lines explained (34 MCP `npx` autodiscovery failures before the sandbox fix, 2 retried model errors). Activity: 3,667 rows, every row classified. Monitoring ended with the watch window. |
+| Complete log coverage | unverified | 155 of 268 nonblank journal lines classified, 113 unclassified. The separate keyword scan matched 36 lines. Activity groups totaled 3,667 rows at one snapshot. |
+
+### Portal audit pagination (local build only)
+
+Authenticated Chromium tested the audit UI against disposable PostgreSQL.
+With four higher-ID inserts during review, pages returned entries 101–52,
+51–2 and 1 exactly once. Refresh showed entry 105 first. This verifies
+pagination under appends, not completeness of the underlying journal.
 
 Multi-instance support was inspected in the code, not assumed. Engine
 `Started`/`IsPaused` state is process-local (`server/engine.go:148-157`), so a
@@ -219,11 +226,11 @@ The subsequent watch was limited to 60 polls and could stop on pause.
 Neither pause nor expiry proves completion. No terminal outcome or complete
 journal review is established by these observations.
 
-The 60-poll watch finished with task 1 still `created` and unpaused: 3,652
-activity rows, 0 findings, no completion time. It was stopped by its one-hour
-limit, not by a terminal state.
+The watch timed out after 18 of 60 expected samples (exit 143). The last
+sample had 3,652 activity rows, zero findings and no completion timestamp.
+The final error summary did not run.
 
-Continuous egress isolation was fixed at 14:32 UAE: the worker entrypoint now
+Startup observations at 14:32 UAE: the worker entrypoint conditionally
 applies the allowlist with `NET_ADMIN` before AntiFox starts, using the same
 generator as the host timer. Verified by the entrypoint log line, a present
 ruleset immediately after start, three concurrent startup runs where health

@@ -35,8 +35,13 @@ func (d *DB) RecordAudit(actor, category, action, result, ip, message string, de
 		VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`, actor, category, action, result, ip, message, string(dj))
 }
 
-// ListAuditLogs Back-to-back pages from the audit log category/actor/action/result Filter.
+// ListAuditLogs returns the latest matching audit entries.
 func (d *DB) ListAuditLogs(category, actor, action, result string, limit, offset int) ([]AuditLog, int, error) {
+	return d.ListAuditLogsThrough(category, actor, action, result, limit, offset, 0)
+}
+
+// ListAuditLogsThrough excludes newer IDs so appends don't shift page offsets.
+func (d *DB) ListAuditLogsThrough(category, actor, action, result string, limit, offset int, through int64) ([]AuditLog, int, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
@@ -45,6 +50,13 @@ func (d *DB) ListAuditLogs(category, actor, action, result string, limit, offset
 	}
 	where := "WHERE 1=1"
 	args := []any{}
+	if through == 0 {
+		if err := d.QueryRow(`SELECT COALESCE(MAX(id),0) FROM audit_logs`).Scan(&through); err != nil {
+			return nil, 0, err
+		}
+	}
+	args = append(args, through)
+	where += " AND id <= $1"
 	if category != "" {
 		args = append(args, category)
 		where += " AND category=$" + strconv.Itoa(len(args))
