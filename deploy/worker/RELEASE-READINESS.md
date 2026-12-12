@@ -187,5 +187,25 @@ service's current session or its data.
 | Publication | blocked on user | Local only; no push, tag or release workflow for this candidate. |
 | Private registry | blocked on user | Images are local-only. |
 | Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
+
+Custom Tools is a database registry, not a runtime inventory. The portal and
+worker each list 42 built-in and 22 shell tools, yet the live task shows
+`Bash` failing with `exec: "bash": executable file not found in $PATH` and
+`ensure_kali_tool` refusing `nmap`/`httpx` (not in PATH, runtime installs
+disabled). The tools page fix (refresh on focus, visible load error) is
+deployed in `v2.1.35-dev.a441d74`; it does not change which binaries exist.
+The `:8788` container is a separate AntiFox instance, not the in-app worker
+that `get_worker_output` refers to.
+
+Portal execution environment (2026-12-12 05:31 UTC+04): the bwrap sandbox now
+read-only binds `/usr` (bash, nmap, curl, python3) and `/tools-bin`
+(httpx, naabu, subfinder, dnsx, ffuf, nuclei, katana, gobuster, feroxbuster,
+dalfox copied from the local worker images), with
+`PATH=/tools-bin:/usr/bin:/bin:/usr/sbin:/sbin`. Verified inside the live
+process: all listed binaries present; 12 `Bash` calls succeeded afterwards
+(curl probes, Python port scan) against 1 failure. `WebFetch` failures are
+mostly `connection refused` to closed ports (562), which is scan noise, not a
+platform fault. Runtime installation stays disabled; tools are provisioned by
+the deployment.
 | Reproducible rebuilds | not established | recorded versions are post-build observations |
 | Continuous isolation | not demonstrated | The restart test required manual restoration. |
