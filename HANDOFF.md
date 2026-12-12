@@ -4,13 +4,13 @@ Updated: 2026-12-13.
 
 ## Current state
 
-- `main` is `3024ebd`, pushed; working tree clean at that commit.
+- `main` is `2f58659`, pushed; working tree clean at that commit.
 - GitHub release `v2.1.35` (tag `v2.1.35` → `507d6ec`) is complete: 13 assets and
   `qualification-summary.json` with result `pass` for all six platform reports.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
   `v2.1.30`. The `v2.1.29` and `v2.1.34` releases were retired; their Git tags
   are preserved.
-- Local deployment runs `v2.1.35-dev.3024ebd` on all six nodes:
+- Local deployment runs `v2.1.35-dev.2f58659` on all six nodes:
   - portal: `http://127.0.0.1:8787`
   - web: `http://127.0.0.1:8788`
   - recon: `http://127.0.0.1:8789`
@@ -55,6 +55,11 @@ setup tokens or passwords.
   resolved in that instance's own environment. `resolved` is an
   `exec.LookPath` check: it does not prove execution, and tools with no declared
   binary are `unverified`, not verified.
+- Bash steps record the executables they invoke in `activity_executables`
+  (conservative parse: heredoc bodies, comments and quoted arguments are
+  ignored). `/api/tools/usage` aggregates calls, error results and last use per
+  executable, and Custom Tools cards show it. This measures invocation, not
+  success.
 - `in_profile` is informational today. Execution is not gated by profile.
 - Each worker sets `ANTIFOX_NODE_PROFILE=<profile>` and
   `ANTIFOX_PROFILE_DIR=/opt/antifox-deploy/profiles`.
@@ -65,8 +70,8 @@ setup tokens or passwords.
 ## Known gaps
 
 - Portal→worker task handoff and result delivery are not implemented.
-- Execution-level verification (running each tool) and per-tool usage metrics
-  from activity logs are not implemented. Unused tools such as Metasploit have
+- Execution-level verification (running each tool) is not implemented. The
+  usage view records invocations, and unused tools such as Metasploit have
   never been exercised.
 - Profile membership does not block tool execution.
 - nmap in the baked image comes from the host package plus copied libraries, not
@@ -83,9 +88,8 @@ setup tokens or passwords.
    `deploy/worker/INTEGRATION-DECISION.md`; option A (portal calls the worker's
    task API) is recommended.
 2. Complete `/setup` on each instance with real administrator credentials.
-3. Add execution-level verification and per-tool usage metrics if real
-   assurance is required; the current inventory only proves registration and
-   executable lookup.
+3. Add execution-level verification if real assurance is required; the
+   current inventory only proves registration and executable lookup.
 4. Consider enforcing profile membership at task execution instead of only
    displaying it.
 5. Rebuild and redeploy the images when the base image or tool bundle changes.
