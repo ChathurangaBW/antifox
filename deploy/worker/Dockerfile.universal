@@ -1,0 +1,7 @@
+# Local derived image: the tools-net-full runtime plus pwntools (declared by
+# the re profile). It covers every catalog binary and every profile extra.
+FROM localhost/antifox-worker-web:tools-net-full
+
+USER root
+RUN env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install pwntools
+USER 10001

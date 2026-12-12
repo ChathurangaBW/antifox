@@ -23,7 +23,13 @@ Updated: 2026-12-13.
   `localhost/antifox-worker-web:tools-net-full` (the web image plus the 11
   missing catalog tools). All 42 declared binaries resolve as user 10001. The
   recipe is `deploy/worker/Dockerfile.fulltools`; it is a local derived image
-  built on the existing tag. `windows` and `re` keep their specialized images.
+  built on the existing tag.
+- [x] The `windows` and `re` nodes run `tools-net-universal` (the full image
+  plus pwntools; impacket and seclists were already present). All six running
+  nodes resolve all 42 declared catalog binaries (`missing=0`), verified
+  inside each container. Recipe: `deploy/worker/Dockerfile.universal`.
+- [ ] Direct UI verification still needs an administrator: the fresh
+  database has not completed `/setup`.
 - [x] Local SearXNG service deployed and wired at `434fa18`. Workers reach it
   at `169.254.1.2:8080` through an `EGRESS_ALLOW` rule; portal, web, windows and
   re returned HTTP 200, and the provider probe returned three real results.
