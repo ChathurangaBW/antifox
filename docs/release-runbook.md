@@ -81,6 +81,24 @@ running server serves the updated task page and its JavaScript. To roll back,
 point `current` back to the previous export. Keep configuration, credentials,
 and application data outside the served directory.
 
+### Single-binary UI updates
+
+A binary built with `-tags embedui` embeds `server/webui/dist`, not `web/out`.
+After `npm run build:static` in `web`, copy the export into the embed directory
+before `go build`:
+
+```bash
+cd web && npm run build:static && cd ..
+mkdir -p server/webui/dist
+cp -r web/out/. server/webui/dist/
+CGO_ENABLED=0 go build -tags embedui -trimpath -o antifox ./cmd/antifox
+```
+
+Skipping the copy produces a binary that keeps serving the previous UI even
+though `web/out` is current. The release workflows perform this copy
+automatically. After deployment, fetch the served page and confirm its
+referenced chunk contains the change you expect.
+
 ### Operator-run ProjectDiscovery scans (opt-in)
 
 AntiFox does not launch scanners itself; a reviewer runs them and saves
