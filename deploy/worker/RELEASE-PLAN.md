@@ -1,0 +1,40 @@
+# Release remediation plan
+
+Last updated 2026-12-12. Companion to `RELEASE-READINESS.md`. Each item states
+the fix, how it is verified, and who can unblock it.
+
+## Phase 1 - verified locally
+
+| Item | Fix | Verification | State |
+|---|---|---|---|
+| Continuous egress isolation | Worker entrypoint applies the allowlist with `NET_ADMIN` before AntiFox starts; host timer stays as fallback | Entrypoint log line; ruleset present at start; 3 concurrent startups with zero health-OK-without-rules samples; dropped probe to 1.1.1.1:443; working DNS | done |
+| Complete log coverage | Full journal and activity dump, every line classified | 268 journal lines classified, all 36 error-keyword lines explained; 3,667 activity rows classified and reconciled | done through the watch window |
+| Portal shell/tool availability | Read-only `/usr` plus `/tools-bin` in the sandbox, tools copied from local images | Binaries present in the live process; Bash calls succeeding | done, partial tool set |
+| Audit refusal display | Refused results get their own badge, filter and error banner | TypeScript build; 15 badge cases in 3 locales | done |
+
+## Phase 2 - local work still possible
+
+| Item | Fix | Verification | Blocker |
+|---|---|---|---|
+| Worker crash recovery | A systemd user unit that starts the container and restarts it on exit, instead of relying on the rootless restart policy | Kill the container, observe systemd restart it, rules re-applied by the entrypoint | none |
+| Reproducible builds | Pin apt/pipx/go versions or record full package lists per profile and rebuild to compare | Two builds from the same inputs produce the same lock files | none |
+| Remaining sandbox tools | Bundle script-based tools (sqlmap, nikto, whatweb, ...) with their support files in the image | Each tool runs a harmless `--help` inside the sandbox | none |
+
+## Phase 3 - blocked on a decision or access
+
+| Item | What is needed | Owner |
+|---|---|---|
+| Portal-to-worker integration | Architecture decision: there is no handoff API, and multi-instance coordination is absent (process-local engine state, no cross-instance lock). A shared execution path needs a design and code change. | user |
+| Live-account acceptance | An authorized operator signs in with an existing portal account and confirms the dashboard and audit filters | user |
+| Repository-wide qualification | Push/tag authorization so the release workflow runs on the candidate | user |
+| Private registry | Choice of registry before any image publication | user |
+
+## Exit criteria for a GO
+
+1. Phase 2 items verified.
+2. Integration demonstrated end to end: a task created on the portal executes
+   on the worker and its result is delivered back, with both databases
+   showing consistent evidence.
+3. Hosted qualification green on the exact published artifacts.
+4. Live-account acceptance signed off by the operator.
+5. Readiness record updated with the evidence and the decision changed to GO.
