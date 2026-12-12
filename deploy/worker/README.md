@@ -11,6 +11,7 @@ Reproducible, tool-complete runtime images for AntiFox workers.
 | `acceptance.sh` | Verifies every declared tool resolves and reports a version |
 | `build.sh` | Pins base digests, builds, verifies as user 10001, records image IDs |
 | `egress.sh` | Default-deny egress allowlist (targets, LLM, DB, DNS) |
+| `inventory-report.py` | Reconciles registry ↔ profiles ↔ skills and fails on gaps |
 | `entrypoint.sh` | Prepares writable HOME on `/state`, starts `/app/antifox` |
 | `compose.example.yaml` | Hardened runtime template |
 
