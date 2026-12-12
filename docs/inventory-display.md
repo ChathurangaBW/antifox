@@ -42,6 +42,7 @@ Each check used a new database, a new data directory or volume, and the
 | Bare binary + repository `bundle/` | 49 / 64 | 15 |
 | Pinned worker image + new volume | 58 / 64 | 6 |
 | Pinned worker image + repository bundle + nmap | 64 / 64 | 0 |
+| Baked image (bundle + nmap), no staging | 64 / 64 | 0 |
 
 The pinned image was missing `dnsx`, `httpx`, `naabu`, `nmap`,
 `subfinder` and `vulnx`. Staging the repository bundle closes five of

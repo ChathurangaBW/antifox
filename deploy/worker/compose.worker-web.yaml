@@ -19,7 +19,9 @@
 
 services:
   worker-web:
-    image: localhost/antifox-worker-web@sha256:70d6edf7e7f941cb1424494f9532de885dabb44cf0d70950e39e23d23ff8c4ff
+    # Local derived image: pinned base plus the repository tool bundle and nmap.
+    # The tag exists only on this host; rebuild it when the base or bundle changes.
+    image: localhost/antifox-worker-web:tools-7190ed7
     container_name: antifox-worker-web
     read_only: true
     user: "10001:10001"
