@@ -34,7 +34,7 @@ services:
       - "127.0.0.1:8788:8788"
     volumes:
       - type: bind
-        source: /home/sniffer/.local/share/antifox-local/portal-15e9142
+        source: /home/sniffer/.local/share/antifox-local/portal-a441d74
         target: /app/antifox
         read_only: true
       - type: bind
