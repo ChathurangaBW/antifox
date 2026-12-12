@@ -2,7 +2,7 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
-## Unreleased — local profile images and inventory reports
+## v2.1.36
 
 - **Custom Tools:** Missing warnings name the declared executable where available. Instance totals separate found, not found and unverified entries from the filtered list count.
 - **Web Search:** DuckDuckGo rate-limit responses (HTTP 202/429) are retried up to three attempts with capped exponential backoff. Other HTTP errors are not retried.

@@ -21,6 +21,9 @@ func TestSearchOptOutOnUpgrade(t *testing.T) {
 		AND to_regclass('agents') IS NULL AND to_regclass('settings') IS NULL`).Scan(&isolated); err != nil || !isolated {
 		t.Fatal("expected empty disposable database", err)
 	}
+	// Leave the fixture empty for the next run: CI runs the suite twice
+	// (plain and with the race detector) against the same database.
+	defer func() { _, _ = conn.Exec(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public`) }()
 	d, err := Open(dsn)
 	if err != nil {
 		t.Fatal(err)
