@@ -454,24 +454,25 @@ type ToolUsage struct {
 }
 
 // ToolUsageStats aggregates the structured executables captured on Bash steps,
-// joining each invocation to its tool_result by tool_use_id so errors are
-// attributed to the tool that produced them. It reports what was invoked, not
-// whether the invocation achieved its goal.
+// joining each invocation to its tool_result by (exploration, tool_use_id) so
+// errors are attributed to the tool that produced them and identifiers reused
+// in another task cannot leak across. It reports what was invoked, not whether
+// the invocation achieved its goal.
 func (d *DB) ToolUsageStats() ([]ToolUsage, error) {
 	rows, err := d.Query(`
 WITH uses AS (
-  SELECT e.executable, a.tool_use_id, a.created_at
+  SELECT e.executable, a.exploration_id, a.tool_use_id, a.created_at
   FROM activity_executables e
   JOIN activity a ON a.id = e.activity_id
 ), results AS (
-  SELECT tool_use_id, bool_or(is_error) AS is_error
+  SELECT exploration_id, tool_use_id, bool_or(is_error) AS is_error
   FROM activity
   WHERE kind = 'tool_result' AND tool_use_id IS NOT NULL
-  GROUP BY tool_use_id
+  GROUP BY exploration_id, tool_use_id
 )
 SELECT u.executable, count(*)::int, count(*) FILTER (WHERE r.is_error)::int, max(u.created_at)
 FROM uses u
-LEFT JOIN results r ON r.tool_use_id = u.tool_use_id
+LEFT JOIN results r ON r.exploration_id = u.exploration_id AND r.tool_use_id = u.tool_use_id
 GROUP BY u.executable
 ORDER BY count(*) DESC, u.executable`)
 	if err != nil {

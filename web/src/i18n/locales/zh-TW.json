@@ -1798,8 +1798,8 @@
     "systemDesc": "{{total}} total — click a card to edit its description, parameter defaults, and Agent bindings",
     "noSystemMatch": "No matching system tools",
     "noSystemTools": "(No system tools yet, waiting for backend seed)",
-    "customDescMatch": "顯示 {{shown}}/{{total}} 項 · 目前設定 {{inProfile}} 項 · 找到執行檔 {{available}} 項。不測試能否執行。",
-    "customDesc": "已註冊 {{total}} 項 · 目前設定 {{inProfile}} 項 · 找到執行檔 {{available}} 項。不測試能否執行。",
+    "customDescMatch": "顯示 {{shown}}／{{total}} · 此設定檔 {{inProfile}} · 找到執行檔 {{available}} · 未驗證 {{unverified}}。未測試實際執行。",
+    "customDesc": "已註冊 {{total}} · 此設定檔 {{inProfile}} · 找到執行檔 {{available}} · 未驗證 {{unverified}}。未測試實際執行。",
     "profileOnly": "僅目前設定",
     "noCustomMatch": "No matching custom tools",
     "noCustomTools": "(No custom tools yet, click \"New Custom Tool\" in the top right)",
@@ -1881,7 +1881,8 @@
       "noOutput": "(No output)",
       "createBtn": "Create"
     },
-    "usageLine": "{{calls}} 次呼叫 · {{errors}} 次錯誤 · 最近 {{date}}"
+    "usageLine": "{{calls}} 次呼叫 · {{errors}} 次錯誤 · 最近 {{date}}",
+    "usageHint": "由 Bash 指令文字推斷，並非已確認的執行。"
   },
   "mcp": {
     "subtitle": "External MCP tool servers · visible per Agent authorization",

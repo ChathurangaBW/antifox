@@ -372,7 +372,7 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
         ))}
       </div>
       {usage && (
-        <p className="text-muted-foreground font-mono text-[10px]" title={tool.binary ?? tool.key}>
+        <p className="text-muted-foreground font-mono text-[10px]" title={t("tools.usageHint")}>
           {t("tools.usageLine", {
             calls: usage.calls,
             errors: usage.errors,
@@ -438,7 +438,11 @@ export default function ToolsPage() {
   const allSystemCount = tools.filter((t) => t.system).length;
   const allCustomCount = allCustom.length;
   const inProfileCount = allCustom.filter((t) => t.in_profile !== false).length;
-  const availableCount = allCustom.filter((t) => t.available !== false).length;
+  // "available" means a check was actually made and passed. Entries with no
+  // declared executable are unverified, so they are counted separately instead
+  // of inflating the available number.
+  const availableCount = allCustom.filter((t) => t.verification === "resolved" || t.verification === "builtin").length;
+  const unverifiedCount = allCustom.filter((t) => t.verification === "unverified").length;
   // clicking a built-in tool opens the binding drawer; a custom tool opens its full editor.
   const openTool = (t: Tool) => (t.system ? setSelectedKey(t.key) : setCustomEdit(t));
 
@@ -521,8 +525,8 @@ export default function ToolsPage() {
                   <CardTitle>{tr("tools.tab.custom")}</CardTitle>
                   <CardDescription>
                     {query.trim()
-                      ? tr("tools.customDescMatch", { shown: customTools.length, total: allCustomCount, inProfile: inProfileCount, available: availableCount })
-                      : tr("tools.customDesc", { total: allCustomCount, inProfile: inProfileCount, available: availableCount })}
+                      ? tr("tools.customDescMatch", { shown: customTools.length, total: allCustomCount, inProfile: inProfileCount, available: availableCount, unverified: unverifiedCount })
+                      : tr("tools.customDesc", { total: allCustomCount, inProfile: inProfileCount, available: availableCount, unverified: unverifiedCount })}
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-3">

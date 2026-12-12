@@ -31,6 +31,21 @@ func TestToolUsageStats(t *testing.T) {
 	appendStep(Activity{Kind: "tool_result", Tool: "Bash", ToolUseID: "u2"})
 	appendStep(Activity{Kind: "tool_use", Tool: "Bash", ToolUseID: "u3", Executables: []string{"ffuf"}})
 
+	// A second task reusing tool_use_id "u1" with a successful result must not
+	// inherit the first task's error.
+	exp2, err := d.CreateExploration("usage test 2", "reuse ids")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Exec(`DELETE FROM explorations WHERE id=$1`, exp2)
+	es2 := d.Exploration(exp2)
+	if _, err := es2.AppendActivity(Activity{Kind: "tool_use", Tool: "Bash", ToolUseID: "u1", Executables: []string{"ffuf"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := es2.AppendActivity(Activity{Kind: "tool_result", Tool: "Bash", ToolUseID: "u1"}); err != nil {
+		t.Fatal(err)
+	}
+
 	stats, err := d.ToolUsageStats()
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +59,7 @@ func TestToolUsageStats(t *testing.T) {
 	if n := got["nmap"]; n.Calls != 2 || n.Errors != 1 || n.LastUsed.IsZero() {
 		t.Fatalf("nmap usage = %+v, want calls=2 errors=1", n)
 	}
-	if f := got["ffuf"]; f.Calls != 1 || f.Errors != 0 {
-		t.Fatalf("ffuf usage = %+v, want calls=1 errors=0", f)
+	if f := got["ffuf"]; f.Calls != 2 || f.Errors != 0 {
+		t.Fatalf("ffuf usage = %+v, want calls=2 errors=0 (reused id must not inherit an error)", f)
 	}
 }
