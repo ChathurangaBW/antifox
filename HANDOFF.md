@@ -19,6 +19,9 @@ Updated: 2026-12-13.
   at an empty disposable `antifox_optout_fixture` database.
 - [x] Offline regression: `TestDuckDuckGoHTTP202IsNotSearchSuccess` requires
   a rate-limit error and zero results even when the 202 body resembles a hit.
+- [x] Local SearXNG service deployed and wired at `434fa18`. Workers reach it
+  at `169.254.1.2:8080` through an `EGRESS_ALLOW` rule; portal, web, windows and
+  re returned HTTP 200, and the provider probe returned three real results.
 - [ ] **Live search unsuccessful:** `web`, `windows`, `re` and the disposable
   container resolved the hostname and received HTTP 202. That establishes
   reachability only. The Settings search test reported rate limiting. An earlier
@@ -46,10 +49,11 @@ Updated: 2026-12-13.
   profile images. `binutils`/`objdump` exists only in the `re` image now.
   Adding packages is a provisioning change; the seven deliberate skill
   exclusions and profile policy are unchanged.
-- **Search backend:** the local build now supports `searxng` with a URL
-  setting (no key), in addition to `ddgs`, `brave-free` and `tavily`. A
-  SearXNG instance URL, or a Brave/Tavily key, is still needed for reliable
-  live search; otherwise accept DuckDuckGo's rate limits.
+- **Search backend:** resolved locally. `antifox-searxng.service` runs a
+  SearXNG container on host port 8080 with JSON enabled, and all six databases
+  use `web_search_backend=searxng` with
+  `searxng_url=http://169.254.1.2:8080`. Brave/Tavily keys remain an
+  alternative. Change it only if you want a different provider.
 
 ### Tool inventory diagnostic — 2026-12-13
 
