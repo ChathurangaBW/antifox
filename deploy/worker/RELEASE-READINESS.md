@@ -25,6 +25,13 @@ or review rows. This is not a verified finding or a successful acceptance run.
 
 `tool_runtime_install` is `false` in both databases.
 
+Fresh installation (2026-12-12): the portal schema, state directory and
+worker volumes were reset and redeployed on the same reviewed build. Pre-wipe
+backups (both database dumps, state archive, previous unit file) are in
+`~/.antifox-release-backups/pre-fresh-20261212T010623Z/`. Since then the portal
+has been set up again (1 admin account, 1 task at review) and the worker has
+been redeployed with its egress allowlist applied.
+
 ## Worker images
 
 Five local images passed runtime inventory checks. The reporting profile has
@@ -98,6 +105,9 @@ exit. With URL syntax, that test and `TestRefusedToolInstallIsAudited` both
 ran and passed. No disposable portal or setup databases remained.
 
 ### Live portal checks — 2026-12-12, `a8a1e5f`
+
+Performed before the fresh installation; the reviewed binary has not changed
+since.
 
 Chromium 160.0.8195.19 opened each route in a separate signed-out context on
 `127.0.0.1:8787`. No credentials were submitted.
