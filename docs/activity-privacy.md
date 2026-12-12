@@ -52,3 +52,25 @@ identity independently of the supplied key, or prove reproducible builds.
 It checks a valid signature and rejects a different public key, changed bytes,
 changed metadata, duplicate digest fields and missing digests. This is part of
 `scripts/verify.sh` and requires OpenSSL, Python 3 and `sha256sum`.
+
+## Release manifest
+
+Release assets are listed in `SHA256SUMS`, signed by the release authority.
+The public key is `deploy/release-signing-public.pem`, SHA-256 fingerprint:
+
+```text
+6bf375a1bfe0d7b693ac19fd71163864549a230615ced9181c295aacec5735ae
+```
+
+Confirm that fingerprint through a channel you trust, download every asset
+into one directory, and run:
+
+```sh
+bash scripts/verify-release.sh SHA256SUMS SHA256SUMS.sig TRUSTED_PUBLIC_KEY.pem
+```
+
+`scripts/sign-release.sh` produces the signature. The private key is kept
+outside the repository (`ANTIFOX_RELEASE_KEY` names it) and must be backed up
+offline. A signature made with a key generated on the release host proves only
+that the holder of that key signed the manifest; trust comes from publishing
+the fingerprint independently.

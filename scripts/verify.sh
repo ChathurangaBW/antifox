@@ -19,6 +19,9 @@ python3 scripts/check-doc-links.py
 echo "== signed artifact fixtures =="
 bash scripts/test-verify-artifact.sh
 
+echo "== signed release fixtures =="
+bash scripts/test-verify-release.sh
+
 echo "== i18n keys =="
 node scripts/check-i18n-keys.mjs
 

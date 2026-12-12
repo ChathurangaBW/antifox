@@ -2,6 +2,10 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## Unreleased
+
+- **Integrity:** added `scripts/sign-release.sh`, `scripts/verify-release.sh` and an offline fixture test. Release manifests can be signed by the release-authority key; the public key and fingerprint are in `deploy/release-signing-public.pem` and `docs/activity-privacy.md`. The private key stays outside the repository.
+
 ## v2.1.36
 
 - **Custom Tools:** Missing warnings name the declared executable where available. Instance totals separate found, not found and unverified entries from the filtered list count.
