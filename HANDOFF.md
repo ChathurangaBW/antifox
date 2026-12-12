@@ -28,8 +28,10 @@ Updated: 2026-12-13.
   provider now retries HTTP 202/429 up to three attempts with capped
   exponential backoff (`TestDuckDuckGoRetriesRateLimit`,
   `TestDuckDuckGoHTTP202IsNotSearchSuccess`,
-  `TestDuckDuckGoDoesNotRetryOtherErrors`). This is not deployed and does not
-  guarantee success while DuckDuckGo keeps limiting.
+  `TestDuckDuckGoDoesNotRetryOtherErrors`). It is deployed at `97f7833`, but a
+  host probe still received HTTP 202 after all three attempts (1.6 s). It does
+  not overcome persistent rate limiting. The Settings-page test was not run:
+  the fresh database has no administrator yet.
 - [x] Custom Tools dashboard fix deployed at `bd87b95`. Isolated browser checks
   covered missing, unverified and resolved entries, instance totals, filtering
   and an unassigned profile. The reported live installation issue remains:
@@ -99,7 +101,7 @@ changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
   `v2.1.30`. The `v2.1.29` and `v2.1.34` releases were retired; their Git tags
   are preserved.
-- Last recorded deployment: `bd87b95` on all six nodes, superseding `00d52ba`
+- Last recorded deployment: `97f7833` on all six nodes, superseding `bd87b95`, `00d52ba`
   and `a971cf3`. The portal database was preserved for this binary-only update:
   - portal: `http://127.0.0.1:8787`
   - web: `http://127.0.0.1:8788`
