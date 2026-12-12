@@ -7,6 +7,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -48,42 +49,62 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 	in := s.buildReportInput(t, r.URL.Query())
 	taskID := t.ID
 	taskDesc := t.Description
+	actor, ip := auditActor(r), clientIP(r)
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format"))) // ""/docx | md
 	go func() {
-		// A panic in the builder must not leave the job stuck in "generating" forever.
+		var outPath string
+		var reportID int64
+		var err error
+		stage := "render"
 		defer func() {
 			if rec := recover(); rec != nil {
-				s.reportMu.Lock()
-				job.Status = "failed"
-				job.Error = fmt.Sprintf("Report generation anomalies:%v", rec)
-				s.reportMu.Unlock()
+				err = fmt.Errorf("report generation panic: %v", rec)
 			}
+			detail := map[string]any{"task_id": taskID}
+			if err != nil {
+				if outPath != "" {
+					if e := os.Remove(outPath); e != nil && !os.IsNotExist(e) {
+						log.Printf("[report] task=%s cleanup failed: %v", taskID, e)
+					}
+				}
+				detail["stage"] = stage
+				log.Printf("[report] task=%s stage=%s failed: %v", taskID, stage, err)
+				s.m.pg.RecordAudit(actor, "report", "generate_report", "fail", ip, "Report generation failed", detail)
+			} else {
+				detail["report_id"] = reportID
+				log.Printf("[report] task=%s report=%d saved", taskID, reportID)
+				s.m.pg.RecordAudit(actor, "report", "generate_report", "success", ip, "Report saved", detail)
+			}
+			// Publish a terminal state only after storage and the audit attempt.
+			s.reportMu.Lock()
+			defer s.reportMu.Unlock()
+			if err != nil {
+				job.Status = "failed"
+				job.Error = "Report generation failed during " + stage
+				return
+			}
+			job.Status = "done"
+			job.path = outPath
+			job.Filename = filepath.Base(outPath)
 		}()
-		var outPath string
-		var err error
 		if format == "md" || format == "markdown" {
 			outPath, err = report.GenerateMarkdownFile(s.ctx, s.m.pg, in, filepath.Join(s.dataDir, "reports"), taskID)
 		} else {
 			outPath, err = report.GenerateDocx(s.ctx, s.m.pg, in, filepath.Join(s.dataDir, "reports"), taskID)
 		}
-		s.reportMu.Lock()
 		if err != nil {
-			job.Status = "failed"
-			job.Error = err.Error()
-			s.reportMu.Unlock()
 			return
 		}
-		job.Status = "done"
-		job.path = outPath
-		job.Filename = filepath.Base(outPath)
-		s.reportMu.Unlock()
-		// persist to the reports list (report management page)
-		var size int64
-		if fi, e := os.Stat(outPath); e == nil {
-			size = fi.Size()
+		stage = "storage"
+		fi, err := os.Stat(outPath)
+		if err != nil {
+			return
 		}
-		tid, _ := strconv.ParseInt(taskID, 10, 64)
-		_, _ = s.m.pg.AddReport(tid, taskDesc, filepath.Base(outPath), outPath, size, in.CompanyName)
+		tid, err := strconv.ParseInt(taskID, 10, 64)
+		if err != nil {
+			return
+		}
+		reportID, err = s.m.pg.AddReport(tid, taskDesc, filepath.Base(outPath), outPath, fi.Size(), in.CompanyName)
 	}()
 	writeJSON(w, 202, snap)
 }

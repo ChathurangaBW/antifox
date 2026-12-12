@@ -152,8 +152,7 @@ func safeName(s string) string {
 	return out
 }
 
-// nowStamp returns a filesystem-safe timestamp. Date.now is available in Go (unlike
-// the workflow sandbox); use wall clock for a unique-ish filename.
+// Keep rapid retries from replacing an earlier export in the same second.
 func nowStamp(_ context.Context) string {
-	return time.Now().Format("20060102-150405")
+	return time.Now().Format("20060102-150405.000000000")
 }
