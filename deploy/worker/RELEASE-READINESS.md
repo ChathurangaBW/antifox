@@ -190,7 +190,7 @@ service's current session or its data.
 | Reproducible builds | pinned, verified for recon | `install-tools.sh` now consumes the committed locks (apt versions, pipx versions, git/template commits) and the release-bundle manifest for ProjectDiscovery binaries. A rebuild from the recorded base digest matched `locks/recon.lock` for all 7 tools. Residual: base OS packages and the bundle binaries still come from the Kali archive and the release bundle. |
 | Continuous isolation | partially tested | One sample per startup does not establish uninterrupted enforcement. |
 | Worker auto-restart | fixed, verified | A systemd user unit (`antifox-worker-web.service`, `Restart=always`) supervises the container. Two kills were each recovered in ~5 s with egress re-applied by the entrypoint (NRestarts 1, 2). Rootless Podman itself does not honour `restart: unless-stopped`. |
-| Complete log coverage | unverified | All 268 saved lines matched journal records in order. 18 lack context. Activity groups totaled 3,667 rows at one snapshot. |
+| Complete log coverage | partial | All 268 saved lines matched journal records in order. The export is not a full-session record. Activity groups totaled 3,667 rows at one snapshot. |
 
 ### Saved journal reconciliation
 
@@ -205,20 +205,31 @@ journal messages from that time, in order. Of the 113 outside the original
 | systemd service messages | 12 |
 | Timestamped application tags: task 6, config 6, pg 3, rbac 3, tools 2, auth 1, kali-tools 1, mainagent 1 | 23 |
 | Untimestamped application entries following a task tag on the same stream at the same journal timestamp (inferred continuations) | 60 |
-| Untimestamped application entries without an earlier timestamped message on their stream in this export | 18 |
+| Startup banners at lines 91–96, 116–121 and 198–203 | 18 |
 
-All 113 carried journal priority 6. Priority alone does not establish message
-meaning. The export ends before task completion was established.
+All three six-line blocks were identical. The four artwork lines, title and
+version line format matched `printBanner` in `cmd/antifox/main.go`. The 60
+inferred continuations lack explicit parent IDs. A complete-session claim
+requires a terminal state and coverage across observation gaps through that end.
 
-### Portal audit pagination (local build only)
+### Portal audit pagination (isolated deployment only)
 
 Authenticated Chromium tested the audit UI against disposable PostgreSQL.
 With four higher-ID inserts during review, pages returned entries 101–52,
 51–2 and 1 exactly once. Refresh showed entry 105 first. This verifies
 pagination under appends, not completeness of the underlying journal.
+An additional run on `127.0.0.1:18789` (binary SHA-256
+`1faaa3a0deebe117e5aa72196a6c5f5e0f698eb2a9de4316a3226b64105ea790`)
+verified Last, Prev and First against the original 101 rows. Changing the
+result filter included rows through 105. Next preserved that boundary after
+another insert; Refresh from page two returned to page one starting at 106.
+The temporary instance was stopped and its database dropped.
+
 The live portal reported `v2.1.35-dev.a441d74`. Of 23 scripts referenced
 by `/system/logs`, zero contained the new `through` query setter, versus
 one of 23 in the tested local export. Live acceptance remains open.
+Acceptance requires the updated frontend and API together, plus an authorized
+browser check of stable page boundaries, filter changes and refresh.
 
 Multi-instance support was inspected in the code, not assumed. Engine
 `Started`/`IsPaused` state is process-local (`server/engine.go:148-157`), so a
