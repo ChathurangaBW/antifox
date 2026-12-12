@@ -25,7 +25,7 @@ the fix, how it is verified, and who can unblock it.
 
 | Item | What is needed | Owner |
 |---|---|---|
-| Portal-to-worker integration | Architecture decision: there is no handoff API, and multi-instance coordination is absent (process-local engine state, no cross-instance lock). A shared execution path needs a design and code change. | user |
+| Portal-to-worker integration | Architecture decision: there is no handoff API, and multi-instance coordination is absent (process-local engine state, no cross-instance lock). Verified state and options are in `deploy/worker/INTEGRATION-DECISION.md`; option A (portal calls the worker's task API) is recommended. | user |
 | Operator acceptance | Temporary local Administrator verified login, the RBAC API and audit pagination live on 2026-12-12 17:53, then was removed. An authorized operator still signs off the dashboard with an existing account. | user |
 | Hosted qualification | Push/tag authorization so the release workflow runs on the candidate; the local full suite and race detector are already green. | user |
 | Private registry | Choice of registry before any image publication | user |
