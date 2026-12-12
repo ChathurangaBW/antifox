@@ -4,13 +4,13 @@ Updated: 2026-12-13.
 
 ## Current state
 
-- `main` is `2f58659`, pushed; working tree clean at that commit.
+- `main` is `a971cf3`, pushed; working tree clean at that commit.
 - GitHub release `v2.1.35` (tag `v2.1.35` → `507d6ec`) is complete: 13 assets and
   `qualification-summary.json` with result `pass` for all six platform reports.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
   `v2.1.30`. The `v2.1.29` and `v2.1.34` releases were retired; their Git tags
   are preserved.
-- Local deployment runs `v2.1.35-dev.2f58659` on all six nodes:
+- Local deployment runs `v2.1.35-dev.a971cf3` on all six nodes:
   - portal: `http://127.0.0.1:8787`
   - web: `http://127.0.0.1:8788`
   - recon: `http://127.0.0.1:8789`
