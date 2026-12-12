@@ -22,8 +22,21 @@ if [[ -n "${EGRESS_TARGET:-}" && -n "${EGRESS_LLM:-}" && -n "${EGRESS_DNS:-}" ]]
     echo "entrypoint: EGRESS_* is set but /opt/antifox-deploy/egress.sh is not mounted" >&2
     exit 1
   fi
-  /opt/antifox-deploy/egress.sh print --target "$EGRESS_TARGET" --llm "$EGRESS_LLM" --dns "$EGRESS_DNS" | nft -f -
+  dns_args=()
+  for resolver in $EGRESS_DNS; do
+    dns_args+=(--dns "$resolver")
+  done
+  /opt/antifox-deploy/egress.sh print --target "$EGRESS_TARGET" --llm "$EGRESS_LLM" "${dns_args[@]}" | nft -f -
   echo "entrypoint: egress allowlist applied before startup"
+  # The search endpoint has no stable address. Once DNS is permitted, allow the
+  # addresses it resolves to; opt in per deployment.
+  if [[ "${EGRESS_WEB_SEARCH:-0}" == "1" ]]; then
+    ips=$(getent ahostsv4 html.duckduckgo.com 2>/dev/null | awk '{print $1}' | sort -u || true)
+    for ip in $ips; do
+      nft insert rule inet worker_egress output ip daddr "$ip" tcp dport 443 accept
+    done
+    echo "entrypoint: web search allowed for ${ips:-no resolved address}"
+  fi
 fi
 
 if [[ ! -x /app/antifox ]]; then
