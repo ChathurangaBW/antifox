@@ -4,6 +4,8 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 
 ## Unreleased — local profile images and inventory reports
 
+- **Custom Tools:** Missing warnings name the declared executable where available. Instance totals separate found, not found and unverified entries from the filtered list count.
+
 - **Privacy:** Redact structured activity without corrupting JSON. Live events omit detail; replay and detail responses mask recognized patterns. History updates now share a transaction and dry runs use a read-only snapshot without startup migrations.
 - **UI:** Usage cards label inferred steps and whole-step errors. Older responses cannot replace a newer result or warning. Browser fixtures cover populated, failed, recovered and out-of-order responses.
 - **Integrity:** `scripts/verify-artifact.sh` checks a detached signature on a provenance record and compares the supplied file with its signed SHA-256. Existing records are not automatically signed.

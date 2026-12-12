@@ -17,23 +17,19 @@ Updated: 2026-12-13.
 - [x] Search preferences: no bulk rewrite of existing agent opt-outs.
   `TestSearchOptOutOnUpgrade` requires `ANTIFOX_OPT_OUT_TEST_DSN` pointing
   at an empty disposable `antifox_optout_fixture` database.
-- [x] The portal setting is enabled (`ddgs`). A host search returned three
-  results. On 2026-12-13 the `web`, `windows` and `re` workers' egress
-  allowlists were corrected to the resolvers they actually use
-  (`169.254.1.1`, `0.250.250.200`) plus the resolved DuckDuckGo address. In all
-  three, `getent` resolved the host and HTTPS returned 202. Recon and reporting
-  have no egress table; the portal resolves normally. This was an allowlist
-  change, not a deployment.
-- [x] The updated `egress.sh`/`egress-reapply.sh` are installed in the runtime.
-  A disposable-container run applied both resolvers and the resolved
-  DuckDuckGo allow; DNS resolved and HTTPS returned 202. The previous runtime
-  scripts are backed up in `/tmp/opencode/runtime-egress-old`.
-- [x] `EGRESS_DNS` lists both resolvers and `EGRESS_WEB_SEARCH=1` is set.
-- [x] All six built-in agents have `web_search=true` in the live database and
-  the column default is `true` for new agents. This overrides any prior
-  per-agent opt-out; each agent can still be toggled in the UI.
+- [x] Offline regression: `TestDuckDuckGoHTTP202IsNotSearchSuccess` requires
+  a rate-limit error and zero results even when the 202 body resembles a hit.
+- [ ] **Live search unsuccessful:** `web`, `windows`, `re` and the disposable
+  container resolved the hostname and received HTTP 202. That establishes
+  reachability only. The Settings search test reported rate limiting. An earlier
+  host query returning three results does not establish worker success.
+  Require a successful application response with usable results. No search
+  result evidence was recorded for `recon` or `reporting`.
+- [ ] Custom Tools: isolated browser checks covered missing, unverified and
+  resolved entries. The dashboard changes are local. The reported live
+  installation issue remains unverified.
 
-### Final local verification — 2026-12-13
+### Earlier local verification — 2026-12-13
 
 Working tree based on `ad8dd41`, after the redaction and search preference
 changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
@@ -52,17 +48,18 @@ changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
 - [ ] **Release signature blocker:** obtain the provenance record for the exact
   release artifact, its detached signature and an independently trusted public
   key from the release authority. Fixture keys cannot authenticate a release.
-  Deployment and historical rewriting remain on hold.
+  The recorded deployment below did not establish release authenticity.
 
 ### Previously recorded deployment
 
-- Deployment and live history changes are **held**. Local fixture results do not certify the deployed build.
+- The PostgreSQL cluster and portal state were reset. Worker images and named
+  volumes were reused. Local fixture results do not certify the deployed build.
 - GitHub release `v2.1.35` (tag `v2.1.35` → `507d6ec`) is complete: 13 assets and
   `qualification-summary.json` with result `pass` for all six platform reports.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
   `v2.1.30`. The `v2.1.29` and `v2.1.34` releases were retired; their Git tags
   are preserved.
-- The live deployment runs `v2.1.35-dev.a971cf3` on all six nodes (built from code `a971cf3`):
+- Last recorded deployment: `00d52ba` on all six nodes, superseding `a971cf3`:
   - portal: `http://127.0.0.1:8787`
   - web: `http://127.0.0.1:8788`
   - recon: `http://127.0.0.1:8789`
@@ -76,7 +73,7 @@ changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
   `~/.local/share/antifox-local/socket`, port `15434`. Databases:
   `postgres` (portal), `antifox_worker_test` (web), `antifox_worker_recon`,
   `antifox_worker_windows`, `antifox_worker_re`, `antifox_worker_reporting`.
-- Registry: 84 entries per instance (42 built-in + 42 shell). Every executable in
+- Historical inventory before the reset: 84 entries per instance (42 built-in + 42 shell). Every executable in
   `tools.map` is registered, and the nine network utilities
   (`snmpwalk`, `snmpget`, `onesixtyone`, `rpcinfo`, `ntpdate`, `tftp`, `nc`,
   `nslookup`, `dig`) are registered in all six databases.
@@ -171,8 +168,8 @@ ANTIFOX_PG_DSN="$DSN" ANTIFOX_TEST_DSN="$DSN" ANTIFOX_SCANNER_TEST_ALLOW=1 \
 ```
 
 A database backup from the last wipe is at
-`/tmp/opencode/antifox-wipe-20261212-230001` (temporary storage; cluster dump
-SHA-256 `3e32e0d8a05d508d06eeaaf1a2e866452be13e3bd65fe37eb66983fd46c80451`).
+`/tmp/opencode/antifox-pre-wipe-20261213-020546` (temporary storage; cluster dump
+SHA-256 `23a8cca815f0e08753f8cb96403b87999df8c18f5baaad018adea5e850be5d80`).
 
 Browser acceptance is opt-in and needs a disposable database, Playwright core
 and a Chromium binary:

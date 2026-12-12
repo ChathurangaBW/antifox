@@ -45,6 +45,8 @@ GRANT USAGE ON SCHEMA public TO observation_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO observation_reader;
 INSERT INTO tools(key,system,description,schema,agents,enabled,kind,exec) VALUES
  ('fixture_builtin',true,'Fixture built-in tool','{}','["worker"]',true,'builtin','{}'),
+ ('fixture_package',false,'Fixture package','{}','["worker"]',true,'shell','{"binary":"fixture_absent_binary_517"}'),
+ ('fixture_unchecked',false,'Fixture without a binary','{}','["worker"]',true,'shell','{}'),
  ('fixture_shell',false,'Fixture shell tool','{}','["worker"]',true,'shell','{"binary":"sh"}');`)
 	if err != nil {
 		t.Fatal(err)
@@ -128,6 +130,20 @@ await p.goto(process.env.FIXTURE_URL+'/system/tools/');await p.getByText('System
 await p.getByText('fixture_builtin',{exact:true}).waitFor();
 await p.getByRole('tab',{name:/Custom Tools/}).click();
 await p.getByText('fixture_shell',{exact:true}).waitFor();
+const missingCard=p.getByRole('button',{name:/fixture_package/});
+const uncheckedCard=p.getByRole('button',{name:/fixture_unchecked/});
+await missingCard.getByText('Not found on this instance: fixture_absent_binary_517',{exact:true}).waitFor();
+await uncheckedCard.getByText('Not verified (no executable declared)',{exact:true}).waitFor();
+if(await uncheckedCard.getByText(/Not found on this instance/).count())throw Error('unchecked entry labeled missing');
+await p.getByText(/On this instance: found 1 · not found 1 · unverified 1/).waitFor();
+await p.getByText(/No profile assigned/).waitFor();
+if(await p.getByText('This profile only',{exact:true}).count())throw Error('profile filter without a profile');
+const filter=p.locator('input[placeholder]').filter({visible:true}).first();
+await filter.fill('fixture_package');
+await p.getByText(/Showing 1 of 3 .*Instance totals: found 1 · not found 1 · unverified 1/).waitFor();
+await filter.fill('');
+await uncheckedCard.waitFor();
+console.log('PASS: missing executable name, unverified status, instance totals and filtered count');
 await p.getByText('Inferred from Bash command text; not confirmed execution.',{exact:true}).waitFor();
 if(!toolsApi.includes('/api/tools/usage:200'))throw Error('missing authenticated usage response');
 const refresh=p.getByRole('button',{name:'Refresh',exact:true});

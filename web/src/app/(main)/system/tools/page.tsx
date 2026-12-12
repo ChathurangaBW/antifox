@@ -313,6 +313,11 @@ function ToolEditor({
   );
 }
 
+function missingExecutable(tool: Tool) {
+  return tool.verification === "missing" ||
+    (tool.verification == null && tool.available === false);
+}
+
 // ToolGridCard is one clickable tile in the catalog grid.
 function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage; onClick: () => void }) {
   const { t } = useTranslation();
@@ -342,9 +347,11 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
             {t("tools.card.disabled")}
           </Badge>
         )}
-        {tool.available === false && (
+        {missingExecutable(tool) && (
           <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
-            {t("tools.card.unavailable")}
+            {tool.binary
+              ? t("tools.card.missingBinary", { binary: tool.binary })
+              : t("tools.card.unavailable")}
           </Badge>
         )}
         {tool.verification === "unverified" && (
@@ -448,15 +455,22 @@ export default function ToolsPage() {
   }, [query]);
   const systemTools = tools.filter((t) => t.system && matchTool(t));
   const allCustom = tools.filter((t) => !t.system);
-  const customTools = allCustom.filter((t) => matchTool(t) && (!profileOnly || t.in_profile !== false));
+  const profile = allCustom[0]?.profile?.trim();
+  const filterProfile = !!profile && profileOnly;
+  const customTools = allCustom.filter((t) => matchTool(t) && (!filterProfile || t.in_profile === true));
   const allSystemCount = tools.filter((t) => t.system).length;
   const allCustomCount = allCustom.length;
-  const inProfileCount = allCustom.filter((t) => t.in_profile !== false).length;
+  const inProfileCount = allCustom.filter((t) => t.in_profile === true).length;
   // "available" means a check was actually made and passed. Entries with no
   // declared executable are unverified, so they are counted separately instead
   // of inflating the available number.
-  const availableCount = allCustom.filter((t) => t.verification === "resolved" || t.verification === "builtin").length;
-  const unverifiedCount = allCustom.filter((t) => t.verification === "unverified").length;
+  const counts = {
+    total: allCustomCount,
+    profileSummary: profile ? tr("tools.profileSummary", { profile, count: inProfileCount }) : tr("tools.noProfile"),
+    available: allCustom.filter((t) => t.verification === "resolved").length,
+    missing: allCustom.filter(missingExecutable).length,
+    unverified: allCustom.filter((t) => t.verification !== "resolved" && !missingExecutable(t)).length,
+  };
   // clicking a built-in tool opens the binding drawer; a custom tool opens its full editor.
   const openTool = (t: Tool) => (t.system ? setSelectedKey(t.key) : setCustomEdit(t));
 
@@ -538,9 +552,9 @@ export default function ToolsPage() {
                 <div>
                   <CardTitle>{tr("tools.tab.custom")}</CardTitle>
                   <CardDescription>
-                    {query.trim()
-                      ? tr("tools.customDescMatch", { shown: customTools.length, total: allCustomCount, inProfile: inProfileCount, available: availableCount, unverified: unverifiedCount })
-                      : tr("tools.customDesc", { total: allCustomCount, inProfile: inProfileCount, available: availableCount, unverified: unverifiedCount })}
+                    {query.trim() || filterProfile
+                      ? tr("tools.customDescMatch", { ...counts, shown: customTools.length })
+                      : tr("tools.customDesc", counts)}
                   </CardDescription>
                   <p className="text-muted-foreground text-xs">
                     {tr("tools.usageHint")}
@@ -550,10 +564,10 @@ export default function ToolsPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-2 text-xs">
+                  {profile && <label className="flex items-center gap-2 text-xs">
                     <Checkbox checked={profileOnly} onCheckedChange={(v) => setProfileOnly(!!v)} />
                     {tr("tools.profileOnly")}
-                  </label>
+                  </label>}
                   <Button size="sm" onClick={() => setCustomEdit("new")}>
                     <PlusIcon /> {tr("tools.newCustom")}
                   </Button>
@@ -563,7 +577,7 @@ export default function ToolsPage() {
             <CardContent>
               {customTools.length === 0 ? (
                 <p className="text-muted-foreground py-6 text-center text-sm">
-                  {query.trim() ? tr("tools.noCustomMatch") : tr("tools.noCustomTools")}
+                  {query.trim() || filterProfile ? tr("tools.noCustomMatch") : tr("tools.noCustomTools")}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

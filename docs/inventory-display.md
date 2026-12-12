@@ -1,14 +1,17 @@
 # Reading the Custom Tools count
 
-“Executable not found on this instance” means the server could not locate
-the declared executable in its environment. It does not rule out a copy
+“Not found on this instance” names the executable the server could not locate
+when that name is available. For example, the `binutils` card checks `objdump`,
+not every executable in the package. The result does not rule out a copy
 elsewhere. An entry without a warning may have no executable to check.
 The list never runs a tool to verify that it works.
 
 The tab counts non-system records returned by the current instance. Search
 changes the number shown in the list, but not the tab total. A pending first
 request shows a loading message. A failed first request shows an error rather
-than an empty inventory. If a refresh fails, the last successful list remains
+than an empty inventory. Found, not found and unverified totals cover the entire
+instance even when search or the profile filter narrows the list.
+If a refresh fails, the last successful list remains
 visible alongside the error.
 
 ## Deployment status — 2026-12-12
