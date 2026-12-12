@@ -190,7 +190,25 @@ service's current session or its data.
 | Reproducible builds | pinned, verified for recon | `install-tools.sh` now consumes the committed locks (apt versions, pipx versions, git/template commits) and the release-bundle manifest for ProjectDiscovery binaries. A rebuild from the recorded base digest matched `locks/recon.lock` for all 7 tools. Residual: base OS packages and the bundle binaries still come from the Kali archive and the release bundle. |
 | Continuous isolation | partially tested | One sample per startup does not establish uninterrupted enforcement. |
 | Worker auto-restart | fixed, verified | A systemd user unit (`antifox-worker-web.service`, `Restart=always`) supervises the container. Two kills were each recovered in ~5 s with egress re-applied by the entrypoint (NRestarts 1, 2). Rootless Podman itself does not honour `restart: unless-stopped`. |
-| Complete log coverage | unverified | 155 of 268 nonblank journal lines classified, 113 unclassified. The separate keyword scan matched 36 lines. Activity groups totaled 3,667 rows at one snapshot. |
+| Complete log coverage | unverified | All 268 saved lines matched journal records in order. 18 lack context. Activity groups totaled 3,667 rows at one snapshot. |
+
+### Saved journal reconciliation
+
+The export beginning at 05:08 UAE (SHA-256
+`c3adbb17c3e0aa7e5d276e28df82da4858e53152084d1070cc0b2e1fe5f0c377`)
+spans multiple portal starts. Its 268 lines matched the first 268 retained
+journal messages from that time, in order. Of the 113 outside the original
+155 matches:
+
+| Evidence | Count |
+|---|---:|
+| systemd service messages | 12 |
+| Timestamped application tags: task 6, config 6, pg 3, rbac 3, tools 2, auth 1, kali-tools 1, mainagent 1 | 23 |
+| Untimestamped application entries following a task tag on the same stream at the same journal timestamp (inferred continuations) | 60 |
+| Untimestamped application entries without an earlier timestamped message on their stream in this export | 18 |
+
+All 113 carried journal priority 6. Priority alone does not establish message
+meaning. The export ends before task completion was established.
 
 ### Portal audit pagination (local build only)
 
@@ -198,6 +216,9 @@ Authenticated Chromium tested the audit UI against disposable PostgreSQL.
 With four higher-ID inserts during review, pages returned entries 101–52,
 51–2 and 1 exactly once. Refresh showed entry 105 first. This verifies
 pagination under appends, not completeness of the underlying journal.
+The live portal reported `v2.1.35-dev.a441d74`. Of 23 scripts referenced
+by `/system/logs`, zero contained the new `through` query setter, versus
+one of 23 in the tested local export. Live acceptance remains open.
 
 Multi-instance support was inspected in the code, not assumed. Engine
 `Started`/`IsPaused` state is process-local (`server/engine.go:148-157`), so a

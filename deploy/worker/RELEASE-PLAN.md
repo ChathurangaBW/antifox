@@ -8,7 +8,7 @@ the fix, how it is verified, and who can unblock it.
 | Item | Fix | Verification | State |
 |---|---|---|---|
 | Continuous isolation | Startup observations | One sample per start across three starts | partial; continuous enforcement unproven |
-| Log coverage | Reconcile captured counts and disclose gaps | 113 of 268 nonblank journal lines unclassified; 3,667 activity rows grouped | partial |
+| Log coverage | Reconcile captured counts and disclose gaps | 268/268 saved messages matched in order; 60 inferred continuations and 18 without context; 3,667 activity rows grouped | partial |
 | Audit pagination | Bound each review to its initial newest ID until refresh | Authenticated Chromium and disposable PostgreSQL: 101 original entries on three pages with four concurrent appends | verified locally |
 | Portal shell/tool availability | Read-only `/usr` plus `/tools-bin` in the sandbox, tools copied from local images | Binaries present in the live process; Bash calls succeeding | done, partial tool set |
 | Audit refusal display | Refused results get their own badge, filter and error banner | TypeScript build; 15 badge cases in 3 locales | done |
