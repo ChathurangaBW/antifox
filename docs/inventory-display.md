@@ -30,3 +30,20 @@ records without a declared executable can return `true` without a lookup.
 The snapshots do not establish offline installation, deployment without
 manual changes, or end-to-end result delivery. No execution pass rate can
 be calculated from these responses.
+
+### Fresh deployment checks (2026-12-12)
+
+Each check used a new database, a new data directory or volume, and the
+`90c9888` binary. Counts are `/api/tools` entries with `available: true`.
+
+| Deployment | Available | Unavailable |
+| --- | ---: | ---: |
+| Bare binary, no tool bundle | 44 / 64 | 20 |
+| Bare binary + repository `bundle/` | 49 / 64 | 15 |
+| Pinned worker image + new volume | 58 / 64 | 6 |
+
+The pinned image was missing `dnsx`, `httpx`, `naabu`, `nmap`,
+`subfinder` and `vulnx`. Staging the repository bundle closes five of
+those; `nmap` needs separate provisioning. The live instances reach 64/64
+only after those manual additions, so a fresh deployment does not match
+the live environment by itself.
