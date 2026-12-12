@@ -1802,6 +1802,8 @@
     "customDesc": "shell (bash declaration) / command / script (Python) / http (API) — {{total}} total, click a card to edit",
     "noCustomMatch": "No matching custom tools",
     "noCustomTools": "(No custom tools yet, click \"New Custom Tool\" in the top right)",
+    "loadError": "Failed to load tools",
+    "refresh": "Refresh",
     "tab": {
       "system": "System Tools",
       "custom": "Custom Tools"

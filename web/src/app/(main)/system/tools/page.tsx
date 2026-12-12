@@ -367,14 +367,24 @@ export default function ToolsPage() {
   const [captureOn, setCaptureOn] = React.useState(false);
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
   const [customEdit, setCustomEdit] = React.useState<Tool | "new" | null>(null);
+  const [toolsErr, setToolsErr] = React.useState(false);
 
   const reload = React.useCallback(() => {
-    api.tools().then(setTools).catch(() => setTools([]));
+    api.tools()
+      .then((list) => {
+        setTools(list);
+        setToolsErr(false);
+      })
+      .catch(() => setToolsErr(true));
   }, []);
   React.useEffect(() => {
     reload();
     api.agents().then(setAgents).catch(() => {});
     api.settings().then((s) => setCaptureOn(!!s.traffic_capture)).catch(() => {});
+    // Registry rows can change outside this page (agent, CLI, another admin).
+    const onFocus = () => reload();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [reload]);
 
   const [query, setQuery] = React.useState("");
@@ -403,14 +413,19 @@ export default function ToolsPage() {
           <h1 className="text-xl font-semibold tracking-tight">{tr("tools.title")}</h1>
           <p className="text-muted-foreground text-sm">{tr("tools.subtitle")}</p>
         </div>
-        <div className="relative w-64">
-          <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
-          <Input
-            className="h-8 pl-8 text-sm"
-            placeholder={tr("tools.searchPlaceholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative w-64">
+            <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
+            <Input
+              className="h-8 pl-8 text-sm"
+              placeholder={tr("tools.searchPlaceholder")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <Button variant="outline" size="sm" className="h-8" onClick={reload}>
+            <RotateCcwIcon /> {tr("tools.refresh")}
+          </Button>
         </div>
       </div>
 
@@ -433,7 +448,11 @@ export default function ToolsPage() {
             <CardContent>
               {systemTools.length === 0 ? (
                 <p className="text-muted-foreground py-6 text-center text-sm">
-                  {query.trim() ? tr("tools.noSystemMatch") : tr("tools.noSystemTools")}
+                  {toolsErr
+                    ? tr("tools.loadError")
+                    : query.trim()
+                      ? tr("tools.noSystemMatch")
+                      : tr("tools.noSystemTools")}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -466,7 +485,11 @@ export default function ToolsPage() {
             <CardContent>
               {customTools.length === 0 ? (
                 <p className="text-muted-foreground py-6 text-center text-sm">
-                  {query.trim() ? tr("tools.noCustomMatch") : tr("tools.noCustomTools")}
+                  {toolsErr
+                    ? tr("tools.loadError")
+                    : query.trim()
+                      ? tr("tools.noCustomMatch")
+                      : tr("tools.noCustomTools")}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
