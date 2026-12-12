@@ -116,6 +116,24 @@ matched the portal SHA-256 above. The saved v2.1.34 binary matched the
 pre-upgrade SHA-256 `03c100cf5770132efba7150556e5969721d0a40fc0aad3f8e51e7064067d8a11`.
 This verifies the backup file, not a rollback rehearsal.
 
+### Portal rollback rehearsal — 2026-12-12, `6f28f10`
+
+Run on a disposable PostgreSQL database and data directory on port 18790,
+never on the live portal.
+
+| Step | Binary | Health version | Marker row | Schema tables |
+|---|---|---|---:|---:|
+| 1. start current | `portal-15e9142` | v2.1.35-dev.15e9142 | kept | 48 |
+| 2. roll back | v2.1.34 backup | v2.1.34 | kept | 48 |
+| 3. roll forward | `portal-15e9142` | v2.1.35-dev.15e9142 | kept | 48 |
+
+The marker setting written before rollback survived both directions, the
+schema table count was unchanged, and the three logs contained no
+error/fatal/panic lines apart from excluded MCP/npx startup notices. The
+database, data directory and listener were removed afterwards (0 remaining).
+This validates the saved binary on a disposable instance, not the live
+service's current session or its data.
+
 ## Fixed during readiness
 
 - Refused installs are audited (`result=refused`), tested against PostgreSQL.
