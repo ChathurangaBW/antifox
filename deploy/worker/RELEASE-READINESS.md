@@ -97,6 +97,25 @@ caused `TestAuthInitRequiresSetupToken` to skip despite a successful package
 exit. With URL syntax, that test and `TestRefusedToolInstallIsAudited` both
 ran and passed. No disposable portal or setup databases remained.
 
+### Live portal checks — 2026-12-12, `a8a1e5f`
+
+Chromium 160.0.8195.19 opened each route in a separate signed-out context on
+`127.0.0.1:8787`. No credentials were submitted.
+
+| Entry path | Final path | Password input visible | Uncaught JS errors | HTTP errors (document, script, CSS, font) |
+|---|---|---|---:|---:|
+| `/` | `/login` | yes | 0 | 0 |
+| `/login` | `/login` | yes | 0 | 0 |
+| `/system/logs` | `/login` | yes | 0 | 0 |
+| `/dashboard` | `/login` | yes | 0 | 0 |
+
+The root page reached sign-in after JavaScript ran, resolving the earlier
+ambiguity from raw HTML. Signed-out `GET /api/audit/logs` returned HTTP 401.
+The executable of the process listening on port 8787 (PID 385084 at review)
+matched the portal SHA-256 above. The saved v2.1.34 binary matched the
+pre-upgrade SHA-256 `03c100cf5770132efba7150556e5969721d0a40fc0aad3f8e51e7064067d8a11`.
+This verifies the backup file, not a rollback rehearsal.
+
 ## Fixed during readiness
 
 - Refused installs are audited (`result=refused`), tested against PostgreSQL.
@@ -108,11 +127,12 @@ ran and passed. No disposable portal or setup databases remained.
 
 ## Open items
 
-| Item | Owner | Note |
+| Item | Status | Note |
 |---|---|---|
-| Push commits / publish release | user | local commits ahead of `origin/main`; no push without instruction |
-| Private registry | user decision | images are local-only; publish by digest |
-| Publish the local RC | user | v2.1.35-dev runs locally; tag, push, and release workflow not run |
+| Live-account acceptance | pending | An authorized operator must confirm the dashboard and audit filters using an existing portal account. Disposable-account tests are separate. |
+| Repository-wide qualification | unverified | Zero skips confirmed only for the 86 scoped tests. No hosted qualification of these artifacts. |
+| Publication | not authorized | Local only; no push, tag or release workflow for this candidate. |
+| Private registry | undecided | Images are local-only. |
 | Portal-to-worker task handoff | not demonstrated | two independent instances were verified, not integration |
 | Reproducible rebuilds | not established | recorded versions are post-build observations |
-| Seven unregistered skills | documented | deliberate exclusions enforced by `TestShippedSkillsHaveDeliberateVisibility` |
+| Continuous isolation | not demonstrated | The restart test required manual restoration. |
