@@ -29,7 +29,8 @@ Updated: 2026-12-13.
   (`snmpwalk`, `snmpget`, `onesixtyone`, `rpcinfo`, `ntpdate`, `tftp`, `nc`,
   `nslookup`, `dig`) are registered in all six databases.
 - Profile entries present: web 27/27, recon 16/16, windows 14/14, re 20/20,
-  reporting 0 planned.
+  reporting 0 planned. In-container acceptance (`acceptance.sh`) executed each
+  planned tool's version probe and passed in all five profile nodes.
 
 ## First-run step
 
@@ -121,3 +122,16 @@ ANTIFOX_PG_DSN="$DSN" ANTIFOX_TEST_DSN="$DSN" ANTIFOX_SCANNER_TEST_ALLOW=1 \
 A database backup from the last wipe is at
 `/tmp/opencode/antifox-wipe-20261212-230001` (temporary storage; cluster dump
 SHA-256 `3e32e0d8a05d508d06eeaaf1a2e866452be13e3bd65fe37eb66983fd46c80451`).
+
+Browser acceptance is opt-in and needs a disposable database, Playwright core
+and a Chromium binary:
+
+```bash
+ANTIFOX_DISPOSABLE_TEST_DSN="$DISPOSABLE_DSN" \
+ANTIFOX_DISPOSABLE_READER_DSN="$READER_DSN" \
+PLAYWRIGHT_PATH=/path/to/node_modules/playwright-core \
+TEST_CHROMIUM_PATH=/path/to/chrome ANTIFOX_TEST_ACTUAL_UI=1 \
+FIXTURE_SCREENSHOT=/tmp/tools-ui.png \
+  go test -tags 'browserintegration embedui' ./server \
+    -run TestDisposablePostgresBrowser -count=1 -v
+```

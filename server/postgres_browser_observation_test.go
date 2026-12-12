@@ -38,11 +38,14 @@ func TestDisposablePostgresBrowser(t *testing.T) {
 INSERT INTO rbac_users(id,username,password_hash) VALUES ('fixture','fixture','unused');
 INSERT INTO rbac_roles(id,name,scope) VALUES ('fixture','fixture','all');
 INSERT INTO rbac_user_roles VALUES ('fixture','fixture');
-INSERT INTO rbac_role_permissions VALUES ('fixture','dashboard:read'),('fixture','task:read'),('fixture','task:write');
+INSERT INTO rbac_role_permissions VALUES ('fixture','dashboard:read'),('fixture','task:read'),('fixture','task:write'),('fixture','tool:read');
 CREATE ROLE observation_reader LOGIN PASSWORD 'disposable-reader';
 GRANT CONNECT ON DATABASE antifox_disposable TO observation_reader;
 GRANT USAGE ON SCHEMA public TO observation_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO observation_reader;`)
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO observation_reader;
+INSERT INTO tools(key,system,description,schema,agents,enabled,kind,exec) VALUES
+ ('fixture_builtin',true,'Fixture built-in tool','{}','["worker"]',true,'builtin','{}'),
+ ('fixture_shell',false,'Fixture shell tool','{}','["worker"]',true,'shell','{"binary":"sh"}');`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +83,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO observation_reader;`)
 	mux.HandleFunc("GET /api/auth/status", login.authStatus)
 	mux.HandleFunc("GET /api/rbac/me", s.rbacMe)
 	mux.HandleFunc("GET /api/stats", s.stats)
+	mux.HandleFunc("GET /api/tools", s.pgListTools)
+	mux.HandleFunc("GET /api/tools/usage", s.pgToolUsage)
 	mux.HandleFunc("GET /api/tasks", s.listTasks)
 	mux.HandleFunc("POST /api/tasks/{id}/control", s.control)
 	protected := s.requireAuth(mux)
@@ -105,7 +110,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO observation_reader;`)
 	if os.Getenv("ANTIFOX_TEST_ACTUAL_UI") == "1" {
 		uiScript := `const {chromium}=require(process.env.PLAYWRIGHT_PATH);
 (async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.TEST_CHROMIUM_PATH,args:['--no-sandbox']});try{
-const p=await b.newPage();const errors=[],external=[],logins=[];p.on('pageerror',e=>errors.push(e.message));
+const p=await b.newPage();const errors=[],external=[],logins=[],toolsApi=[];p.on('pageerror',e=>errors.push(e.message));
+p.on('response',r=>{if(r.url().includes('/api/tools'))toolsApi.push(r.url().replace(process.env.FIXTURE_URL,'')+':'+r.status())});
 await p.addInitScript(()=>localStorage.setItem('antifox-lang','en-US'));
 await p.route('**/*',r=>{if(new URL(r.request().url()).origin!==process.env.FIXTURE_URL){external.push(r.request().url());return r.abort()}return r.continue()});
 p.on('response',r=>{if(r.url().endsWith('/api/auth/login'))logins.push(r.status())});
@@ -117,6 +123,12 @@ await Promise.all([p.waitForResponse(r=>r.url().endsWith('/api/auth/login')&&r.s
 await p.waitForURL('**/function/tasks/**');await p.getByText('UI login fixture task',{exact:true}).waitFor();
 if(!await p.evaluate(()=>localStorage.getItem('antifox_token')))throw Error('login token missing');
 await p.reload();await p.getByText('UI login fixture task',{exact:true}).waitFor();
+// Tools page: registry renders, and usage is labeled as inferred, not confirmed.
+await p.goto(process.env.FIXTURE_URL+'/system/tools/');await p.getByText('System Tools',{exact:true}).first().waitFor();
+{const body=await p.locator('body').innerText();if(!body.includes('fixture_builtin'))throw Error('tools body: '+body.slice(0,600)+' api: '+toolsApi.join(','));}
+await p.getByRole('tab',{name:/Custom Tools/}).click();
+await p.getByText('fixture_shell',{exact:true}).waitFor();
+await p.getByText('Inferred from Bash command text; not confirmed execution.',{exact:true}).waitFor();
 if(errors.length||external.length)throw Error(JSON.stringify({errors,external}));
 await p.screenshot({path:process.env.FIXTURE_SCREENSHOT,fullPage:true});console.log(JSON.stringify({loginStatuses:logins,taskVisible:true,reloadAuthenticated:true,javascriptErrors:errors,externalRequests:external}));
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});`

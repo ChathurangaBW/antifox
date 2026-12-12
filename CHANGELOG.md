@@ -27,6 +27,7 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Changed:** the i18n check now validates key and `{{placeholder}}` parity across en-US, zh-TW and zh-CN instead of only zh-CN.
 - **Added:** `scripts/provenance.sh` records the deployed binary's hash and VCS revision, image ids/digests, container ids and catalog fingerprint as JSON, so a deployment's actual artifacts can be compared instead of recalled.
 - **Changed:** `/api/tools/usage` states `basis: inferred_from_command_text`, and the Tools page shows the inference note and an explicit error when usage cannot be loaded.
+- **Verified:** the opt-in browser integration test (`-tags 'browserintegration embedui'`) now also loads the Tools page: the system card renders, the Custom Tools tab shows a fixture shell tool, the inferred-usage note is visible, and the browser reports no JavaScript errors or external requests. It ran against a disposable PostgreSQL database with a read-only runtime role using the cached Chromium.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 
