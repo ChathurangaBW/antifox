@@ -244,11 +244,11 @@ that `get_worker_output` refers to.
 Portal execution environment (2026-12-12): the bwrap sandbox read-only binds
 `/usr` (bash, nmap, curl, python3, perl), `/tools-bin` (httpx, naabu, subfinder,
 dnsx, ffuf, nuclei, katana, gobuster, feroxbuster, dalfox, sslscan, arjun,
-jwt_tool, wafw00f, nikto, sqlmap) and their support trees (`/opt/tools-share/sqlmap`,
+jwt_tool, wafw00f, nikto, sqlmap, whatweb) and their support trees (`/opt/tools-share/sqlmap`,
 `/var/lib/nikto`, `/opt/pipx`, `/opt/git`, `/opt/tools-py`, `/opt/tools-perl5`,
+`/opt/tools-ruby`, `/opt/tools-ruby-lib`, `/opt/tools-share/whatweb`,
 `/etc/nikto.conf`), with
 `PATH=/tools-bin:/usr/bin:/bin:/usr/sbin:/sbin`. Verified by running each in the
-same sandbox layout: sqlmap 1.10.12#stable, Nikto 2.6.1, wafw00f, arjun and
-jwt_tool. `whatweb` is not bundled because it needs Ruby, which the host does
-not provide. Local execution in the portal departs from the portal-only design
+same sandbox layout: sqlmap 1.10.12#stable, Nikto 2.6.1, wafw00f, arjun,
+jwt_tool and WhatWeb 0.6.4 with 1,849 plugins (Ruby 3.3.14 bundled). Local execution in the portal departs from the portal-only design
 and provides no evidence of execution on the separate worker.
