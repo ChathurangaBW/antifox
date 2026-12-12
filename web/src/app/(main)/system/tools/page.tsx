@@ -362,20 +362,25 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
 
 export default function ToolsPage() {
   const { t: tr } = useTranslation();
-  const [tools, setTools] = React.useState<Tool[]>([]);
+  const [inventory, setInventory] = React.useState<Tool[] | null>(null);
+  const tools = inventory ?? [];
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [captureOn, setCaptureOn] = React.useState(false);
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
   const [customEdit, setCustomEdit] = React.useState<Tool | "new" | null>(null);
   const [toolsErr, setToolsErr] = React.useState(false);
 
+  const latestRequest = React.useRef(0);
   const reload = React.useCallback(() => {
+    const request = ++latestRequest.current;
+    setToolsErr(false);
     api.tools()
       .then((list) => {
-        setTools(list);
-        setToolsErr(false);
+        if (request === latestRequest.current) setInventory(list);
       })
-      .catch(() => setToolsErr(true));
+      .catch(() => {
+        if (request === latestRequest.current) setToolsErr(true);
+      });
   }, []);
   React.useEffect(() => {
     reload();
@@ -432,7 +437,9 @@ export default function ToolsPage() {
       <Tabs defaultValue="system">
         <TabsList>
           <TabsTrigger value="system">{tr("tools.tab.system")}</TabsTrigger>
-          <TabsTrigger value="custom">{tr("tools.tab.custom")}</TabsTrigger>
+          <TabsTrigger value="custom">
+            {tr("tools.tab.custom")}{inventory !== null && ` (${allCustomCount})`}
+          </TabsTrigger>
         </TabsList>
         {toolsErr && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -440,7 +447,8 @@ export default function ToolsPage() {
           </p>
         )}
 
-        <TabsContent value="system">
+        {inventory === null && !toolsErr && <p role="status">{tr("common.loading")}</p>}
+        {inventory !== null && <TabsContent value="system">
           <Card>
             <CardHeader>
               <CardTitle>{tr("tools.tab.system")}</CardTitle>
@@ -464,9 +472,9 @@ export default function ToolsPage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="custom">
+        {inventory !== null && <TabsContent value="custom">
           <Card>
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
@@ -497,7 +505,7 @@ export default function ToolsPage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
       </Tabs>
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelectedKey(null)}>
