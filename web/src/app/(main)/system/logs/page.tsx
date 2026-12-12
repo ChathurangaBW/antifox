@@ -267,23 +267,44 @@ function SystemLogPanel() {
 // ---------- Login and audit (audit form, service end page)----------
 const PAGE_SIZE = 50;
 
+function AuditResult({ result }: { result: string }) {
+  const { t } = useTranslation();
+  const [label, tone] = (() => {
+    switch (result) {
+      case "success":
+        return [t("logs.audit.resSuccess"), "border-emerald-500/40 text-emerald-600 dark:text-emerald-400"];
+      case "fail":
+        return [t("logs.audit.resFail"), "border-red-500/40 text-red-600 dark:text-red-400"];
+      case "refused":
+        return [t("logs.audit.resRefused"), "border-amber-500/40 text-amber-700 dark:text-amber-400"];
+      default:
+        return [result.trim() || t("logs.audit.resUnknown"), "text-muted-foreground"];
+    }
+  })();
+  return <Badge variant="outline" className={cn("text-[10px]", tone)}>{label}</Badge>;
+}
+
 function AuditLogPanel() {
   const { t } = useTranslation();
   const [logs, setLogs] = React.useState<AuditLog[]>([]);
   const [total, setTotal] = React.useState(0);
   const [page, setPage] = React.useState(0);
-  const [category, setCategory] = React.useState("auth");
+  const [category, setCategory] = React.useState("");
+  const request = React.useRef(0);
   const [result, setResult] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [err, setErr] = React.useState("");
 
   const load = React.useCallback(async () => {
+    const current = ++request.current;
     if (MOCK) {
       setLogs([]);
       setTotal(0);
       return;
     }
     setLoading(true);
+    setLogs([]);
+    setTotal(0);
     setErr("");
     try {
       const data = await api.auditLogs({
@@ -292,12 +313,13 @@ function AuditLogPanel() {
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
       });
+      if (current !== request.current) return;
       setLogs(data.logs ?? []);
       setTotal(data.total ?? 0);
     } catch {
-      setErr(t("logs.audit.loadError"));
+      if (current === request.current) setErr(t("logs.audit.loadError"));
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }, [category, result, page, t]);
 
@@ -326,11 +348,13 @@ function AuditLogPanel() {
           <NativeSelectOption value="auth">{t("logs.audit.catAuth")}</NativeSelectOption>
           <NativeSelectOption value="rbac">{t("logs.audit.catRbac")}</NativeSelectOption>
           <NativeSelectOption value="config">{t("logs.audit.catConfig")}</NativeSelectOption>
+          <NativeSelectOption value="tool">{t("logs.audit.catTool")}</NativeSelectOption>
         </NativeSelect>
         <NativeSelect size="sm" value={result} onChange={(e) => changeResult(e.target.value)} className="min-w-[7rem]">
           <NativeSelectOption value="">{t("logs.audit.resAll")}</NativeSelectOption>
           <NativeSelectOption value="success">{t("logs.audit.resSuccess")}</NativeSelectOption>
           <NativeSelectOption value="fail">{t("logs.audit.resFail")}</NativeSelectOption>
+          <NativeSelectOption value="refused">{t("logs.audit.resRefused")}</NativeSelectOption>
         </NativeSelect>
         <Button size="sm" variant="outline" className="h-7" onClick={() => void load()} disabled={loading}>
           {loading ? t("common.loading") : t("logs.audit.refresh")}
@@ -356,12 +380,11 @@ function AuditLogPanel() {
             {logs.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">
-                  {err || t("logs.audit.empty")}
+                  {loading ? t("common.loading") : err || t("logs.audit.empty")}
                 </td>
               </tr>
             ) : (
               logs.map((l) => {
-                const isFail = l.result === "fail";
                 const isLock = l.action === "login_locked";
                 return (
                   <tr key={l.id} className={cn("border-t hover:bg-muted/30", isLock && "bg-red-500/5")}>
@@ -372,17 +395,7 @@ function AuditLogPanel() {
                       {l.action}
                     </td>
                     <td className="px-3 py-1.5">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[10px]",
-                          isFail
-                            ? "border-red-500/40 text-red-600 dark:text-red-400"
-                            : "border-emerald-500/40 text-emerald-600 dark:text-emerald-400",
-                        )}
-                      >
-                        {isFail ? t("logs.audit.resFail") : t("logs.audit.resSuccess")}
-                      </Badge>
+                      <AuditResult result={l.result} />
                     </td>
                     <td className="px-3 py-1.5 whitespace-nowrap font-mono text-[11px] text-muted-foreground">{l.ip || "—"}</td>
                     <td className="px-3 py-1.5 break-words">{l.message}</td>
