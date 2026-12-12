@@ -77,5 +77,5 @@ Per-profile versions are locked in `deploy/worker/locks/<profile>.lock`
 | Private registry | user decision | images are local-only; publish by digest |
 | Publish the local RC | user | v2.1.35-dev runs locally; tag, push, and release workflow not run |
 | Portal-to-worker task handoff | not demonstrated | two independent instances were verified, not integration |
-| Reproducible rebuilds | open | base images are digest-pinned; tool versions are not |
-| Seven unregistered skills | decision needed | register or document as deliberately excluded |
+| Reproducible rebuilds | locked | base images digest-pinned; tool versions recorded in `locks/*.lock` and checkable |
+| Seven unregistered skills | documented | deliberate exclusions enforced by `TestShippedSkillsHaveDeliberateVisibility` |
