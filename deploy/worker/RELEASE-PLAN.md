@@ -27,7 +27,7 @@ the fix, how it is verified, and who can unblock it.
 |---|---|---|
 | Portal-to-worker integration | Architecture decision: there is no handoff API, and multi-instance coordination is absent (process-local engine state, no cross-instance lock). A shared execution path needs a design and code change. | user |
 | Operator acceptance | Temporary local Administrator verified login, the RBAC API and audit pagination live on 2026-12-12 17:53, then was removed. An authorized operator still signs off the dashboard with an existing account. | user |
-| Repository-wide qualification | Push/tag authorization so the release workflow runs on the candidate | user |
+| Hosted qualification | Push/tag authorization so the release workflow runs on the candidate; the local full suite and race detector are already green. | user |
 | Private registry | Choice of registry before any image publication | user |
 
 ## Exit criteria for a GO

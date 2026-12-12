@@ -177,9 +177,10 @@ Snapshot comparison detects drift; it does not pin the inputs of a future build.
   identical audit HTML and 23 matching JS assets. No fixture rows were added
   to the live database. Live-account acceptance remains outstanding.
 - Rollback binary: `~/.antifox-release-backups/bin-v2134/antifox` (v2.1.34).
-- Local vet, docs, package and race commands returned success. The prior run
-  did not establish zero skipped tests. The audit test requires a separate
-  test DSN. Hosted CI remains unverified.
+- Local vet, docs, package and race commands returned success. The earlier
+  scoped run below did not establish zero skipped tests; the later
+  repository-wide run at `761507b` did (341/341, 0 skips, race included).
+  Hosted CI remains unverified.
 - Not tagged, not pushed, not qualified by the release workflow.
 
 ### Portal quality check — 2026-12-12, `ab402ac`
@@ -194,6 +195,23 @@ PostgreSQL 18.7 database using a URL. The first run's keyword-style DSN
 caused `TestAuthInitRequiresSetupToken` to skip despite a successful package
 exit. With URL syntax, that test and `TestRefusedToolInstallIsAudited` both
 ran and passed. No disposable portal or setup databases remained.
+
+### Repository-wide local qualification — 2026-12-12 18:05–18:08, `761507b`
+
+Ran against disposable PostgreSQL 18.7 databases with pgvector 0.8.1.
+`ANTIFOX_PG_DSN` and `ANTIFOX_TEST_DSN` used URL syntax pointing at the same
+database, `ANTIFOX_SCANNER_TEST_ALLOW=1` was set, and packages ran serially
+(`-p 1`):
+
+| Command | Result |
+|---|---|
+| `go test -count=1 -p 1 -json ./...` | 341 passed, 0 failed, 0 skipped, exit 0 |
+| `CGO_ENABLED=1 go test -count=1 -p 1 -race -json ./...` | 341 passed, 0 failed, 0 skipped, no `DATA RACE`, exit 0 |
+
+Eleven packages contained tests; the counts cover every test in the
+repository. Both disposable databases were dropped afterwards. This is a
+local qualification of source `761507b`; it does not replace hosted CI on
+the exact published artifacts, and no push or tag occurred.
 
 ### Live portal checks — 2026-12-12, `a8a1e5f`
 
@@ -249,7 +267,7 @@ service's current session or its data.
 | Item | Status | Note |
 |---|---|---|
 | Live-account acceptance | partial | A temporary local Administrator verified login, the RBAC API and audit pagination on the live portal on 2026-12-12 17:53, then was removed. An operator still needs to sign off the dashboard with an existing account. |
-| Repository-wide qualification | unverified | Zero skips confirmed only for the 86 scoped tests. Local tests do not require publication. |
+| Repository-wide qualification | partial | Local full suite and race detector each passed 341/341 with 0 skips at `761507b`. Hosted CI on the published artifacts remains unverified. |
 | Publication | blocked on user | Local only; no push, tag or release workflow for this candidate. |
 | Private registry | blocked on user | Images are local-only. |
 | Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
