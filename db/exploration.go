@@ -480,7 +480,7 @@ ORDER BY count(*) DESC, u.executable`)
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ToolUsage
+	out := []ToolUsage{}
 	for rows.Next() {
 		var u ToolUsage
 		if err := rows.Scan(&u.Tool, &u.Calls, &u.Errors, &u.LastUsed); err != nil {
