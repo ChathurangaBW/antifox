@@ -17,7 +17,7 @@ or review rows. This is not a verified finding or a successful acceptance run.
 
 | Component | Where | Version | Status |
 |---|---|---|---|
-| Portal | `127.0.0.1:8787` (bwrap sandbox) | v2.1.35-dev (local RC) | healthy |
+| Portal | `127.0.0.1:8787` (bwrap sandbox) | v2.1.35-dev.15e9142 | healthy |
 | Portal database | PostgreSQL 18.7, socket `:15434`, db `postgres` | — | active |
 | Worker instance | `127.0.0.1:8788` (podman, digest-pinned) | v2.1.35-dev (local RC) | healthy, `restart: unless-stopped` |
 | Worker database | same cluster, db `antifox_worker_test` | — | active |
@@ -71,11 +71,17 @@ Snapshot comparison detects drift; it does not pin the inputs of a future build.
 ## Local release candidate
 
 - Built from `main` with `-tags embedui -trimpath -ldflags "-s -w -X main.version=v2.1.35-dev"`.
-- Deployed to both the portal and the worker; both report `v2.1.35-dev` from `/api/health`.
+- The portal subsequently received a separate audit UI build from `15e9142`
+  (SHA-256 `e94b93de20770782d1e371d43f80f509205236428512f461966e42bed3aca244`).
+  Authenticated Chromium acceptance against a disposable PostgreSQL database
+  returned four tool events and one refusal (HTTP 200). Labels matched for
+  success, failure, refusal and an unknown result. The live portal served
+  identical audit HTML and 23 matching JS assets. No fixture rows were added
+  to the live database. Live-account acceptance remains outstanding.
 - Rollback binary: `~/.antifox-release-backups/bin-v2134/antifox` (v2.1.34).
 - Local vet, docs, package and race commands returned success. The prior run
   did not establish zero skipped tests. The audit test requires a separate
-  test DSN. Hosted CI and signed-in portal acceptance remain unverified.
+  test DSN. Hosted CI remains unverified.
 - Not tagged, not pushed, not qualified by the release workflow.
 
 ## Fixed during readiness
