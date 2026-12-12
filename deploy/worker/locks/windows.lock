@@ -1,0 +1,8 @@
+# profile=windows
+# image=80e2febe2b87a48d747dcf63b156138924a82670fbe0e54083a0d0ff08b1464e
+# captured_by=lock-versions.sh from the built image
+certipy=pipx:certipy-ad@5.1.0
+impacket=pipx:impacket@0.13.1
+netexec=apt:netexec@1.5.1-0kali2
+nmap=apt:nmap@7.991+dfsg-1kali1
+seclists=apt:seclists@2026.2-0kali1

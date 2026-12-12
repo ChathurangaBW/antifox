@@ -7,12 +7,15 @@ Reproducible, tool-complete runtime images for AntiFox workers.
 | `Dockerfile` | Builds one image per profile; all tools installed at build time |
 | `profiles/*.txt` | Tool list per task type (`recon`, `web`, `windows`, `reporting`) |
 | `tools.map` | Installer and version probe for every tool (single source of truth) |
+| `locks/<profile>.lock` | Versions actually installed in each built image |
 | `install-tools.sh` | Build-time installer driven by `profiles/` + `tools.map` |
 | `acceptance.sh` | Verifies every declared tool resolves and reports a version |
 | `build.sh` | Pins base digests, builds, verifies as user 10001, records image IDs |
 | `egress.sh` | Default-deny egress allowlist (targets, LLM, DB, DNS) |
 | `inventory-report.py` | Reconciles registry ↔ profiles ↔ skills and fails on gaps |
 | `skills-sync.sh` | Installs the skill library from a git repo at a pinned ref |
+| `lock-versions.sh` | Writes or checks `locks/<profile>.lock` from the built image |
+| `locks/*.lock` | Exact apt/pipx/pdtm/git/bundle versions per profile |
 | `entrypoint.sh` | Prepares writable HOME on `/state`, starts `/app/antifox` |
 | `compose.example.yaml` | Hardened runtime template |
 | `compose.worker-web.yaml` | Persistent, digest-pinned web worker deployment |

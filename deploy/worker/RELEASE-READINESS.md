@@ -42,8 +42,15 @@ Digests: `deploy/worker/dist/worker-images.txt` (generated, not committed).
 | Explicit skill-to-tool links | 7 | `deploy/worker/skill-tool.map` |
 
 `inventory-report.py` passes: every registry tool is in a profile, every profile
-tool is in `tools.map`. Seven skills exist on disk but have no visibility row,
-so no agent sees them; they are intentionally not auto-registered.
+tool is in `tools.map`. Seven skills exist on disk without a visibility row
+(`incident-response`, `nuclei-evidence-review`, `playwright-cli`,
+`project-discovery`, `report-generation`, `scopesentry`,
+`security-awareness-training`); they are deliberate exclusions documented and
+enforced in `db/skill_visibility_test.go`, not gaps.
+
+Per-profile versions are locked in `deploy/worker/locks/<profile>.lock`
+(apt, pipx, pdtm hashes, git commits, bundle hashes, templates commit).
+`lock-versions.sh --all --check` verifies an image still matches its lock.
 
 ## Local release candidate
 

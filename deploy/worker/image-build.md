@@ -41,7 +41,23 @@ A profile entry without a `tools.map` row, a missing bundle file, a bundle hash
 that does not match the release `tools/VERSIONS.txt`, or a tool that does not
 resolve fails the build. There are no implicit installs.
 
-## 3. Deploy
+## 3. Version locks
+
+Every built image has a lock at `locks/<profile>.lock`, captured from the image
+itself: apt package versions, pipx package versions, ProjectDiscovery binary
+hashes, git commits for cloned tools, bundled-binary hashes, and the nuclei
+templates commit.
+
+```bash
+./lock-versions.sh --all          # write/refresh all locks
+./lock-versions.sh --all --check  # fail if an image no longer matches its lock
+```
+
+A changed lock means an image was rebuilt with different tool versions; review
+the diff and commit it deliberately. `--check` is the reproducibility gate for
+a release.
+
+## 4. Deploy
 
 Use the image digest from `dist/worker-images.txt`, not the tag:
 
@@ -52,8 +68,7 @@ docker image inspect --format '{{.Id}}' antifox-worker-web:local
 `compose.example.yaml` is the hardened template: non-root, read-only root
 filesystem, dropped capabilities, no host network, one state volume.
 
-## 4. Apply egress rules
-
+## 5. Apply egress rules
 Default policy is DROP; only the engagement scope, the LLM API, the platform
 database, and the approved resolver are reachable. Review first, then apply in
 the container's network namespace:
@@ -67,7 +82,7 @@ the container's network namespace:
 
 Package repositories, cloud metadata, and every unlisted destination are denied.
 
-## 5. Disable runtime installs
+## 6. Disable runtime installs
 Set once per deployment:
 
 ```sql
@@ -78,7 +93,7 @@ ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value;
 With this set, `ensure_kali_tool` is status-only and records every refused or
 attempted install in the audit log. Tools come from the image or not at all.
 
-## 6. Skills from a git repository
+## 7. Skills from a git repository
 
 AntiFox reads skills from `ANTIFOX_SKILL_DIR` (or config `skill_dir`), falling
 back to `<data>/skills`. Sync the library from a repository instead of editing

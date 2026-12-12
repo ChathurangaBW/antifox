@@ -1,0 +1,10 @@
+# profile=recon
+# image=29294fe4a0c10c69238e3005820a69375de6eba06942d0be9632d9cb68137029
+# captured_by=lock-versions.sh from the built image
+dnsx=pdtm:dnsx@sha256:bdeb1329494b124c35076196811b33df54c7aa95838ba5165bc3921899fa1d6a
+httpx=pdtm:httpx@sha256:f38e8bddbcd3cf4e60a583e3f045467049e53f503b2743cf7a0495912d5a14a9
+naabu=pdtm:naabu@sha256:5af5533b48f413ff08f68b2ed724e3e44cf532fe788d71c5be9498d663d7a545
+nmap=apt:nmap@7.991+dfsg-1kali1
+seclists=apt:seclists@2026.2-0kali1
+subfinder=pdtm:subfinder@sha256:e6a8fb863f26315b8ab79a956d79847fd91970045979c374874e0755cabe7588
+vulnx=bundle:vulnx@sha256:b4f268f78d256a01f703f74188cb7daedcca5ea5bb437903f62a8d93ab511258

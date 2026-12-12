@@ -1,0 +1,14 @@
+# profile=re
+# image=a0778bf642166fd2cb716125757cd252559b6d2473e45e7cc86b4976efa103bd
+# captured_by=lock-versions.sh from the built image
+binutils=apt:binutils@2.47.50.20261120-1
+binwalk=apt:binwalk@2.4.3+dfsg1-3
+file=apt:file@1:5.47-4
+gdb=apt:gdb@18.1-3
+ltrace=apt:ltrace@0.7.91~git20230705.8eabf68-4+b1
+metasploit=apt:metasploit-framework@6.5.12-0kali2
+pwntools=pipx:pwntools@4.15.1
+radare2=apt:radare2@6.0.4+dfsg-1
+seclists=apt:seclists@2026.2-0kali1
+strace=apt:strace@7.3+ds-1
+upx=apt:upx-ucl@4.2.4-2
