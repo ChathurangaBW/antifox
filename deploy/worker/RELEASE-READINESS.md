@@ -183,10 +183,13 @@ service's current session or its data.
 | Item | Status | Note |
 |---|---|---|
 | Live-account acceptance | blocked on user | An authorized operator must confirm the dashboard and audit filters using an existing portal account. Disposable-account tests are separate. |
-| Repository-wide qualification | blocked on user | Zero skips confirmed only for the 86 scoped tests. Qualification needs a push/tag decision. |
+| Repository-wide qualification | unverified | Zero skips confirmed only for the 86 scoped tests. Local tests do not require publication. |
 | Publication | blocked on user | Local only; no push, tag or release workflow for this candidate. |
 | Private registry | blocked on user | Images are local-only. |
 | Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
+| Reproducible rebuilds | not established | recorded versions are post-build observations |
+| Continuous isolation | not demonstrated | The restart test required manual restoration. |
+| Complete log coverage | unverified | Filtered excerpts and periodic counts do not establish a complete audit trail. |
 
 Multi-instance support was inspected in the code, not assumed. Engine
 `Started`/`IsPaused` state is process-local (`server/engine.go:148-157`), so a
@@ -198,21 +201,25 @@ therefore duplicate scheduling rather than hand off work, and no
 portal→worker API or registration exists. A shared execution path would need
 an architecture decision and code change, not a deployment tweak.
 
-Live rechecks UAE: 05:36:44 task 1 running, 2,709 events; 05:37:24,
-05:38:24 and 05:40:39 sweeps showed 2,731 / 2,743 / 2,823 events with no new
-error categories and no journal warnings or errors. Since the sandbox fix,
-`Bash` has 99 successes and 4 failures (all hook policy blocks, none
-environmental); `WebFetch` refusals are closed ports or static-asset guards.
-The task had not ended at 05:40:39.
+### Log coverage after the second reset (UAE time)
 
-Post-suspend recheck (11:58:58 UAE, after the host slept ~6 hours and resumed):
-task 1 still `created`, started 05:27:06, 3,405 events, 0 findings, portal
-healthy. New errors since 05:40:39: 5 Bash hook blocks (policy), 2
-`get_worker_trace` calls rejected for sending 6 step IDs (max 5), and 2 LLM
-`model_error` results that were retried. None was an environment failure.
+Activity counts at 05:36:44, 05:37:24, 05:38:24 and 05:40:39 were 2,709,
+2,731, 2,743 and 2,823. Journal queries excluded some messages and retained
+only the last few matches. The activity queries grouped errors by category;
+a sample message cannot establish the cause of every error in its group.
+
+There is a gap between observations at 05:47:16 and 11:56:45. Its cause is
+unknown. At 11:58:58 task 1 was `created`, unpaused, with no completion time.
+The portal had 3,405 activity rows and zero findings. Nine errors since
+05:40:39 were counted: five `Bash`, two `get_worker_trace` and two unlabelled.
+Two model errors were also reported; the counts may overlap.
+
+The subsequent watch was limited to 60 polls and could stop on pause.
+Neither pause nor expiry proves completion. No terminal outcome or complete
+journal review is established by these observations.
 
 Custom Tools is a database registry, not a runtime inventory. The portal and
-worker each list 42 built-in and 22 shell tools, yet the live task shows
+worker each listed 42 built-in and 22 shell tools. Before 05:31 the task showed
 `Bash` failing with `exec: "bash": executable file not found in $PATH` and
 `ensure_kali_tool` refusing `nmap`/`httpx` (not in PATH, runtime installs
 disabled). The tools page fix (refresh on focus, visible load error) is
@@ -224,11 +231,6 @@ Portal execution environment (2026-12-12 05:31 UTC+04): the bwrap sandbox now
 read-only binds `/usr` (bash, nmap, curl, python3) and `/tools-bin`
 (httpx, naabu, subfinder, dnsx, ffuf, nuclei, katana, gobuster, feroxbuster,
 dalfox copied from the local worker images), with
-`PATH=/tools-bin:/usr/bin:/bin:/usr/sbin:/sbin`. Verified inside the live
-process: all listed binaries present; 12 `Bash` calls succeeded afterwards
-(curl probes, Python port scan) against 1 failure. `WebFetch` failures are
-mostly `connection refused` to closed ports (562), which is scan noise, not a
-platform fault. Runtime installation stays disabled; tools are provisioned by
-the deployment.
-| Reproducible rebuilds | not established | recorded versions are post-build observations |
-| Continuous isolation | not demonstrated | The restart test required manual restoration. |
+`PATH=/tools-bin:/usr/bin:/bin:/usr/sbin:/sbin`. Only a subset of paths was
+checked in the live process. Local execution in the portal departs from the
+portal-only design and provides no evidence of execution on the separate worker.
