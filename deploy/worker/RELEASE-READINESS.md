@@ -205,6 +205,12 @@ error categories and no journal warnings or errors. Since the sandbox fix,
 environmental); `WebFetch` refusals are closed ports or static-asset guards.
 The task had not ended at 05:40:39.
 
+Post-suspend recheck (11:58:58 UAE, after the host slept ~6 hours and resumed):
+task 1 still `created`, started 05:27:06, 3,405 events, 0 findings, portal
+healthy. New errors since 05:40:39: 5 Bash hook blocks (policy), 2
+`get_worker_trace` calls rejected for sending 6 step IDs (max 5), and 2 LLM
+`model_error` results that were retried. None was an environment failure.
+
 Custom Tools is a database registry, not a runtime inventory. The portal and
 worker each list 42 built-in and 22 shell tools, yet the live task shows
 `Bash` failing with `exec: "bash": executable file not found in $PATH` and
