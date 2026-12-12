@@ -47,5 +47,11 @@ Each check used a new database, a new data directory or volume, and the
 The pinned image was missing `dnsx`, `httpx`, `naabu`, `nmap`,
 `subfinder` and `vulnx`. Staging the repository bundle closes five of
 those; `nmap` needs separate provisioning. With both staged, the isolated
-deployment matched the live environment. The live instances therefore
-depend on those manual additions, not on the image alone.
+deployment matched the live environment.
+
+A derived image that bakes the bundle and nmap reached the same result with
+no staging. A final isolated run at `1b51005` on that image, with
+`ANTIFOX_NODE_PROFILE=web`, reported 64/64 executable-found and 16 of the 22
+custom entries in profile; the six recon tools were marked other profile.
+The live instances use this derived image, so they no longer depend on
+manual additions after startup.
