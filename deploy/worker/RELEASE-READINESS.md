@@ -147,10 +147,10 @@ service's current session or its data.
 
 | Item | Status | Note |
 |---|---|---|
-| Live-account acceptance | pending | An authorized operator must confirm the dashboard and audit filters using an existing portal account. Disposable-account tests are separate. |
-| Repository-wide qualification | unverified | Zero skips confirmed only for the 86 scoped tests. No hosted qualification of these artifacts. |
-| Publication | not authorized | Local only; no push, tag or release workflow for this candidate. |
-| Private registry | undecided | Images are local-only. |
+| Live-account acceptance | blocked on user | An authorized operator must confirm the dashboard and audit filters using an existing portal account. Disposable-account tests are separate. |
+| Repository-wide qualification | blocked on user | Zero skips confirmed only for the 86 scoped tests. Qualification needs a push/tag decision. |
+| Publication | blocked on user | Local only; no push, tag or release workflow for this candidate. |
+| Private registry | blocked on user | Images are local-only. |
 | Portal-to-worker task handoff | not demonstrated | two independent instances were verified, not integration |
 | Reproducible rebuilds | not established | recorded versions are post-build observations |
 | Continuous isolation | not demonstrated | The restart test required manual restoration. |
