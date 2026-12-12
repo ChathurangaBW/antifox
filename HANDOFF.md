@@ -25,18 +25,20 @@ Updated: 2026-12-13.
   host query returning three results does not establish worker success.
   Require a successful application response with usable results. No search
   result evidence was recorded for `recon` or `reporting`.
-- [ ] Custom Tools: isolated browser checks covered missing, unverified and
-  resolved entries. The dashboard changes are local. The reported live
-  installation issue remains unverified.
+- [x] Custom Tools dashboard fix deployed at `bd87b95`. Isolated browser checks
+  covered missing, unverified and resolved entries, instance totals, filtering
+  and an unassigned profile. The reported live installation issue remains:
+  the UI now names the executable, but absent tools are not provisioned.
 
-### Earlier local verification — 2026-12-13
+### Local verification — 2026-12-13
 
 Working tree based on `ad8dd41`, after the redaction and search preference
 changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
 
 - [x] `GOFLAGS=-v scripts/verify.sh` exited 0 (`verify: OK`) with
   `ANTIFOX_PG_DSN`, `ANTIFOX_TEST_DSN` and `ANTIFOX_OPT_OUT_TEST_DSN` set to
-  separate databases. 235 top-level tests passed, 0 skipped, 0 failed.
+  separate databases. 236 top-level tests passed, 0 skipped, 0 failed,
+  including `TestDuckDuckGoHTTP202IsNotSearchSuccess`.
   `TestSearchOptOutOnUpgrade` preserved the global opt-out and all six agent
   opt-outs. JSON, prefixed preview, history and live activity tests passed.
 - [x] `TestSearchPreferencePrivacy` checks that a read failure for any of five
@@ -59,7 +61,8 @@ changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
   `v2.1.30`. The `v2.1.29` and `v2.1.34` releases were retired; their Git tags
   are preserved.
-- Last recorded deployment: `00d52ba` on all six nodes, superseding `a971cf3`:
+- Last recorded deployment: `bd87b95` on all six nodes, superseding `00d52ba`
+  and `a971cf3`. The portal database was preserved for this binary-only update:
   - portal: `http://127.0.0.1:8787`
   - web: `http://127.0.0.1:8788`
   - recon: `http://127.0.0.1:8789`
