@@ -1,7 +1,17 @@
 # Release readiness
 
-Status of the local deployment and the worker tooling. Updated as work lands.
-Nothing here is pushed or published without an explicit instruction.
+**Decision: NO-GO for production (2026-12-12).** Local health and inventory
+checks do not establish end-to-end task delivery. No publication authorized.
+
+```text
+Portal :8787    ──► postgres             1 paused task, 12,697 activity rows
+Instance :8788  ──► antifox_worker_test  0 tasks, 0 activity, 0 model profiles
+```
+
+The portal profile names DeepSeek Flash. Task 1 is `created`, paused, with no
+completion timestamp. Three result rows mention `model_error`; later activity
+exists. The one finding is `not_assessed`, with no linked traffic, evidence
+or review rows. This is not a verified finding or a successful acceptance run.
 
 ## Running services
 
@@ -13,11 +23,12 @@ Nothing here is pushed or published without an explicit instruction.
 | Worker database | same cluster, db `antifox_worker_test` | — | active |
 | Worker egress | `antifox-worker-egress.timer` | — | active, re-applies after restart |
 
-`tool_runtime_installs` is `false` in both databases.
+`tool_runtime_install` is `false` in both databases.
 
 ## Worker images
 
-Five profiles, all acceptance-passed twice (build and runtime user), all local.
+Five local images passed runtime inventory checks. The reporting profile has
+no profile tools. Presence checks do not prove successful task execution.
 
 | Profile | Tools | Purpose |
 |---|---:|---|
@@ -27,7 +38,8 @@ Five profiles, all acceptance-passed twice (build and runtime user), all local.
 | `web` | 18 | web application assessment |
 | `re` | 11 | reverse engineering and exploit development |
 
-Digests: `deploy/worker/dist/worker-images.txt` (generated, not committed).
+Local image IDs and base digests: `deploy/worker/dist/worker-images.txt`
+(generated, not committed). These do not identify the separately mounted binary.
 
 ## Tool mapping
 
@@ -48,17 +60,22 @@ tool is in `tools.map`. Seven skills exist on disk without a visibility row
 `security-awareness-training`); they are deliberate exclusions documented and
 enforced in `db/skill_visibility_test.go`, not gaps.
 
-Per-profile versions are locked in `deploy/worker/locks/<profile>.lock`
+The report lists 15 profile entries outside the runtime registry and 30 entries
+without a dedicated skill. The seven explicit links are report metadata, not
+evidence of runtime invocation or automatic skill assignment.
+
+Per-profile versions were captured after build in `deploy/worker/locks/<profile>.lock`
 (apt, pipx, pdtm hashes, git commits, bundle hashes, templates commit).
-`lock-versions.sh --all --check` verifies an image still matches its lock.
+Snapshot comparison detects drift; it does not pin the inputs of a future build.
 
 ## Local release candidate
 
 - Built from `main` with `-tags embedui -trimpath -ldflags "-s -w -X main.version=v2.1.35-dev"`.
 - Deployed to both the portal and the worker; both report `v2.1.35-dev` from `/api/health`.
 - Rollback binary: `~/.antifox-release-backups/bin-v2134/antifox` (v2.1.34).
-- Local gates passed on 2026-12-12: `go vet ./...`, docs link check,
-  `go test ./...` on PostgreSQL, and the race detector.
+- Local vet, docs, package and race commands returned success. The prior run
+  did not establish zero skipped tests. The audit test requires a separate
+  test DSN. Hosted CI and signed-in portal acceptance remain unverified.
 - Not tagged, not pushed, not qualified by the release workflow.
 
 ## Fixed during readiness
@@ -67,7 +84,8 @@ Per-profile versions are locked in `deploy/worker/locks/<profile>.lock`
 - Skill-to-tool links are explicit, removing the `file-upload-testing` → `file`
   false positive.
 - Acceptance probes no longer consume the profile list via stdin (`dalfox`).
-- Egress is restored automatically after a container restart.
+- A manual service start restored the rules after restart. The timer is
+  periodic; uninterrupted enforcement across restarts was not established.
 
 ## Open items
 
@@ -77,5 +95,5 @@ Per-profile versions are locked in `deploy/worker/locks/<profile>.lock`
 | Private registry | user decision | images are local-only; publish by digest |
 | Publish the local RC | user | v2.1.35-dev runs locally; tag, push, and release workflow not run |
 | Portal-to-worker task handoff | not demonstrated | two independent instances were verified, not integration |
-| Reproducible rebuilds | locked | base images digest-pinned; tool versions recorded in `locks/*.lock` and checkable |
+| Reproducible rebuilds | not established | recorded versions are post-build observations |
 | Seven unregistered skills | documented | deliberate exclusions enforced by `TestShippedSkillsHaveDeliberateVisibility` |
