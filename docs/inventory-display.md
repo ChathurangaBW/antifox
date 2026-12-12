@@ -41,9 +41,10 @@ Each check used a new database, a new data directory or volume, and the
 | Bare binary, no tool bundle | 44 / 64 | 20 |
 | Bare binary + repository `bundle/` | 49 / 64 | 15 |
 | Pinned worker image + new volume | 58 / 64 | 6 |
+| Pinned worker image + repository bundle + nmap | 64 / 64 | 0 |
 
 The pinned image was missing `dnsx`, `httpx`, `naabu`, `nmap`,
 `subfinder` and `vulnx`. Staging the repository bundle closes five of
-those; `nmap` needs separate provisioning. The live instances reach 64/64
-only after those manual additions, so a fresh deployment does not match
-the live environment by itself.
+those; `nmap` needs separate provisioning. With both staged, the isolated
+deployment matched the live environment. The live instances therefore
+depend on those manual additions, not on the image alone.
