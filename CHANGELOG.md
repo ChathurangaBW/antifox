@@ -4,7 +4,8 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 
 ## Unreleased — worker images for every tool profile
 
-- **Added:** `deploy/worker/` builds one reproducible image per profile (`recon`, `web`, `windows`, `reporting`) with every declared tool installed at build time and verified twice by `acceptance.sh`. `tools.map` is the single installer/version-probe source of truth; unmapped tools, missing bundle files, or unresolved binaries fail the build.
+- **Added:** `deploy/worker/` builds one reproducible image per profile (`recon`, `web`, `windows`, `re`, `reporting`) with every declared tool installed at build time and verified twice by `acceptance.sh`. `tools.map` is the single installer/version-probe source of truth; unmapped tools, missing bundle files, or unresolved binaries fail the build.
+- **Added:** `re` profile for reverse engineering and exploit development: metasploit-framework, gdb, radare2, binwalk, strace, ltrace, binutils, file, upx and pwntools.
 - **Added:** `build.sh` pins the Kali base and Go builder to registry digests, records profile, image ID, base digest, and acceptance output in `dist/`, and never pushes.
 - **Added:** `egress.sh` generates and applies a default-deny egress allowlist (engagement scope, LLM API, platform database, approved resolver) inside a worker network namespace.
 - **Added:** hardened runtime template (`compose.example.yaml`): non-root UID 10001, read-only root filesystem, dropped capabilities, no host network.

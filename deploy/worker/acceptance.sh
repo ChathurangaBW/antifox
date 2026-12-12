@@ -40,7 +40,9 @@ while IFS= read -r tool; do
       fi
       detail="$path"
       if [[ -n "${vflag:-}" && "$vflag" != "-" ]]; then
-        version=$(timeout 15 "$binary" "$vflag" 2>&1 | head -n 1 || true)
+        # Probe with stdin from /dev/null: some tools read stdin and would
+        # otherwise consume the remaining profile lines of this loop.
+        version=$(timeout 15 "$binary" "$vflag" </dev/null 2>&1 | head -n 1 || true)
         [[ -n "$version" ]] && detail="$version"
       fi
       report_ok "$tool" "$detail"

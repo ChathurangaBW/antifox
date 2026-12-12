@@ -31,6 +31,7 @@ One image per task type rather than one image with everything:
 | `recon` | subfinder, httpx, naabu, dnsx, vulnx, nmap, seclists | asset and service discovery |
 | `web` | katana, nuclei + templates, sqlmap, ffuf, gobuster, feroxbuster, nikto, whatweb, wafw00f, testssl, sslscan, arjun, jwt_tool, seclists | web application assessment |
 | `windows` | nmap, impacket, netexec, certipy, seclists | AD/Windows assessment |
+| `re` | metasploit, gdb, radare2, binwalk, strace, ltrace, binutils, file, upx, pwntools, seclists | reverse engineering and exploit development |
 | `reporting` | no scanners | write-up, evidence review |
 
 A worker pulls exactly one profile by image digest.

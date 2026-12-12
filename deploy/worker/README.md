@@ -16,6 +16,10 @@ Reproducible, tool-complete runtime images for AntiFox workers.
 
 ## Quick start
 
+Host prerequisites for a rootless build with Podman: `podman`, `uidmap`
+(sub-UID/GID mapping) and `passt` (container networking). With Docker, only the
+daemon is needed.
+
 ```bash
 # 1. Stage the one tool that ships inside AntiFox releases (vulnx).
 unzip antifox-v2.1.34-linux-amd64.zip -d /tmp/antifox-release
@@ -25,7 +29,7 @@ BUNDLE=/tmp/antifox-release ./build.sh recon web
 cat dist/worker-images.txt
 
 # 3. Apply default-deny egress in the running container's network namespace.
-./egress.sh apply --pid "$(docker inspect -f '{{.State.Pid}}' <container>)" \
+./egress.sh apply --pid "$(podman inspect -f '{{.State.Pid}}' <container>)" \
   --target 10.0.0.0/8 --llm 203.0.113.10 --db 198.51.100.5 --dns 1.1.1.1
 
 # 4. Disable runtime installs in AntiFox so every run uses the image.

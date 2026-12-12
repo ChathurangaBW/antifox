@@ -12,8 +12,8 @@
 #
 # See README.md and image-build.md for the full procedure.
 
-ARG GO_IMAGE=golang:1.25-bookworm
-ARG BASE=kalilinux/kali-rolling
+ARG GO_IMAGE=docker.io/library/golang:1.25-bookworm
+ARG BASE=docker.io/kalilinux/kali-rolling
 
 # --- ProjectDiscovery tool manager (build stage only) -------------------------
 FROM ${GO_IMAGE} AS pdtm

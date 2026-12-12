@@ -1,0 +1,13 @@
+# profile=re — reverse engineering and exploit development
+# One tool per line. Installers and version probes live in ../tools.map.
+metasploit
+gdb
+radare2
+binwalk
+strace
+ltrace
+binutils
+file
+upx
+pwntools
+seclists

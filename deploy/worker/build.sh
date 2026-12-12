@@ -35,8 +35,8 @@ if [[ "$ENGINE" == "docker" ]]; then
   export DOCKER_BUILDKIT=1
 fi
 
-BASE_IMAGE=${BASE_IMAGE:-kalilinux/kali-rolling}
-GO_IMAGE=${GO_IMAGE:-golang:1.25-bookworm}
+BASE_IMAGE=${BASE_IMAGE:-docker.io/kalilinux/kali-rolling}
+GO_IMAGE=${GO_IMAGE:-docker.io/library/golang:1.25-bookworm}
 BUNDLE=${BUNDLE:-}
 
 if [[ -n "$BUNDLE" ]]; then
@@ -88,8 +88,13 @@ touch dist/worker-images.txt
 
 for profile in "${profiles[@]}"; do
   tag="antifox-worker-$profile:local"
-  build_cmd=(
-    "$ENGINE" build
+  build_cmd=( "$ENGINE" build )
+  # Podman defaults to the OCI manifest, which drops SHELL and other
+  # Dockerfile-only instructions; Docker has no --format flag.
+  if [[ "$ENGINE" == "podman" ]]; then
+    build_cmd+=( --format docker )
+  fi
+  build_cmd+=(
     --build-arg "BASE=$base_pinned"
     --build-arg "GO_IMAGE=$go_pinned"
     --build-arg "PROFILE=$profile"

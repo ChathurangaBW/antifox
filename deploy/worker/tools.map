@@ -28,17 +28,19 @@ naabu|pdtm|naabu|bin:naabu|-version
 nuclei|pdtm|nuclei|bin:nuclei|-version
 katana|pdtm|katana|bin:katana|-version
 dnsx|pdtm|dnsx|bin:dnsx|-version
+interactsh_client|pdtm|interactsh-client|bin:interactsh-client|-version
 
 # --- Distribution packages (Kali) --------------------------------------------
 nmap|apt|nmap|bin:nmap|--version
+dalfox|apt|dalfox|bin:dalfox|version
 ffuf|apt|ffuf|bin:ffuf|-V
-gobuster|apt|gobuster|bin:gobuster|version
+gobuster|apt|gobuster|bin:gobuster|--version
 feroxbuster|apt|feroxbuster|bin:feroxbuster|--version
 nikto|apt|nikto|bin:nikto|-Version
 whatweb|apt|whatweb|bin:whatweb|--version
 wafw00f|apt|wafw00f|bin:wafw00f|--version
 sqlmap|apt|sqlmap|bin:sqlmap|--version
-testssl|apt|testssl.sh|bin:testssl.sh|--version
+testssl|apt|testssl.sh|bin:testssl|--version
 sslscan|apt|sslscan|bin:sslscan|--version
 hydra|apt|hydra|bin:hydra|-h
 seclists|apt|seclists|dir:/usr/share/seclists|-
@@ -46,7 +48,7 @@ seclists|apt|seclists|dir:/usr/share/seclists|-
 # --- Pinned Python tools (pipx) ----------------------------------------------
 arjun|pipx|arjun|bin:arjun|--version
 impacket|pipx|impacket|pyx:impacket:impacket|-
-netexec|pipx|netexec|bin:nxc|--version
+netexec|apt|netexec|bin:nxc|--version
 certipy|pipx|certipy-ad|bin:certipy|--version
 
 # --- Git-installed tools -------------------------------------------------------
@@ -54,6 +56,18 @@ jwt_tool|git|https://github.com/ticarpi/jwt_tool|bin:jwt_tool|-h|jwt_tool.py
 
 # --- AntiFox release bundle ---------------------------------------------------
 vulnx|bundle|vulnx|bin:vulnx|-version
+
+# --- Reverse engineering / exploit development ---------------------------------
+metasploit|apt|metasploit-framework|bin:msfconsole|--version
+gdb|apt|gdb|bin:gdb|--version
+radare2|apt|radare2|bin:r2|-v
+binwalk|apt|binwalk|bin:binwalk|--version
+strace|apt|strace|bin:strace|--version
+ltrace|apt|ltrace|bin:ltrace|--version
+binutils|apt|binutils|bin:objdump|--version
+file|apt|file|bin:file|--version
+upx|apt|upx-ucl|bin:upx|--version
+pwntools|pipx|pwntools|pyx:pwntools:pwn|-
 
 # --- Data bundles -------------------------------------------------------------
 nuclei-templates|templates|nuclei-templates|dir:/opt/nuclei-templates|-

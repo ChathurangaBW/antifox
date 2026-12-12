@@ -24,7 +24,8 @@ Profiles without bundle dependencies build on their own:
 
 ## 2. What the build does
 
-1. Resolves `kalilinux/kali-rolling` and `golang:1.25-bookworm` to registry
+1. Resolves `docker.io/kalilinux/kali-rolling` and
+   `docker.io/library/golang:1.25-bookworm` to registry
    digests and passes those to the Dockerfile. An unpinned base aborts the build.
 2. Installs exactly the tools listed in `profiles/<name>.txt`, using
    `tools.map` for the installer of each tool:
@@ -87,3 +88,23 @@ attempted install in the audit log. Tools come from the image or not at all.
 | 3 | Egress outside the allowlist is refused | `egress.sh apply` + `verify` |
 | 4 | Runtime install is refused and audited | `tool_runtime_install=false` + server tests |
 | 5 | The task record carries profile and image digest | `dist/worker-images.txt` + deployment metadata |
+
+## Deployment verification (performed on this build)
+
+The `recon` image was deployed as a live AntiFox instance against a separate
+database and checked end to end:
+
+| Check | Result |
+|---|---|
+| Container starts non-root | `uid=10001(worker)` |
+| Health endpoint | `{"ok":true,"service":"antifox","version":"v2.1.34"}` |
+| UI route | `GET /login` → HTTP 200 |
+| Egress applied in the container netns | `nft -f` via `podman unshare -- nsenter` |
+| Allowed: DNS to the approved resolver | TCP 1.1.1.1:53 → ALLOWED |
+| Allowed: engagement scope | TCP 10.129.245.6:80 → ALLOWED |
+| Blocked: non-allowlisted port | TCP 1.1.1.1:443 → BLOCKED |
+| Blocked: non-allowlisted resolver | TCP 8.8.8.8:53 → BLOCKED |
+| Service health after default-deny applied | still healthy |
+
+The test container, its volume, and its database were removed afterwards.
+Images stay local until a private registry is chosen; publish by digest.

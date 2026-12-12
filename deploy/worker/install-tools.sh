@@ -98,7 +98,9 @@ if ((${#pdtm_tools[@]})); then
 fi
 
 if ((${#pipx_pkgs[@]})); then
-  run env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install "${pipx_pkgs[@]}"
+  for pkg in "${pipx_pkgs[@]}"; do
+    run env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install "$pkg"
+  done
 fi
 
 if ((${#git_tools[@]})); then

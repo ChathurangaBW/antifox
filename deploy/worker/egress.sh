@@ -40,19 +40,6 @@ while (($#)); do
   esac
 done
 
-if ((${#targets[@]} == 0)); then
-  echo "egress: at least one --target is required (scope comes from the engagement)" >&2
-  exit 2
-fi
-if ((${#llms[@]} == 0)); then
-  echo "egress: at least one --llm is required" >&2
-  exit 2
-fi
-if ((${#dns_servers[@]} == 0)); then
-  echo "egress: at least one --dns is required" >&2
-  exit 2
-fi
-
 host_ip() { [[ "$1" == *:* ]] && echo "${1%:*}" || echo "$1"; }
 host_port() { [[ "$1" == *:* ]] && echo "${1##*:}" || echo "$2"; }
 
@@ -102,35 +89,51 @@ case "$mode" in
   print)
     generate
     ;;
-  apply)
-    if (( ! dry_run )) && (( EUID != 0 )); then
-      echo "egress: apply needs root (or CAP_NET_ADMIN); use print to review or --dry-run" >&2
-      exit 1
+  apply|verify)
+    if [[ "$mode" == "apply" ]]; then
+      if ((${#targets[@]} == 0 || ${#llms[@]} == 0 || ${#dns_servers[@]} == 0)); then
+        echo "egress: apply requires --target, --llm and --dns" >&2
+        exit 2
+      fi
+      if (( ! dry_run )) && (( EUID != 0 )) && [[ -z "$pid" ]]; then
+        echo "egress: apply needs root (or --pid for a container namespace)" >&2
+        exit 1
+      fi
     fi
     if (( dry_run )); then
       generate
       exit 0
     fi
-    if [[ -n "$pid" ]]; then
-      generate | nsenter -t "$pid" -n -- nft -f -
+    # Rootless containers own their network namespace through Podman's user
+    # namespace, so the rules must be applied from inside that namespace.
+    netns_run() {
+      local target_pid="$1"
+      shift
+      if (( EUID == 0 )); then
+        nsenter -t "$target_pid" -n -- "$@"
+      elif command -v podman >/dev/null 2>&1; then
+        podman unshare -- nsenter -t "$target_pid" -n -- "$@"
+      else
+        echo "egress: entering netns $target_pid needs root or podman" >&2
+        return 1
+      fi
+    }
+    if [[ "$mode" == "apply" ]]; then
+      if [[ -n "$pid" ]]; then
+        ruleset=$(mktemp)
+        trap 'rm -f "$ruleset"' EXIT
+        generate > "$ruleset"
+        netns_run "$pid" nft -f "$ruleset"
+      else
+        generate | nft -f -
+      fi
+      echo "egress: applied (policy drop; targets=${targets[*]} dns=${dns_servers[*]})"
     else
-      generate | nft -f -
-    fi
-    echo "egress: applied (policy drop; targets=${targets[*]} dns=${dns_servers[*]})"
-    ;;
-  verify)
-    if (( EUID != 0 )) && [[ -z "$pid" ]] && (( ! dry_run )); then
-      echo "egress: verify needs root or --pid" >&2
-      exit 1
-    fi
-    if (( dry_run )); then
-      generate
-      exit 0
-    fi
-    if [[ -n "$pid" ]]; then
-      nsenter -t "$pid" -n -- nft list table inet worker_egress
-    else
-      nft list table inet worker_egress
+      if [[ -n "$pid" ]]; then
+        netns_run "$pid" nft list table inet worker_egress
+      else
+        nft list table inet worker_egress
+      fi
     fi
     ;;
   *)

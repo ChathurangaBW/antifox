@@ -13,5 +13,8 @@ wafw00f
 testssl
 sslscan
 arjun
+dalfox
 jwt_tool
+interactsh_client
+hydra
 seclists
