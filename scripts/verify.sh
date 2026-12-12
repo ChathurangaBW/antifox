@@ -16,6 +16,9 @@ go test -count=1 ./...
 echo "== doc links =="
 python3 scripts/check-doc-links.py
 
+echo "== signed artifact fixtures =="
+bash scripts/test-verify-artifact.sh
+
 echo "== i18n keys =="
 node scripts/check-i18n-keys.mjs
 

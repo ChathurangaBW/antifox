@@ -32,7 +32,7 @@ trap 'rm -f "$tmp"' EXIT
     digest=$(podman image inspect "$img_id" --format '{{join .RepoDigests ","}}' 2>/dev/null || true)
     printf '%s\t%s\t%s\t%s\t%s\n' "$c" "$img" "$img_id" "$digest" "$cid"
   done
-} > "$tmp.containers"
+} > "$tmp"
 
 fingerprint=""
 if command -v psql >/dev/null 2>&1; then
@@ -40,7 +40,7 @@ if command -v psql >/dev/null 2>&1; then
 fi
 
 BIN="$bin" SHA="$sha" REV="$rev" DIRTY="$dirty" TAGS="$tags" HEAD="$head" \
-FINGERPRINT="$fingerprint" CONTAINERS_FILE="$tmp.containers" python3 - <<'PY'
+FINGERPRINT="$fingerprint" CONTAINERS_FILE="$tmp" python3 - <<'PY'
 import json, os, datetime
 rows = []
 path = os.environ["CONTAINERS_FILE"]

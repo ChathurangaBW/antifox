@@ -45,7 +45,7 @@ type Worker struct {
 	workDir     string
 	proxyAddr   string
 	proxyCACert string            // recording proxy's CA cert path (for WebFetch HTTPS verify)
-	webSearch   WebSearchOpts     // web_search tool backend selection (off by default)
+	webSearch   WebSearchOpts     // web_search backend, gated by the global setting and per-agent flag
 	mem         *memory.Store     // cross-engagement tradecraft memory (G4)
 	tx          *transcript.Store // raw LLM conversation persistence (nil = off)
 	window      int               // context window in tokens (for compaction)
@@ -98,7 +98,7 @@ func NewWorker(prov llm.Provider, model, workDir string, tx *transcript.Store, w
 // that MITM proxy. Empty addr disables the hint.
 func (w *Worker) SetProxy(addr, caCert string) { w.proxyAddr, w.proxyCACert = addr, caCert }
 
-// SetWebSearch selects the web_search backend for this worker (off by default).
+// SetWebSearch selects the web_search backend for this worker (still gated by the global setting and per-agent flag).
 func (w *Worker) SetWebSearch(o WebSearchOpts) { w.webSearch = o }
 
 // SetTrafficResolver wires the record-time traffic linkage callback (host-provided).

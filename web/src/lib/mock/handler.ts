@@ -129,6 +129,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
 
   // ── tools ──
   if (path === "/tools" && m === "GET") return { tools: D.tools };
+  if (path === "/tools/usage" && m === "GET") return { tools: [], basis: "inferred_from_command_text" };
   if (path === "/tools/custom" && m === "POST") return { key: String(b.key ?? "custom-tool") };
   if (path === "/tools/custom/test") return { output: "(demo)Example of the tool execution output.", is_error: false };
 

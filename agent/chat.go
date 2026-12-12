@@ -41,7 +41,7 @@ func NewChatAgent(prov llm.Provider, model, workDir string, tx *transcript.Store
 // CA cert it trusts (empty addr = direct). Kept for parity with the other agents.
 func (c *ChatAgent) SetProxy(addr, caCert string) { c.proxyAddr, c.proxyCACert = addr, caCert }
 
-// SetWebSearch selects the web_search backend for the chat agent (off by default).
+// SetWebSearch selects the web_search backend for the chat agent (still gated by the global setting and per-agent flag).
 func (c *ChatAgent) SetWebSearch(o WebSearchOpts) { c.webSearch = o }
 
 // SetGuard attaches a guard (with user-configured intercept rules) to this chat

@@ -304,8 +304,8 @@ func activityDTO(a db.Activity) ActivityDTO {
 		Tool:             a.Tool,
 		ToolUseID:        a.ToolUseID,
 		IsError:          a.IsError,
-		Summary:          a.Summary,
-		Detail:           a.Detail, // list endpoint leaves this empty (lazy)
+		Summary:          db.RedactSecrets(a.Summary),
+		Detail:           db.RedactSecrets(a.Detail),
 		InputTokens:      a.InputTokens,
 		OutputTokens:     a.OutputTokens,
 		CacheReadTokens:  a.CacheReadTokens,

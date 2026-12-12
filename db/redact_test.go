@@ -1,6 +1,51 @@
 package db
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func TestActivityJSONPrivacy(t *testing.T) {
+	for _, in := range []string{
+		`{"command":"MY_PASSWORD=syntheticValue run"}`,
+		`{"nested":[{"token":"syntheticValue\"x"},{"Authorization":"Basic syntheticValue"}],"id":9007199254740993}`,
+		`{"password":{"value":"syntheticValue"},"password":12345,"ok":true} `,
+		`["secret=\"syntheticValue with spaces\"", "unrelated"]`,
+		`{"api\u005fkey":"syntheticValue"}`,
+	} {
+		got := RedactSecrets(in)
+		if !json.Valid([]byte(got)) || strings.Contains(got, "syntheticValue") ||
+			!strings.Contains(got, "[REDACTED]") || RedactSecrets(got) != got {
+			t.Fatal("invalid, incomplete or non-repeatable JSON redaction")
+		}
+		if strings.Contains(in, "9007199254740993") && !strings.Contains(got, "9007199254740993") {
+			t.Fatal("unrelated number changed")
+		}
+	}
+}
+
+func TestPrefixedActivityPrivacy(t *testing.T) {
+	if got := RedactSecrets(`before {"count":3} after {"token":"sample"} end`); got != `before {"count":3} after {"token":"[REDACTED]"} end` {
+		t.Fatal("lost context surrounding JSON")
+	}
+	for _, summary := range []string{
+		`Example {placeholder} {"api\u005fkey":"syntheticValue"}`,
+		`Example {} {"authorization":"Bearer syntheticValue"}`,
+		`Example {"authorization":"Bearer syntheticValue","note":"ok"}`,
+		`Example {"note":"password=\"two words syntheticValue\"","id":42}`,
+		`Example {"password":"two words syntheticValue…`,
+		`Example {"api\u005fkey":"syntheticValue…`,
+	} {
+		got := RedactSecrets(summary)
+		if strings.Contains(got, "syntheticValue") || !strings.Contains(got, "[REDACTED]") || RedactSecrets(got) != got {
+			t.Fatal("prefixed summary leaked a value or changed on second pass")
+		}
+		if raw := strings.TrimPrefix(summary, "Example "); json.Valid([]byte(raw)) && !json.Valid([]byte(strings.TrimPrefix(got, "Example "))) {
+			t.Fatal("prefixed JSON was corrupted")
+		}
+	}
+}
 
 func TestRedactSecrets(t *testing.T) {
 	cases := []struct{ name, in, want string }{

@@ -10,6 +10,8 @@
 #   EGRESS_TARGET   required, engagement CIDR
 #   EGRESS_LLM      required, LLM API address (or IPv4:port)
 #   EGRESS_DNS      required, resolver address
+#   EGRESS_WEB_SEARCH  optional, "1" allows the resolved DuckDuckGo HTML
+#                     endpoint on port 443 (the ddgs web-search backend)
 #   WORKER_CONTAINER  container name (default antifox-worker-web)
 #   WORKER_EGRESS_ENV environment file path
 set -euo pipefail
@@ -40,5 +42,22 @@ fi
 : "${EGRESS_LLM:?EGRESS_LLM is not set (see $env_file)}"
 : "${EGRESS_DNS:?EGRESS_DNS is not set (see $env_file)}"
 
+# EGRESS_DNS may list several resolvers (space separated): the container's
+# resolv.conf can name more than one, and each must be allowed.
+dns_args=()
+for resolver in $EGRESS_DNS; do
+  dns_args+=(--dns "$resolver")
+done
+
+allow_args=()
+if [[ "${EGRESS_WEB_SEARCH:-0}" == "1" ]]; then
+  # Resolve at apply time: the endpoint has no stable address. Only the HTML
+  # search host is needed; snippets link to external sites but are not fetched.
+  while read -r ip; do
+    [[ -n "$ip" ]] && allow_args+=(--allow "$ip:443")
+  done < <(python3 -c 'import socket; print("\n".join(sorted({a[4][0] for a in socket.getaddrinfo("html.duckduckgo.com", 443, socket.AF_INET)})))' 2>/dev/null || true)
+  echo "worker-egress: web search allow entries: ${allow_args[*]:-none resolved}"
+fi
+
 exec "$here/egress.sh" apply --pid "$pid" \
-  --target "$EGRESS_TARGET" --llm "$EGRESS_LLM" --dns "$EGRESS_DNS"
+  --target "$EGRESS_TARGET" --llm "$EGRESS_LLM" "${dns_args[@]}" "${allow_args[@]}"

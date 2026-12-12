@@ -117,7 +117,7 @@ The Tools page reports four separate numbers for custom tools: registered entrie
 
 A derived image can bake the repository tool bundle and nmap into the pinned worker image, so a fresh deployment needs no manual staging. The local deployment runs the portal and worker from that image while keeping separate databases. Portal-to-worker task handoff is not implemented; see [`docs/inventory-display.md`](docs/inventory-display.md).
 
-For development workflow and contribution guidance, read [CONTRIBUTING.md](CONTRIBUTING.md).
+See [activity privacy and artifact verification](docs/activity-privacy.md) for access, retention, redaction limits and integrity checks. For development workflow and contribution guidance, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Architecture
 

@@ -27,7 +27,7 @@ type MainAgent struct {
 	maxTurns        int               // max agent turns per run (0 = unlimited)
 	proxyAddr       string            // recording proxy for WebFetch (empty = direct)
 	proxyCACert     string            // recording proxy's CA cert path (HTTPS verify)
-	webSearch       WebSearchOpts     // web_search tool backend selection (off by default)
+	webSearch       WebSearchOpts     // web_search backend, gated by the global setting and per-agent flag
 	workDir         string            // shared work dir (surfaced in prompt as artifact-output target)
 	trafficResolver func(taskID int64, repro json.RawMessage) json.RawMessage
 	verifier        FindingVerifier
@@ -41,7 +41,7 @@ func NewMainAgent(prov llm.Provider, model, workDir string, tx *transcript.Store
 // cert it trusts to verify HTTPS through it (empty addr = direct).
 func (m *MainAgent) SetProxy(addr, caCert string) { m.proxyAddr, m.proxyCACert = addr, caCert }
 
-// SetWebSearch selects the web_search backend for the main agent (off by default).
+// SetWebSearch selects the web_search backend for the main agent (still gated by the global setting and per-agent flag).
 func (m *MainAgent) SetWebSearch(o WebSearchOpts) { m.webSearch = o }
 
 // SetTrafficResolver wires the record-time traffic linkage callback onto MainAgent's ToolSet.

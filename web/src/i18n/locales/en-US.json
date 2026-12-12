@@ -1881,7 +1881,7 @@
       "noOutput": "(No output)",
       "createBtn": "Create"
     },
-    "usageLine": "{{calls}} invocations · {{errors}} errors · last {{date}}",
+    "usageLine": "{{calls}} inferred steps · {{errors}} step errors · last {{date}}",
     "usageHint": "Inferred from Bash command text; not confirmed execution.",
     "usageError": "Usage data could not be loaded; counts may be missing or stale."
   },

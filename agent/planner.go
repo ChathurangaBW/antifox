@@ -32,7 +32,7 @@ type Planner struct {
 	steerWork   func(intentID int64, msg string) error // engine callback to steer a running work mid-run (nil = off)
 	proxyAddr   string                                 // recording proxy for WebFetch (empty = direct)
 	proxyCACert string                                 // recording proxy's CA cert path (HTTPS verify)
-	webSearch   WebSearchOpts                          // web_search tool backend selection (off by default)
+	webSearch   WebSearchOpts                          // web_search backend, gated by the global setting and per-agent flag
 	workDir     string                                 // shared work dir (surfaced in prompt as artifact-output target)
 	// The planner can record findings too (report_finding), so it gets the same
 	// record-time traffic linkage and verification as a worker. Before, its
@@ -64,7 +64,7 @@ func (p *Planner) SetTrafficResolver(fn func(taskID int64, repro json.RawMessage
 // SetFindingVerifier wires machine-checked verification of recorded findings.
 func (p *Planner) SetFindingVerifier(fn FindingVerifier) { p.verifier = fn }
 
-// SetWebSearch selects the web_search backend for the planner (off by default).
+// SetWebSearch selects the web_search backend for the planner (still gated by the global setting and per-agent flag).
 func (p *Planner) SetWebSearch(o WebSearchOpts) { p.webSearch = o }
 
 // todoFor returns the task's persistent planning todo store, creating it on first

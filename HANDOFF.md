@@ -4,7 +4,59 @@ Updated: 2026-12-13.
 
 ## Current state
 
-- `main` is the latest pushed commit. Deployment is **held**: newer commits are verified locally but not deployed until acceptance.
+### Candidate acceptance checklist (local only)
+
+- [x] Structured and prefixed JSON privacy, live broadcast and replay:
+  `TestActivityJSONPrivacy`, `TestPrefixedActivityPrivacy`, `TestActivityPrivacy`.
+- [x] Disposable PostgreSQL: write masking, dry run, rollback on second-table
+  failure and no changes on a repeated apply (`TestRedactActivityHistory`).
+- [x] Browser fixture: populated counts, stale warning, recovery, late success
+  and late failure. Counts refer to inferred steps, not process launches.
+- [x] Documented retention and access policy; no automated deletion.
+- [x] Offline signed fixture checks (`bash scripts/test-verify-artifact.sh`).
+- [x] Search preferences: no bulk rewrite of existing agent opt-outs.
+  `TestSearchOptOutOnUpgrade` requires `ANTIFOX_OPT_OUT_TEST_DSN` pointing
+  at an empty disposable `antifox_optout_fixture` database.
+- [x] The portal setting is enabled (`ddgs`). A host search returned three
+  results. On 2026-12-13 the `web`, `windows` and `re` workers' egress
+  allowlists were corrected to the resolvers they actually use
+  (`169.254.1.1`, `0.250.250.200`) plus the resolved DuckDuckGo address. In all
+  three, `getent` resolved the host and HTTPS returned 202. Recon and reporting
+  have no egress table; the portal resolves normally. This was an allowlist
+  change, not a deployment.
+- [x] The updated `egress.sh`/`egress-reapply.sh` are installed in the runtime.
+  A disposable-container run applied both resolvers and the resolved
+  DuckDuckGo allow; DNS resolved and HTTPS returned 202. The previous runtime
+  scripts are backed up in `/tmp/opencode/runtime-egress-old`.
+- [x] `EGRESS_DNS` lists both resolvers and `EGRESS_WEB_SEARCH=1` is set.
+- [x] All six built-in agents have `web_search=true` in the live database and
+  the column default is `true` for new agents. This overrides any prior
+  per-agent opt-out; each agent can still be toggled in the UI.
+
+### Final local verification — 2026-12-13
+
+Working tree based on `ad8dd41`, after the redaction and search preference
+changes. PostgreSQL 18 ran on a private Unix socket with TCP disabled.
+
+- [x] `GOFLAGS=-v scripts/verify.sh` exited 0 (`verify: OK`) with
+  `ANTIFOX_PG_DSN`, `ANTIFOX_TEST_DSN` and `ANTIFOX_OPT_OUT_TEST_DSN` set to
+  separate databases. 235 top-level tests passed, 0 skipped, 0 failed.
+  `TestSearchOptOutOnUpgrade` preserved the global opt-out and all six agent
+  opt-outs. JSON, prefixed preview, history and live activity tests passed.
+- [x] `TestSearchPreferencePrivacy` checks that a read failure for any of five
+  search preferences blocks external queries, test requests and settings edits
+  that include search fields. Restart after restoring database access.
+- [x] Go vet, 18 documentation links, signed artifact fixtures (one valid,
+  five rejected), three-locale key/placeholder parity and TypeScript passed.
+  The separate browser fixture above was not rerun in this suite.
+- [ ] **Release signature blocker:** obtain the provenance record for the exact
+  release artifact, its detached signature and an independently trusted public
+  key from the release authority. Fixture keys cannot authenticate a release.
+  Deployment and historical rewriting remain on hold.
+
+### Previously recorded deployment
+
+- Deployment and live history changes are **held**. Local fixture results do not certify the deployed build.
 - GitHub release `v2.1.35` (tag `v2.1.35` → `507d6ec`) is complete: 13 assets and
   `qualification-summary.json` with result `pass` for all six platform reports.
 - Five releases are retained: `v2.1.35`, `v2.1.33`, `v2.1.32`, `v2.1.31`,
@@ -29,8 +81,9 @@ Updated: 2026-12-13.
   (`snmpwalk`, `snmpget`, `onesixtyone`, `rpcinfo`, `ntpdate`, `tftp`, `nc`,
   `nslookup`, `dig`) are registered in all six databases.
 - Profile entries present: web 27/27, recon 16/16, windows 14/14, re 20/20,
-  reporting 0 planned. In-container acceptance (`acceptance.sh`) executed each
-  planned tool's version probe and passed in all five profile nodes.
+  reporting 0 planned. These historical counts describe inventory only.
+  `acceptance.sh` skips some version probes and ignores probe failures.
+  Its exit status does not establish execution or functional coverage.
 
 ## First-run step
 
@@ -56,20 +109,18 @@ setup tokens or passwords.
   resolved in that instance's own environment. `resolved` is an
   `exec.LookPath` check: it does not prove execution, and tools with no declared
   binary are `unverified`, not verified.
-- Bash steps record the executables they invoke in `activity_executables`
-  (conservative parse: heredoc bodies, comments and quoted arguments are
-  ignored). `/api/tools/usage` returns `basis: inferred_from_command_text` and
-  aggregates calls, error results and last use per executable; Custom Tools
-  shows it with a visible note. This is inferred invocation, not confirmed
-  execution and not success.
+- In the candidate build, `activity_executables` stores names inferred from
+  command text. `/api/tools/usage` reports `basis: inferred_from_command_text`.
+  Each name counts at most once per step. A step error can affect multiple
+  names. Neither a match nor its absence establishes process execution.
 - Activity summary/detail text is redacted on write for named credentials
   (`password=`, `token=`, `api_key=`...), auth headers, `--password`/`sshpass`
   values, known token formats and PEM private keys. Rows written before the
   redaction existed are not rewritten automatically; treat older activity as
   potentially sensitive. A dry run of `go run ./scripts/redact-activity`
-  against a copy of the live portal database found 158 of 1,745 stored rows
-  with credential-shaped text. Applying it (`-apply`) is destructive and
-  requires an explicit operator decision.
+  against a copy of the portal database previously flagged 158 of 1,745 rows.
+  This predates the current rules. It is neither a confirmed credential count
+  nor a current dry run. See [activity privacy](docs/activity-privacy.md).
 - `in_profile` is informational today. Execution is not gated by profile.
 - Each worker sets `ANTIFOX_NODE_PROFILE=<profile>` and
   `ANTIFOX_PROFILE_DIR=/opt/antifox-deploy/profiles`.

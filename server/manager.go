@@ -68,11 +68,12 @@ type Manager struct {
 	trafficOn bool // Flow capture switch (default switch);settings.traffic_capture)
 	// The web-search switches and sources (defaults live in settings.web_search_*): brave-free uses BraveKey, tavily uses TavilyKey.
 	// webSearchProxy It's an independent export agent.(http/https/socks5),With the traffic recorded MITM Proxy is irrelevant.
-	webSearchOn      bool
-	webSearchBackend string
-	braveKey         string
-	tavilyKey        string
-	webSearchProxy   string
+	webSearchOn              bool
+	searchSettingsUnreadable bool // immutable after startup
+	webSearchBackend         string
+	braveKey                 string
+	tavilyKey                string
+	webSearchProxy           string
 }
 
 // Settings keys the UI toggles at runtime.
@@ -160,22 +161,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// Asset auto-completion engine (§5): HTTP probes routed through the recording
 	// proxy (via m.ProxyAddr, which honors the traffic-capture toggle).
 	m.trafficOn = pg.GetBool(settingTrafficCapture, false)
-	// Load persisted web-search config (default: off, ddgs).
-	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
-	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
-		m.webSearchBackend = v
-	} else {
-		m.webSearchBackend = defaultWebSearchBackend
-	}
-	if v, ok, _ := pg.GetSetting(settingBraveKey); ok {
-		m.braveKey = v
-	}
-	if v, ok, _ := pg.GetSetting(settingTavilyKey); ok {
-		m.tavilyKey = v
-	}
-	if v, ok, _ := pg.GetSetting(settingWebSearchProxy); ok {
-		m.webSearchProxy = v
-	}
+	m.loadSearchPreferences(pg.GetSetting)
 	m.enrich = enrich.New(m.assets, m.ProxyAddr, 4)
 	// Reconcile the seeded browser MCP with the persisted capture state, so a
 	// restart with capture already on keeps Playwright routed through the proxy.
@@ -226,6 +212,29 @@ func (m *Manager) SetTrafficEnabled(on bool) error {
 	return nil
 }
 
+// Startup only. An unavailable setting must never silently select a different
+// recipient or discard a saved proxy. Do not log returned values or DB errors.
+func (m *Manager) loadSearchPreferences(get func(string) (string, bool, error)) {
+	read := func(key, fallback string) string {
+		value, found, err := get(key)
+		if err != nil {
+			m.searchSettingsUnreadable = true
+			log.Printf("Web Search disabled: cannot read %s; restart after restoring settings", key)
+			return ""
+		}
+		if !found {
+			return fallback
+		}
+		return value
+	}
+	on := read(settingWebSearchOn, "true")
+	m.webSearchBackend = read(settingWebSearchBackend, defaultWebSearchBackend)
+	m.webSearchProxy = read(settingWebSearchProxy, "")
+	m.braveKey = read(settingBraveKey, "")
+	m.tavilyKey = read(settingTavilyKey, "")
+	m.webSearchOn = !m.searchSettingsUnreadable && (on == "true" || on == "1")
+}
+
 // WebSearch returns the current web-search config: whether it is enabled, the
 // backend ("ddgs" | "brave-free" | "tavily"), the Brave API key, the Tavily API
 // key (each empty unless set), and the dedicated egress proxy (empty = direct).
@@ -236,7 +245,7 @@ func (m *Manager) WebSearch() (on bool, backend, braveKey, tavilyKey, proxy stri
 	if backend == "" {
 		backend = defaultWebSearchBackend
 	}
-	return m.webSearchOn, backend, m.braveKey, m.tavilyKey, m.webSearchProxy
+	return m.webSearchOn && !m.searchSettingsUnreadable, backend, m.braveKey, m.tavilyKey, m.webSearchProxy
 }
 
 // WebSearchOpts returns the config as the agent-package struct the server pushes

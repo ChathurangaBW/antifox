@@ -7,6 +7,7 @@
 package main
 
 import (
+	"database/sql"
 	"flag"
 	"fmt"
 	"os"
@@ -22,12 +23,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "redact-activity: no DSN (pass -dsn or set ANTIFOX_PG_DSN)")
 		os.Exit(2)
 	}
-	d, err := db.Open(*dsn)
+	// Application startup runs migrations and seeds data, even on an existing DB.
+	conn, err := sql.Open("pgx", *dsn)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "redact-activity:", err)
 		os.Exit(1)
 	}
-	defer d.Close()
+	defer conn.Close()
+	d := &db.DB{DB: conn}
 	scanned, matched, err := d.RedactActivityHistory(!*apply)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "redact-activity:", err)

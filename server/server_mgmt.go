@@ -550,8 +550,7 @@ func (s *Server) pgListTools(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tools": toolViews(ts)})
 }
 
-// GET /api/tools/usage - observed per-executable usage captured from structured
-// activity. It reports invocations and error results, not task success.
+// GET /api/tools/usage reports inferred steps and whole-step errors.
 func (s *Server) pgToolUsage(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {

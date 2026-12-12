@@ -60,9 +60,7 @@ type Activity struct {
 	// CancelCause is a stable code for why a cancelled run stopped (see
 	// agent.cancelCode); set only when Outcome is "cancelled".
 	CancelCause string `json:"cancel_cause,omitempty"`
-	// Executables lists the external commands a Bash step invoked, parsed at
-	// capture time. Empty for non-execution steps and for commands that invoke
-	// nothing resolvable.
+	// Executables contains names inferred from a step's input, not process events.
 	Executables []string `json:"executables,omitempty"`
 }
 
@@ -446,7 +444,7 @@ VALUES ($1,$2) ON CONFLICT DO NOTHING`, id, e); err != nil {
 	return id, nil
 }
 
-// ToolUsage is one executable's observed usage across all tasks.
+// ToolUsage counts matching activity steps, not process invocations.
 type ToolUsage struct {
 	Tool     string    `json:"tool"`
 	Calls    int       `json:"calls"`
@@ -454,11 +452,8 @@ type ToolUsage struct {
 	LastUsed time.Time `json:"last_used"`
 }
 
-// ToolUsageStats aggregates the structured executables captured on Bash steps,
-// joining each invocation to its tool_result by (exploration, tool_use_id) so
-// errors are attributed to the tool that produced them and identifiers reused
-// in another task cannot leak across. It reports what was invoked, not whether
-// the invocation achieved its goal.
+// ToolUsageStats matches results within an exploration. One failed compound
+// step can contribute an error to multiple names; it cannot identify the cause.
 func (d *DB) ToolUsageStats() ([]ToolUsage, error) {
 	rows, err := d.Query(`
 WITH uses AS (

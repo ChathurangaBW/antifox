@@ -411,10 +411,17 @@ export default function ToolsPage() {
     // it must be visible so empty or stale counts are not mistaken for "no usage".
     api.toolUsage()
       .then((r) => {
+        if (request !== latestRequest.current) return;
+        if (!Array.isArray(r.tools) || r.basis !== "inferred_from_command_text") {
+          setUsageErr(true);
+          return;
+        }
         setUsage(r.tools);
         setUsageErr(false);
       })
-      .catch(() => setUsageErr(true));
+      .catch(() => {
+        if (request === latestRequest.current) setUsageErr(true);
+      });
   }, []);
   React.useEffect(() => {
     reload();
@@ -516,7 +523,7 @@ export default function ToolsPage() {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {systemTools.map((t) => (
-                    <ToolGridCard key={t.key} tool={t} usage={usageFor(t)} onClick={() => openTool(t)} />
+                    <ToolGridCard key={t.key} tool={t} onClick={() => openTool(t)} />
                   ))}
                 </div>
               )}
@@ -538,7 +545,7 @@ export default function ToolsPage() {
                   <p className="text-muted-foreground text-xs">
                     {tr("tools.usageHint")}
                     {usageErr && (
-                      <span className="text-destructive"> · {tr("tools.usageError")}</span>
+                      <span role="alert" className="text-destructive"> · {tr("tools.usageError")}</span>
                     )}
                   </p>
                 </div>

@@ -51,6 +51,8 @@ func (b *Broadcaster) Subscribe(task string) (<-chan db.Activity, func()) {
 // its last seq cursor and catches up the gap from the DB, so liveness never
 // stalls the engine.
 func (b *Broadcaster) Publish(task string, a db.Activity) {
+	a.Summary = db.RedactSecrets(a.Summary)
+	a.Detail = "" // Match replay: detail is available only through the detail endpoint.
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for ch := range b.subs[task] {

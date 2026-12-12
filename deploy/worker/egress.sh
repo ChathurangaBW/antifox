@@ -6,8 +6,11 @@
 #
 # Usage:
 #   ./egress.sh print  --target 10.0.0.0/8 --llm 203.0.113.10 --db 198.51.100.5 --dns 1.1.1.1
-#   ./egress.sh apply  ... [--pid <container-pid>]
+#   ./egress.sh apply  ... [--allow 1.2.3.4[:443]] [--pid <container-pid>]
 #   ./egress.sh verify ... [--pid <container-pid>]
+#
+# --allow adds an explicit outbound destination (repeatable), for example the
+# resolved address of a web-search endpoint. Nothing is allowed by default.
 #
 # IPv4 only. Run apply/verify as root (or with CAP_NET_ADMIN in the target
 # namespace). --pid applies the rules inside a running container's netns with
@@ -22,6 +25,7 @@ targets=()
 llms=()
 dbs=()
 dns_servers=()
+allows=()
 pid=""
 dry_run=0
 
@@ -33,6 +37,7 @@ while (($#)); do
     --llm)     llms+=("${2:?--llm needs an IPv4 or IPv4:port}"); shift 2 ;;
     --db)      dbs+=("${2:?--db needs an IPv4 or IPv4:port}"); shift 2 ;;
     --dns)     dns_servers+=("${2:?--dns needs an IPv4}"); shift 2 ;;
+    --allow)   allows+=("${2:?--allow needs an IPv4[:port]}"); shift 2 ;;
     --pid)     pid="${2:?--pid needs a PID}"; shift 2 ;;
     --dry-run) dry_run=1; shift ;;
     -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
@@ -47,7 +52,7 @@ for entry in "${targets[@]}"; do
   ip="${entry%/*}"
   is_ipv4 "$ip" || { echo "egress: target '$entry' is not an IPv4 CIDR" >&2; exit 2; }
 done
-for entry in "${llms[@]}" "${dbs[@]}"; do
+for entry in "${llms[@]}" "${dbs[@]}" "${allows[@]}"; do
   is_ipv4 "$(host_ip "$entry")" || { echo "egress: '$entry' is not an IPv4 address" >&2; exit 2; }
 done
 for entry in "${dns_servers[@]}"; do
@@ -77,6 +82,9 @@ EOF
   done
   for entry in "${targets[@]}"; do
     printf '    ip daddr %s accept\n' "$entry"
+  done
+  for entry in "${allows[@]}"; do
+    printf '    ip daddr %s tcp dport %s accept\n' "$(host_ip "$entry")" "$(host_port "$entry" 443)"
   done
   cat <<'EOF'
     counter drop

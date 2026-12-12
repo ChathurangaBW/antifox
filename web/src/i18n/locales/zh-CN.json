@@ -1881,7 +1881,7 @@
       "noOutput": "(No output)",
       "createBtn": "Create"
     },
-    "usageLine": "{{calls}} 次调用 · {{errors}} 次错误 · 最近 {{date}}",
+    "usageLine": "推断涉及 {{calls}} 个步骤 · {{errors}} 个步骤报错 · 最近 {{date}}",
     "usageHint": "由 Bash 命令文本推断，并非已确认的执行。",
     "usageError": "无法加载使用数据；计数可能缺失或过期。"
   },

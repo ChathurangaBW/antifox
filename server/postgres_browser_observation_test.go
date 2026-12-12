@@ -125,10 +125,40 @@ if(!await p.evaluate(()=>localStorage.getItem('antifox_token')))throw Error('log
 await p.reload();await p.getByText('UI login fixture task',{exact:true}).waitFor();
 // Tools page: registry renders, and usage is labeled as inferred, not confirmed.
 await p.goto(process.env.FIXTURE_URL+'/system/tools/');await p.getByText('System Tools',{exact:true}).first().waitFor();
-{const body=await p.locator('body').innerText();if(!body.includes('fixture_builtin'))throw Error('tools body: '+body.slice(0,600)+' api: '+toolsApi.join(','));}
+await p.getByText('fixture_builtin',{exact:true}).waitFor();
 await p.getByRole('tab',{name:/Custom Tools/}).click();
 await p.getByText('fixture_shell',{exact:true}).waitFor();
 await p.getByText('Inferred from Bash command text; not confirmed execution.',{exact:true}).waitFor();
+if(!toolsApi.includes('/api/tools/usage:200'))throw Error('missing authenticated usage response');
+const refresh=p.getByRole('button',{name:'Refresh',exact:true});
+const usage='**/api/tools/usage';
+const reply=calls=>({json:{basis:'inferred_from_command_text',tools:[{tool:'sh',calls,errors:1,last_used:'2026-01-01T00:00:00Z'}]}});
+let next=reply(3);
+await p.route(usage,async route=>route.fulfill(await next));
+await refresh.click();
+await p.getByText(/3 inferred steps · 1 step errors/).waitFor();
+next={status:503,json:{error:'fixture'}};
+await refresh.click();
+const warning=p.getByText(/Usage data could not be loaded/);
+await warning.waitFor();
+await p.getByText(/3 inferred steps/).waitFor();
+for(const stale of [reply(99),{status:503,json:{error:'late'}}]){
+  let release;
+  next=new Promise(resolve=>{release=resolve});
+  const pending=p.waitForRequest(usage);
+  await refresh.click();
+  const older=await pending;
+  next=reply(stale.status ? 7 : 5);
+  await refresh.click();
+  const fresh=p.getByText(stale.status ? /7 inferred steps/ : /5 inferred steps/);
+  await fresh.waitFor();
+  await warning.waitFor({state:'hidden'});
+  release(stale);
+  await (await older.response()).finished();
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  if(!await fresh.isVisible() || await warning.isVisible())throw Error('stale response replaced newer usage');
+}
+console.log('PASS: populated usage, failure, recovery, late success and late error');
 if(errors.length||external.length)throw Error(JSON.stringify({errors,external}));
 await p.screenshot({path:process.env.FIXTURE_SCREENSHOT,fullPage:true});console.log(JSON.stringify({loginStatuses:logins,taskVisible:true,reloadAuthenticated:true,javascriptErrors:errors,externalRequests:external}));
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});`

@@ -1776,7 +1776,7 @@ func (s *Server) activityDetail(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"detail": d})
+	writeJSON(w, 200, map[string]any{"detail": db.RedactSecrets(d)})
 }
 
 // parseTrafficFilter Advanced filter from query string resolution (path) / Status barrel 2xx..5xx / Respond to the length range).
@@ -1977,6 +1977,11 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	searchUpdate := req.WebSearchEnabled != nil || req.WebSearchBackend != nil || req.BraveKey != nil || req.TavilyKey != nil || req.WebSearchProxy != nil
+	if searchUpdate && s.m.searchSettingsUnreadable {
+		writeErr(w, 503, "Web Search settings unavailable")
+		return
+	}
 	if req.Workers != nil {
 		if err := s.m.SetWorkers(*req.Workers); err != nil {
 			writeErr(w, 400, err.Error())
@@ -2003,7 +2008,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		changed = true
 	}
-	if req.WebSearchEnabled != nil || req.WebSearchBackend != nil || req.BraveKey != nil || req.TavilyKey != nil || req.WebSearchProxy != nil {
+	if searchUpdate {
 		// Fill unspecified fields from current state so a partial PUT doesn't reset them.
 		on, backend, _, _, _ := s.m.WebSearch()
 		if req.WebSearchEnabled != nil {
@@ -2110,24 +2115,30 @@ func (s *Server) testGlobalProxy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
+	if s.m.searchSettingsUnreadable {
+		writeErr(w, 503, "Web Search settings unavailable")
+		return
+	}
 	var req struct {
-		Backend   string `json:"web_search_backend"`
-		Proxy     string `json:"web_search_proxy"`
-		BraveKey  string `json:"brave_search_api_key"`
-		TavilyKey string `json:"tavily_search_api_key"`
+		Backend   string  `json:"web_search_backend"`
+		Proxy     *string `json:"web_search_proxy"`
+		BraveKey  string  `json:"brave_search_api_key"`
+		TavilyKey string  `json:"tavily_search_api_key"`
 	}
 	// Empty body is fine — fall back entirely to the saved config below.
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	_, backend, storedBraveKey, storedTavilyKey, _ := s.m.WebSearch()
+	_, backend, storedBraveKey, storedTavilyKey, proxy := s.m.WebSearch()
 	if strings.TrimSpace(req.Backend) != "" {
 		backend = req.Backend
 	}
-	// Proxy is taken from the form as-is (empty = direct), so testing reflects exactly
-	// what's shown — including an intentional "clear proxy to test direct" before saving.
-	proxy := strings.TrimSpace(req.Proxy)
+	// Omission preserves the saved privacy setting. Only an explicit empty
+	// field requests a direct connection.
+	if req.Proxy != nil {
+		proxy = strings.TrimSpace(*req.Proxy)
+	}
 	// API keys are secrets the form omits when already saved, so fall back to stored.
 	braveKey := storedBraveKey
 	if strings.TrimSpace(req.BraveKey) != "" {
