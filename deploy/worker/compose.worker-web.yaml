@@ -1,0 +1,61 @@
+# Persistent web worker deployment.
+#
+#   podman-compose -f compose.worker-web.yaml up -d
+#   cd .. && ./egress.sh apply --pid "$(podman inspect -f '{{.State.Pid}}' antifox-worker-web)" \
+#       --target <SCOPE> --llm <LLM> --db <DB> --dns <DNS>
+#
+# The image is pinned by manifest digest, not by tag. Replace the digest with
+# the one recorded in dist/worker-images.txt after a rebuild.
+#
+# The egress allowlist lives in the container's network namespace and is not
+# restored automatically after a container restart: re-run egress.sh apply
+# (or the systemd unit below) whenever the container restarts.
+#
+# State volume: skills are read from /state/skills-src, populated with
+#   podman run --rm --userns=keep-id:uid=10001,gid=10001 \
+#     -v antifox-worker-web-state:/state \
+#     -v <host skills dir>:/src:ro \
+#     --entrypoint /bin/bash <image> -c 'mkdir -p /state/skills-src && cp -a /src/. /state/skills-src/'
+
+services:
+  worker-web:
+    image: localhost/antifox-worker-web@sha256:70d6edf7e7f941cb1424494f9532de885dabb44cf0d70950e39e23d23ff8c4ff
+    container_name: antifox-worker-web
+    read_only: true
+    user: "10001:10001"
+    userns_mode: "keep-id:uid=10001,gid=10001"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    tmpfs:
+      - /tmp:rw,size=256m
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - type: bind
+        source: /home/sniffer/.local/share/antifox-local/antifox
+        target: /app/antifox
+        read_only: true
+      - type: bind
+        source: /home/sniffer/.local/share/antifox-local/socket
+        target: /pg
+        read_only: true
+      - type: volume
+        source: worker-web-state
+        target: /state
+      - type: volume
+        source: worker-web-workspace
+        target: /workspace
+    environment:
+      HOME: /state/home
+      ANTIFOX_PG_DSN: "host=/pg port=15434 dbname=antifox_worker_test user=sniffer sslmode=disable"
+      ANTIFOX_SKILL_DIR: /state/skills-src
+    command: ["-addr", "0.0.0.0:8788", "-data", "/state/data", "-proxy="]
+    restart: unless-stopped
+
+volumes:
+  worker-web-state:
+    name: antifox-worker-web-state
+  worker-web-workspace:
+    name: antifox-worker-web-workspace

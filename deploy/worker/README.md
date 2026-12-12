@@ -15,6 +15,8 @@ Reproducible, tool-complete runtime images for AntiFox workers.
 | `skills-sync.sh` | Installs the skill library from a git repo at a pinned ref |
 | `entrypoint.sh` | Prepares writable HOME on `/state`, starts `/app/antifox` |
 | `compose.example.yaml` | Hardened runtime template |
+| `compose.worker-web.yaml` | Persistent, digest-pinned web worker deployment |
+| `egress-reapply.sh` | Restores the allowlist after a container restart |
 
 ## Quick start
 

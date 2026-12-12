@@ -127,3 +127,26 @@ database and checked end to end:
 
 The test container, its volume, and its database were removed afterwards.
 Images stay local until a private registry is chosen; publish by digest.
+
+## Persistent worker deployment
+
+`compose.worker-web.yaml` pins the web image by manifest digest and runs it
+hardened with `restart: unless-stopped`:
+
+```bash
+podman-compose --in-pod false -f compose.worker-web.yaml up -d
+```
+
+`--in-pod false` is required: the UID mapping that lets the container read the
+PostgreSQL socket conflicts with Podman's default pod.
+
+Egress rules live in the container network namespace, so they are lost when the
+container restarts. The `antifox-worker-egress` systemd user timer re-applies
+them every minute from `~/.config/antifox/worker-egress.env` (idempotent: it
+skips when the table already exists). Enable it once:
+
+```bash
+systemctl --user enable --now antifox-worker-egress.timer
+```
+
+Recorded evidence for the running deployment: `dist/deployment-web.txt`.
