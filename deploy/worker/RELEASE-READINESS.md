@@ -84,6 +84,19 @@ Snapshot comparison detects drift; it does not pin the inputs of a future build.
   test DSN. Hosted CI remains unverified.
 - Not tagged, not pushed, not qualified by the release workflow.
 
+### Portal quality check — 2026-12-12, `ab402ac`
+
+Go JSON test events: **86 run, 86 passed, 0 failed, 0 skipped**. Tests
+covered `config` (1), `db` (48), `report` (13), and selected `server`
+tests (24) matching `^Test(Audit|RefusedToolInstallIsAudited|CheckSetupToken|SetupToken|RBAC|Auth|Report)`.
+This is a scoped result, not a repository-wide zero-skip qualification.
+
+Both `ANTIFOX_PG_DSN` and `ANTIFOX_TEST_DSN` referenced the same disposable
+PostgreSQL 18.7 database using a URL. The first run's keyword-style DSN
+caused `TestAuthInitRequiresSetupToken` to skip despite a successful package
+exit. With URL syntax, that test and `TestRefusedToolInstallIsAudited` both
+ran and passed. No disposable portal or setup databases remained.
+
 ## Fixed during readiness
 
 - Refused installs are audited (`result=refused`), tested against PostgreSQL.
