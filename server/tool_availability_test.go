@@ -26,3 +26,13 @@ func TestToolAvailable(t *testing.T) {
 		})
 	}
 }
+
+func TestParseProfileTools(t *testing.T) {
+	got := parseProfileTools("# web\nnuclei\n\n sqlmap \n")
+	if len(got) != 2 || !got["nuclei"] || !got["sqlmap"] {
+		t.Fatalf("parseProfileTools() = %v", got)
+	}
+	if parseProfileTools("") == nil {
+		t.Fatal("empty profile must return an empty, non-nil set")
+	}
+}

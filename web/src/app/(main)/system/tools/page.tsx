@@ -347,6 +347,11 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
             {t("tools.card.unavailable")}
           </Badge>
         )}
+        {tool.in_profile === false && (
+          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+            {t("tools.card.otherProfile")}
+          </Badge>
+        )}
       </div>
       <p className="text-muted-foreground line-clamp-1 h-4 text-xs">
         {tool.description || t("tools.card.noDesc")}
@@ -398,6 +403,7 @@ export default function ToolsPage() {
   }, [reload]);
 
   const [query, setQuery] = React.useState("");
+  const [profileOnly, setProfileOnly] = React.useState(false);
 
   const selected = tools.find((t) => t.key === selectedKey) ?? null;
   const matchTool = React.useCallback((t: Tool) => {
@@ -410,9 +416,12 @@ export default function ToolsPage() {
     );
   }, [query]);
   const systemTools = tools.filter((t) => t.system && matchTool(t));
-  const customTools = tools.filter((t) => !t.system && matchTool(t));
+  const allCustom = tools.filter((t) => !t.system);
+  const customTools = allCustom.filter((t) => matchTool(t) && (!profileOnly || t.in_profile !== false));
   const allSystemCount = tools.filter((t) => t.system).length;
-  const allCustomCount = tools.filter((t) => !t.system).length;
+  const allCustomCount = allCustom.length;
+  const inProfileCount = allCustom.filter((t) => t.in_profile !== false).length;
+  const availableCount = allCustom.filter((t) => t.available !== false).length;
   // clicking a built-in tool opens the binding drawer; a custom tool opens its full editor.
   const openTool = (t: Tool) => (t.system ? setSelectedKey(t.key) : setCustomEdit(t));
 
@@ -487,13 +496,19 @@ export default function ToolsPage() {
                   <CardTitle>{tr("tools.tab.custom")}</CardTitle>
                   <CardDescription>
                     {query.trim()
-                      ? tr("tools.customDescMatch", { shown: customTools.length, total: allCustomCount })
-                      : tr("tools.customDesc", { total: allCustomCount })}
+                      ? tr("tools.customDescMatch", { shown: customTools.length, total: allCustomCount, inProfile: inProfileCount, available: availableCount })
+                      : tr("tools.customDesc", { total: allCustomCount, inProfile: inProfileCount, available: availableCount })}
                   </CardDescription>
                 </div>
-                <Button size="sm" onClick={() => setCustomEdit("new")}>
-                  <PlusIcon /> {tr("tools.newCustom")}
-                </Button>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-xs">
+                    <Checkbox checked={profileOnly} onCheckedChange={(v) => setProfileOnly(!!v)} />
+                    {tr("tools.profileOnly")}
+                  </label>
+                  <Button size="sm" onClick={() => setCustomEdit("new")}>
+                    <PlusIcon /> {tr("tools.newCustom")}
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
