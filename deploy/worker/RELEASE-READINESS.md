@@ -188,6 +188,20 @@ service's current session or its data.
 | Private registry | blocked on user | Images are local-only. |
 | Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
 
+Multi-instance support was inspected in the code, not assumed. Engine
+`Started`/`IsPaused` state is process-local (`server/engine.go:148-157`), so a
+second instance never learns that the first is running a task.
+`ClaimIntent` is atomic per intent (`db/exploration.go:379-387`), but the
+planner, scheduler watermarks (`server/scheduler.go`) and trigger firing have
+no cross-instance lock. Pointing two instances at one database would
+therefore duplicate scheduling rather than hand off work, and no
+portal→worker API or registration exists. A shared execution path would need
+an architecture decision and code change, not a deployment tweak.
+
+Live recheck 05:36:44 UAE: task 1 running, 2,709 events. Since the sandbox
+fix, `Bash` had 75 successes and 4 failures (all hook policy blocks, none
+environmental); `WebFetch` refusals are closed ports or static-asset guards.
+
 Custom Tools is a database registry, not a runtime inventory. The portal and
 worker each list 42 built-in and 22 shell tools, yet the live task shows
 `Bash` failing with `exec: "bash": executable file not found in $PATH` and
