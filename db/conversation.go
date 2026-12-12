@@ -142,7 +142,7 @@ func (d *DB) AppendConvActivity(convID int64, a Activity) (int64, error) {
 INSERT INTO conversation_activities(conversation_id, worker, kind, tool, tool_use_id, is_error, summary, detail, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, outcome, cancel_cause)
 VALUES ($1,NULLIF($2,''),NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),$6,NULLIF($7,''),NULLIF($8,''),$9,$10,$11,$12,NULLIF($13,''),NULLIF($14,''))
 RETURNING id`, convID, utf8Clean(a.Worker), utf8Clean(a.Kind), utf8Clean(a.Tool), utf8Clean(a.ToolUseID), a.IsError,
-		utf8Clean(a.Summary), utf8Clean(a.Detail), a.InputTokens, a.OutputTokens, a.CacheReadTokens, a.CacheWriteTokens, a.Outcome, a.CancelCause).Scan(&id)
+		redactSecrets(utf8Clean(a.Summary)), redactSecrets(utf8Clean(a.Detail)), a.InputTokens, a.OutputTokens, a.CacheReadTokens, a.CacheWriteTokens, a.Outcome, a.CancelCause).Scan(&id)
 	return id, err
 }
 

@@ -507,7 +507,7 @@ export const api = {
 
   // ---- tools (Internal Tool Directory) ----
   tools: () => get<{ tools: Tool[] }>("/tools").then((r) => arr(r.tools)),
-  toolUsage: () => get<{ tools: ToolUsage[] }>("/tools/usage").then((r) => arr(r.tools)),
+  toolUsage: () => get<{ tools: ToolUsage[]; basis: string }>("/tools/usage"),
   saveTool: (key: string, patch: Pick<Tool, "description" | "schema" | "agents" | "enabled">) =>
     put<{ ok: boolean }>(`/tools/${key}`, patch),
   resetTool: (key: string) => post<{ ok: boolean }>(`/tools/${key}/reset`, {}),

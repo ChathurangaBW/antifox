@@ -562,7 +562,9 @@ func (s *Server) pgToolUsage(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"tools": stats})
+	// basis names the evidence class explicitly: these counts come from parsed
+	// command text, not from confirmed process execution or success.
+	writeJSON(w, 200, map[string]any{"tools": stats, "basis": "inferred_from_command_text"})
 }
 
 // pgUpdateTool saves the page-editable fields of a built-in tool: description,

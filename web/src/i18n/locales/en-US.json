@@ -1882,7 +1882,8 @@
       "createBtn": "Create"
     },
     "usageLine": "{{calls}} invocations · {{errors}} errors · last {{date}}",
-    "usageHint": "Inferred from Bash command text; not confirmed execution."
+    "usageHint": "Inferred from Bash command text; not confirmed execution.",
+    "usageError": "Usage data could not be loaded; counts may be missing or stale."
   },
   "mcp": {
     "subtitle": "External MCP tool servers · visible per Agent authorization",

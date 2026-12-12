@@ -57,9 +57,15 @@ setup tokens or passwords.
   binary are `unverified`, not verified.
 - Bash steps record the executables they invoke in `activity_executables`
   (conservative parse: heredoc bodies, comments and quoted arguments are
-  ignored). `/api/tools/usage` aggregates calls, error results and last use per
-  executable, and Custom Tools cards show it. This measures invocation, not
-  success.
+  ignored). `/api/tools/usage` returns `basis: inferred_from_command_text` and
+  aggregates calls, error results and last use per executable; Custom Tools
+  shows it with a visible note. This is inferred invocation, not confirmed
+  execution and not success.
+- Activity summary/detail text is redacted on write for named credentials
+  (`password=`, `token=`, `api_key=`...), auth headers, `--password`/`sshpass`
+  values, known token formats and PEM private keys. Rows written before the
+  redaction existed are not rewritten; treat older activity as potentially
+  sensitive.
 - `in_profile` is informational today. Execution is not gated by profile.
 - Each worker sets `ANTIFOX_NODE_PROFILE=<profile>` and
   `ANTIFOX_PROFILE_DIR=/opt/antifox-deploy/profiles`.
@@ -71,8 +77,8 @@ setup tokens or passwords.
 
 - Portal→worker task handoff and result delivery are not implemented.
 - Execution-level verification (running each tool) is not implemented. The
-  usage view records invocations, and unused tools such as Metasploit have
-  never been exercised.
+  usage view records inferred invocations, and no Metasploit invocation was
+  observed in the recorded history available at the time of writing.
 - Profile membership does not block tool execution.
 - nmap in the baked image comes from the host package plus copied libraries, not
   a pinned distro package.

@@ -23,6 +23,10 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Changed:** `/api/tools` now reports `verification` (`builtin`, `resolved`, `missing`, `unverified`) and the declared `binary` per entry. Tools with no declared executable are shown as “Not verified” instead of being counted as available checks. This still does not prove a tool executed successfully.
 - **Added:** structured tool-usage capture. Bash steps record the executables they invoke in `activity_executables`; `/api/tools/usage` aggregates calls, error results and last use per executable, and Custom Tools cards show the observed usage. Parsing is conservative (heredoc bodies, comments and quoted arguments are ignored) and reports invocation, not success.
 - **Fixed:** usage error attribution is scoped to `(exploration, tool_use_id)`, so an identifier reused by another task cannot inherit an error. The Tools page counts only entries whose executable was actually resolved as available, lists unverified entries separately, and labels usage as inferred from command text. `scripts/verify.sh` runs vet, tests, doc-link, i18n and typecheck steps with `pipefail` so a failure cannot be hidden by a pipe.
+- **Security:** activity summary/detail text is redacted on write for named credentials, auth headers, `--password`/`sshpass` values, known token formats and PEM private keys. Rows written before this change are not rewritten; older activity remains potentially sensitive.
+- **Changed:** the i18n check now validates key and `{{placeholder}}` parity across en-US, zh-TW and zh-CN instead of only zh-CN.
+- **Added:** `scripts/provenance.sh` records the deployed binary's hash and VCS revision, image ids/digests, container ids and catalog fingerprint as JSON, so a deployment's actual artifacts can be compared instead of recalled.
+- **Changed:** `/api/tools/usage` states `basis: inferred_from_command_text`, and the Tools page shows the inference note and an explicit error when usage cannot be loaded.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 

@@ -1882,7 +1882,8 @@
       "createBtn": "Create"
     },
     "usageLine": "{{calls}} 次调用 · {{errors}} 次错误 · 最近 {{date}}",
-    "usageHint": "由 Bash 命令文本推断，并非已确认的执行。"
+    "usageHint": "由 Bash 命令文本推断，并非已确认的执行。",
+    "usageError": "无法加载使用数据；计数可能缺失或过期。"
   },
   "mcp": {
     "subtitle": "External MCP tool servers · visible per Agent authorization",

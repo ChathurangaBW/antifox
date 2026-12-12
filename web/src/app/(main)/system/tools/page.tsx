@@ -389,6 +389,7 @@ export default function ToolsPage() {
   const [inventory, setInventory] = React.useState<Tool[] | null>(null);
   const tools = inventory ?? [];
   const [usage, setUsage] = React.useState<ToolUsage[]>([]);
+  const [usageErr, setUsageErr] = React.useState(false);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [captureOn, setCaptureOn] = React.useState(false);
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
@@ -406,8 +407,14 @@ export default function ToolsPage() {
       .catch(() => {
         if (request === latestRequest.current) setToolsErr(true);
       });
-    // Usage is secondary evidence; a failure must not hide the inventory.
-    api.toolUsage().then(setUsage).catch(() => {});
+    // Usage is secondary evidence; a failure must not hide the inventory, but
+    // it must be visible so empty or stale counts are not mistaken for "no usage".
+    api.toolUsage()
+      .then((r) => {
+        setUsage(r.tools);
+        setUsageErr(false);
+      })
+      .catch(() => setUsageErr(true));
   }, []);
   React.useEffect(() => {
     reload();
@@ -528,6 +535,12 @@ export default function ToolsPage() {
                       ? tr("tools.customDescMatch", { shown: customTools.length, total: allCustomCount, inProfile: inProfileCount, available: availableCount, unverified: unverifiedCount })
                       : tr("tools.customDesc", { total: allCustomCount, inProfile: inProfileCount, available: availableCount, unverified: unverifiedCount })}
                   </CardDescription>
+                  <p className="text-muted-foreground text-xs">
+                    {tr("tools.usageHint")}
+                    {usageErr && (
+                      <span className="text-destructive"> · {tr("tools.usageError")}</span>
+                    )}
+                  </p>
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="flex items-center gap-2 text-xs">
