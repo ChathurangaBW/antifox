@@ -36,7 +36,7 @@ or review rows. This is not a verified finding or a successful acceptance run.
 |---|---|---|---|
 | Portal | `127.0.0.1:8787` (bwrap sandbox) | v2.1.35-dev.761507b | healthy |
 | Portal database | PostgreSQL 18.7, socket `:15434`, db `postgres` | — | active |
-| Worker instance | `127.0.0.1:8788` (podman, digest-pinned) | v2.1.35-dev.15e9142 | healthy, `restart: unless-stopped` |
+| Worker instance | `127.0.0.1:8788` (podman, digest-pinned) | v2.1.35-dev.a441d74 | healthy, systemd-supervised (`antifox-worker-web.service`) |
 | Worker database | same cluster, db `antifox_worker_test` | — | active |
 | Worker egress | `antifox-worker-egress.timer` | — | active, re-applies after restart |
 
@@ -107,6 +107,14 @@ error, warning, panic or refusal lines. The worker instance remains
 `v2.1.35-dev.a441d74` and had no journal entries in the interval; this change
 is portal-only. The temporary account is not operator sign-off, and the
 dashboard was not part of this acceptance.
+
+A subsequent 30-sample health watch (10-second interval, 17:57:15–18:02:07)
+returned 30/30 healthy responses for `v2.1.35-dev.761507b`, HTTP 401 for the
+signed-out audit API in every sample, and no portal journal entries in the
+window. The audit row count stayed at 17 and activity at 3,787; task 1
+remained `created`, paused, with no completion timestamp. The running
+process executable matched the deployed artifact SHA-256. The worker
+journal had no entries in the same window.
 
 ## Worker images
 
