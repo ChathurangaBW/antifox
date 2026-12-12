@@ -50,6 +50,13 @@ backups (both database dumps, state archive, previous unit file) are in
 has been set up again (1 admin account, 1 task at review) and the worker has
 been redeployed with its egress allowlist applied.
 
+Second reset (2026-12-12 05:24 UTC+04) repeated the procedure on
+`v2.1.35-dev.a441d74`, which adds the tools-page refresh and error banner.
+Backups from before this reset are in
+`~/.antifox-release-backups/pre-fresh-20261212T012426Z/`. After it, the portal
+and worker each had 0 tasks and 0 activity; three consecutive health checks
+were identical. Re-confirming integration needs a task to run.
+
 ## Worker images
 
 Five local images passed runtime inventory checks. The reporting profile has
