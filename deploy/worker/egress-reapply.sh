@@ -12,6 +12,8 @@
 #   EGRESS_DNS      required, resolver address
 #   EGRESS_WEB_SEARCH  optional, "1" allows the resolved DuckDuckGo HTML
 #                     endpoint on port 443 (the ddgs web-search backend)
+#   EGRESS_ALLOW     optional, space-separated IPv4[:port] entries to allow
+#                     (for example a local SearXNG instance)
 #   WORKER_CONTAINER  container name (default antifox-worker-web)
 #   WORKER_EGRESS_ENV environment file path
 set -euo pipefail
@@ -50,6 +52,9 @@ for resolver in $EGRESS_DNS; do
 done
 
 allow_args=()
+for entry in ${EGRESS_ALLOW:-}; do
+  allow_args+=(--allow "$entry")
+done
 if [[ "${EGRESS_WEB_SEARCH:-0}" == "1" ]]; then
   # Resolve at apply time: the endpoint has no stable address. Only the HTML
   # search host is needed; snippets link to external sites but are not fetched.

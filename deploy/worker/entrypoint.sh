@@ -29,14 +29,27 @@ if [[ -n "${EGRESS_TARGET:-}" && -n "${EGRESS_LLM:-}" && -n "${EGRESS_DNS:-}" ]]
   /opt/antifox-deploy/egress.sh print --target "$EGRESS_TARGET" --llm "$EGRESS_LLM" "${dns_args[@]}" | nft -f -
   echo "entrypoint: egress allowlist applied before startup"
   # The search endpoint has no stable address. Once DNS is permitted, allow the
-  # addresses it resolves to; opt in per deployment.
+  # addresses it resolves to; opt in per deployment. Extra allows are additive
+  # and must not prevent startup if one cannot be inserted.
   if [[ "${EGRESS_WEB_SEARCH:-0}" == "1" ]]; then
     ips=$(getent ahostsv4 html.duckduckgo.com 2>/dev/null | awk '{print $1}' | sort -u || true)
     for ip in $ips; do
-      nft insert rule inet worker_egress output ip daddr "$ip" tcp dport 443 accept
+      nft insert rule inet worker_egress output ip daddr "$ip" tcp dport 443 accept ||
+        echo "entrypoint: could not allow DuckDuckGo $ip" >&2
     done
     echo "entrypoint: web search allowed for ${ips:-no resolved address}"
   fi
+  for entry in ${EGRESS_ALLOW:-}; do
+    host=${entry%%:*}
+    port=${entry##*:}
+    [[ "$port" == "$entry" ]] && port=443
+    if [[ ! "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || ! "$port" =~ ^[0-9]+$ ]]; then
+      echo "entrypoint: ignoring invalid EGRESS_ALLOW entry '$entry'" >&2
+      continue
+    fi
+    nft insert rule inet worker_egress output ip daddr "$host" tcp dport "$port" accept ||
+      echo "entrypoint: could not allow $entry" >&2
+  done
 fi
 
 if [[ ! -x /app/antifox ]]; then
