@@ -243,6 +243,21 @@ an architecture decision and code change, not a deployment tweak.
 
 ### Log coverage after the second reset (UAE time)
 
+The retained `antifox-local.service` journal contained 266 entries under
+one boot ID from 05:08:00 through 14:32:59 UAE on 2026-12-12. This time
+window differs from the 268-line export above. Counting journal timestamps
+strictly between each pair of recorded poll times gave:
+
+| Observation gap (UTC+04:00) | Duration | Retained portal service entries |
+|---|---:|---:|
+| 05:47:16–11:56:45 | 6:09:29 | 0 |
+| 12:00:30–12:47:57 | 0:47:27 | 0 |
+| 12:50:58–14:21:58 | 1:31:00 | 0 |
+
+The service journal cannot independently fill these gaps. Silence alone
+does not show suspension, inactivity or lost records. The signed-out live
+audit API returned HTTP 401; this does not qualify as operator acceptance.
+
 Activity counts at 05:36:44, 05:37:24, 05:38:24 and 05:40:39 were 2,709,
 2,731, 2,743 and 2,823. Journal queries excluded some messages and retained
 only the last few matches. The activity queries grouped errors by category;
