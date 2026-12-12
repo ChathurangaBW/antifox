@@ -21,13 +21,25 @@ Plan work, preserve observations, review findings, and produce structured report
 
 AntiFox is a self-hosted Go and PostgreSQL application for organizing **authorized** security-assessment work. Its task engine keeps a shared asset inventory and a per-task exploration graph so work, observations, evidence, and findings remain connected.
 
-- **Task orchestration** — planner, workers, and an interactive main-agent session coordinate task-scoped work.
+- **Task orchestration** — a planner, parallel workers, and an interactive main agent coordinate task-scoped work over a shared exploration graph.
+- **Kali-native tool layer** — worker images are built on Kali Linux and integrate apt packages, ProjectDiscovery (pdtm), pipx, git-script tools, bundled binaries, and template/wordlist packs. `deploy/worker/tools.map` describes 37 provisioning entries, `profiles/*.txt` select tools per node, and `skill-tool.map` records 7 explicit skill→tool associations.
+- **Profile-aware inventory** — each node declares its profile and reports registered, in-profile, and executable-found counts separately. The UI marks “Other profile” and “Executable not found on this instance”; it never claims that a tool executed successfully.
+- **Hardened delivery** — worker containers run as non-root UID 10001 with a read-only root filesystem, dropped capabilities, a default-deny egress allowlist, pinned base images, SBOMs, build provenance, and release qualification across Linux, macOS, and Windows.
 - **Asset and evidence management** — collect assets, inspect recorded traffic, and keep facts and findings linked to the work that produced them.
 - **Finding workflow** — retain structured reproduction details, traffic references, severity, remediation notes, and verification status.
 - **Reports** — produce DOCX reports with selectable findings and organization/report-template settings.
 - **Operations controls** — RBAC, audit records, configurable intercept rules, and a first-run setup token.
 
 > Use AntiFox only on systems you own or are explicitly authorized to assess. Review generated results and reports before relying on them.
+
+## What is distinctive
+
+- **Self-hosted and single-binary** — the Go server serves the embedded web UI; PostgreSQL is the only external service.
+- **Evidence is a graph, not a chat log** — assets, goals, intents, facts, findings, traffic and reports stay linked to the task that produced them.
+- **The tool layer is part of the deployment contract** — node images are profile-specific, pinned, egress-restricted and qualified; inventory distinguishes registration from executable lookup.
+- **Operational transparency** — audit records, RBAC, setup tokens and release qualification reports are first-class, not add-ons.
+
+These are properties of this codebase, not a claim that other tools lack them.
 
 ## Quick start with Docker
 
@@ -99,7 +111,7 @@ CGO_ENABLED=0 go build -tags embedui -o antifox ./cmd/antifox
 
 ### Worker profiles and tool inventory
 
-Worker nodes are built per profile from `deploy/worker/profiles/<profile>.txt`, and the image contains that profile's tools. A node declares its profile with `ANTIFOX_NODE_PROFILE`; `ANTIFOX_PROFILE_DIR` overrides the profile directory (default `/opt/antifox-deploy/profiles`).
+Worker nodes are built per profile from `deploy/worker/profiles/<profile>.txt`, and the image contains that profile's tools. The repository defines five profiles: `web` (18 tools), `recon` (7), `re` (11), `windows` (5), and `reporting` (0). A node declares its profile with `ANTIFOX_NODE_PROFILE`; `ANTIFOX_PROFILE_DIR` overrides the profile directory (default `/opt/antifox-deploy/profiles`).
 
 The Tools page reports three separate numbers for custom tools: registered entries, entries in the node's profile, and entries whose declared executable resolves on that node's `PATH`. It shows “Other profile” and “Executable not found on this instance” badges and a “This profile only” filter. Availability is a lookup only; the page does not run a tool or claim that it executed successfully.
 
