@@ -9,6 +9,8 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Added:** `build.sh` pins the Kali base and Go builder to registry digests, records profile, image ID, base digest, and acceptance output in `dist/`, and never pushes.
 - **Added:** `egress.sh` generates and applies a default-deny egress allowlist (engagement scope, LLM API, platform database, approved resolver) inside a worker network namespace.
 - **Added:** hardened runtime template (`compose.example.yaml`): non-root UID 10001, read-only root filesystem, dropped capabilities, no host network.
+- **Added:** `skills-sync.sh` installs the skill library from a git repository at a pinned ref, validating every `SKILL.md` first and recording provenance (repo, ref, commit). The portal now reads skills from a GitHub-synced directory via `ANTIFOX_SKILL_DIR`.
+- **Added:** `inventory-report.py` reconciles the runtime registry, worker profiles, and skill registry, exiting non-zero on unmapped tools.
 - **Docs:** `deploy/worker-tool-profiles.md` and `deploy/worker/image-build.md` now describe the executable build, not just the policy.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited

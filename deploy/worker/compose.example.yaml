@@ -35,6 +35,9 @@ services:
         target: /workspace
     environment:
       - HOME=/state/home
+      # Skills synced with skills-sync.sh into the state volume; without this
+      # AntiFox uses <data>/skills.
+      - ANTIFOX_SKILL_DIR=/state/skills-src
     restart: unless-stopped
 
 volumes:

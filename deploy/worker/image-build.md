@@ -68,7 +68,6 @@ the container's network namespace:
 Package repositories, cloud metadata, and every unlisted destination are denied.
 
 ## 5. Disable runtime installs
-
 Set once per deployment:
 
 ```sql
@@ -78,6 +77,26 @@ ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value;
 
 With this set, `ensure_kali_tool` is status-only and records every refused or
 attempted install in the audit log. Tools come from the image or not at all.
+
+## 6. Skills from a git repository
+
+AntiFox reads skills from `ANTIFOX_SKILL_DIR` (or config `skill_dir`), falling
+back to `<data>/skills`. Sync the library from a repository instead of editing
+the deployment host:
+
+```bash
+# Exact mirror at a pinned commit; provenance recorded in the destination.
+./skills-sync.sh --repo https://github.com/ChathurangaBW/antifox \
+  --ref v2.1.34 --subdir skills --dest /path/to/state/skills-src --prune
+
+# The worker/compose then points at that directory:
+#   ANTIFOX_SKILL_DIR=/state/skills-src
+```
+
+The sync validates every folder has `SKILL.md` before touching the destination,
+so a broken repo cannot leave a half-synced library. `.skills-provenance.json`
+records repo, requested ref, resolved commit, and timestamp. Use `--force`
+instead of `--prune` to keep local-only skills.
 
 ## Acceptance checks
 

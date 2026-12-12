@@ -12,6 +12,7 @@ Reproducible, tool-complete runtime images for AntiFox workers.
 | `build.sh` | Pins base digests, builds, verifies as user 10001, records image IDs |
 | `egress.sh` | Default-deny egress allowlist (targets, LLM, DB, DNS) |
 | `inventory-report.py` | Reconciles registry ↔ profiles ↔ skills and fails on gaps |
+| `skills-sync.sh` | Installs the skill library from a git repo at a pinned ref |
 | `entrypoint.sh` | Prepares writable HOME on `/state`, starts `/app/antifox` |
 | `compose.example.yaml` | Hardened runtime template |
 
