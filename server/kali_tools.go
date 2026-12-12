@@ -104,6 +104,18 @@ func auditToolInstall(pg *db.DB, tool, action string, err error) {
 	pg.RecordAudit("agent", "tool", action, result, "", message, map[string]any{"tool": tool})
 }
 
+// refuseToolInstall audits a blocked install/update attempt and returns the
+// error shown to the agent. Refusals are the only trace of an agent trying to
+// bypass build-time provisioning, so they must be recorded like attempts.
+func refuseToolInstall(pg *db.DB, tool, action string) error {
+	if pg != nil {
+		pg.RecordAudit("agent", "tool", action, "refused", "",
+			"runtime tool installation is disabled",
+			map[string]any{"tool": tool, "setting": settingToolRuntimeInstall})
+	}
+	return fmt.Errorf("runtime tool installation is disabled (%s=false); tools must be provisioned by the deployment image. Use action=\"status\" to see what is missing.", settingToolRuntimeInstall)
+}
+
 // KaliToolCatalog returns the curated Kali Linux & ProjectDiscovery CLI toolset.
 // Descriptions explicitly include structured JSON/JSONL output flags that pair
 // with `insert_assets(scan_file=...)` for deterministic graph & asset ingestion.
@@ -1716,7 +1728,7 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 				pg = s.m.pg
 			}
 			if action != "status" && !runtimeToolInstallAllowed(pg) {
-				return actool.Errorf(fmt.Sprintf("runtime tool installation is disabled (%s=false); tools must be provisioned by the deployment image. Use action=\"status\" to see what is missing.", settingToolRuntimeInstall)), nil
+				return actool.Errorf(refuseToolInstall(pg, target, action).Error()), nil
 			}
 
 			// Batch mode: "all" or category name

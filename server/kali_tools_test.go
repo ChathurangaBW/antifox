@@ -598,3 +598,33 @@ func TestRuntimeInstallAllowedValue(t *testing.T) {
 		}
 	}
 }
+
+// TestRefusedToolInstallIsAudited proves a blocked install is recorded in the
+// audit log, not only returned as an error. Requires ANTIFOX_TEST_DSN.
+func TestRefusedToolInstallIsAudited(t *testing.T) {
+	dsn := os.Getenv("ANTIFOX_TEST_DSN")
+	if dsn == "" {
+		t.Skip("ANTIFOX_TEST_DSN not set")
+	}
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pg.Close()
+	const probe = "__audit_probe__"
+	if _, err := pg.Exec(`DELETE FROM audit_logs WHERE detail->>'tool' = $1`, probe); err != nil {
+		t.Fatal(err)
+	}
+	err = refuseToolInstall(pg, probe, "install")
+	if err == nil || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("want refusal error, got %v", err)
+	}
+	var result string
+	if err := pg.QueryRow(`SELECT result FROM audit_logs WHERE detail->>'tool' = $1 ORDER BY id DESC LIMIT 1`, probe).Scan(&result); err != nil {
+		t.Fatalf("no audit row recorded: %v", err)
+	}
+	if result != "refused" {
+		t.Fatalf("audit result = %q, want refused", result)
+	}
+	_, _ = pg.Exec(`DELETE FROM audit_logs WHERE detail->>'tool' = $1`, probe)
+}

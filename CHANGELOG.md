@@ -11,7 +11,8 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Added:** `egress.sh` generates and applies a default-deny egress allowlist (engagement scope, LLM API, platform database, approved resolver) inside a worker network namespace.
 - **Added:** hardened runtime template (`compose.example.yaml`): non-root UID 10001, read-only root filesystem, dropped capabilities, no host network.
 - **Added:** `skills-sync.sh` checks for the presence of `SKILL.md` and records the resolved Git commit. File presence does not establish content approval or visibility.
-- **Added:** `inventory-report.py` checks registry-to-profile and profile-to-map coverage. Skill associations are inferred from names, not verified bindings. A passing report can include unmatched skills and unregistered profile entries.
+- **Added:** `inventory-report.py` reconciles the runtime registry, worker profiles, and skill registry, exiting non-zero on unmapped tools. Skill-to-tool links come from `skill-tool.map`; a skill absent from it is reported as a technique skill instead of being guessed from its name.
+- **Fixed:** an install/update refused by the `tool_runtime_install` policy is now written to the audit log (`result=refused`) before the error is returned, so blocked attempts are traceable. Covered by `TestRefusedToolInstallIsAudited` against PostgreSQL.
 - **Docs:** `deploy/worker-tool-profiles.md` and `deploy/worker/image-build.md` now describe the executable build, not just the policy.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited

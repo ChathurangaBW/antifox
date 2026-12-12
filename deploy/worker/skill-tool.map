@@ -1,0 +1,12 @@
+# Explicit skill → tool associations.
+#
+# Used by inventory-report.py instead of guessing from skill names. A skill not
+# listed here is treated as a technique skill, not as belonging to a tool.
+# Format: <skill>|<tool>
+vulnx-cve-lookup|vulnx
+nuclei-scanning|nuclei
+subfinder-enumeration|subfinder
+httpx-probing|httpx
+katana-crawling|katana
+naabu-port-scanning|naabu
+sqlmap-testing|sqlmap
