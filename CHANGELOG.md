@@ -2,21 +2,22 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
-## Unreleased — worker images for every tool profile
+## Unreleased — local profile images and inventory reports
 
-- **Added:** `deploy/worker/` builds one reproducible image per profile (`recon`, `web`, `windows`, `re`, `reporting`) with every declared tool installed at build time and verified twice by `acceptance.sh`. `tools.map` is the single installer/version-probe source of truth; unmapped tools, missing bundle files, or unresolved binaries fail the build.
+- **Status:** Two independent local instances passed health checks. Portal task handoff and result delivery have not been demonstrated. The v2.1.34 release qualification predates these changes.
+- **Added:** Five local image profiles. Acceptance checks inventory presence; they do not establish functional coverage or reproducible rebuilds. Some dependencies remain unpinned.
 - **Added:** `re` profile for reverse engineering and exploit development: metasploit-framework, gdb, radare2, binwalk, strace, ltrace, binutils, file, upx and pwntools.
 - **Added:** `build.sh` pins the Kali base and Go builder to registry digests, records profile, image ID, base digest, and acceptance output in `dist/`, and never pushes.
 - **Added:** `egress.sh` generates and applies a default-deny egress allowlist (engagement scope, LLM API, platform database, approved resolver) inside a worker network namespace.
 - **Added:** hardened runtime template (`compose.example.yaml`): non-root UID 10001, read-only root filesystem, dropped capabilities, no host network.
-- **Added:** `skills-sync.sh` installs the skill library from a git repository at a pinned ref, validating every `SKILL.md` first and recording provenance (repo, ref, commit). The portal now reads skills from a GitHub-synced directory via `ANTIFOX_SKILL_DIR`.
-- **Added:** `inventory-report.py` reconciles the runtime registry, worker profiles, and skill registry, exiting non-zero on unmapped tools.
+- **Added:** `skills-sync.sh` checks for the presence of `SKILL.md` and records the resolved Git commit. File presence does not establish content approval or visibility.
+- **Added:** `inventory-report.py` checks registry-to-profile and profile-to-map coverage. Skill associations are inferred from names, not verified bindings. A passing report can include unmatched skills and unregistered profile entries.
 - **Docs:** `deploy/worker-tool-profiles.md` and `deploy/worker/image-build.md` now describe the executable build, not just the policy.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 
 - **Added:** `ensure_kali_tool` honours the `tool_runtime_install` setting. When it is `false`/`0`/`off`, install and update requests are refused with an explanatory error and only `status` works; unset keeps the previous behaviour. Recommended for shared and client deployments so tools come from the deployment image.
-- **Added:** every tool install/update attempt is written to the audit log with the tool name and outcome.
+- **Audit clarification:** The handler records installer outcomes. Requests rejected by the policy gate return before that audit call.
 - **Changed:** the apt fallback now says the tool belongs in the deployment image instead of only reporting that apt-get is unavailable.
 - **Docs:** `deploy/worker-tool-profiles.md` describes tool profiles, the manifest and installer map, isolation and egress requirements, and the acceptance test.
 
