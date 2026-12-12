@@ -24,11 +24,28 @@ Updated: 2026-12-13.
   reachability only. The Settings search test reported rate limiting. An earlier
   host query returning three results does not establish worker success.
   Require a successful application response with usable results. No search
-  result evidence was recorded for `recon` or `reporting`.
+  result evidence was recorded for `recon` or `reporting`. The local `ddgs`
+  provider now retries HTTP 202/429 up to three attempts with capped
+  exponential backoff (`TestDuckDuckGoRetriesRateLimit`,
+  `TestDuckDuckGoHTTP202IsNotSearchSuccess`,
+  `TestDuckDuckGoDoesNotRetryOtherErrors`). This is not deployed and does not
+  guarantee success while DuckDuckGo keeps limiting.
 - [x] Custom Tools dashboard fix deployed at `bd87b95`. Isolated browser checks
   covered missing, unverified and resolved entries, instance totals, filtering
   and an unassigned profile. The reported live installation issue remains:
   the UI now names the executable, but absent tools are not provisioned.
+
+### Decisions needed from the operator
+
+- **Release signature:** provide a signed provenance record for the exact
+  artifact and a trusted public key, or explicitly accept an unsigned build.
+  I cannot establish that trust myself.
+- **Tool provisioning:** which catalog tools, if any, should be added to which
+  profile images. `binutils`/`objdump` exists only in the `re` image now.
+  Adding packages is a provisioning change; the seven deliberate skill
+  exclusions and profile policy are unchanged.
+- **Search backend:** keep DuckDuckGo with retries, or configure Brave/Tavily
+  with API keys. SearXNG is not implemented as a backend.
 
 ### Tool inventory diagnostic — 2026-12-13
 

@@ -174,40 +174,77 @@ func webSearchRunner(prov searchProvider) func(context.Context, json.RawMessage,
 
 const ddgsEndpoint = "https://html.duckduckgo.com/html/"
 
+// Rate-limited responses are retried a few times with exponential backoff.
+// The wait is capped so an agent call cannot stall on a long retry.
+const (
+	ddgsDefaultAttempts = 3
+	ddgsDefaultBackoff  = 400 * time.Millisecond
+	ddgsMaxBackoff      = 2 * time.Second
+)
+
 type ddgsProvider struct {
 	client   *http.Client
 	endpoint string
+	attempts int           // 0 = ddgsDefaultAttempts
+	backoff  time.Duration // 0 = ddgsDefaultBackoff
 }
 
 func (p *ddgsProvider) Name() string { return "ddgs" }
 
 func (p *ddgsProvider) Search(ctx context.Context, query string, limit int) ([]SearchResult, error) {
-	form := url.Values{"q": {query}, "kl": {"wt-wt"}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.endpoint, strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, err
+	form := url.Values{"q": {query}, "kl": {"wt-wt"}}.Encode()
+	attempts := p.attempts
+	if attempts <= 0 {
+		attempts = ddgsDefaultAttempts
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	// A browser-like UA — the endpoint blocks obviously-automated clients.
-	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0")
-	req.Header.Set("Referer", "https://html.duckduckgo.com/")
-	resp, err := p.client.Do(req)
-	if err != nil {
-		return nil, err
+	backoff := p.backoff
+	if backoff <= 0 {
+		backoff = ddgsDefaultBackoff
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusAccepted || resp.StatusCode == http.StatusTooManyRequests {
-		return nil, fmt.Errorf("DuckDuckGo is rate-limiting (HTTP %d); try again later or switch backend", resp.StatusCode)
+	var lastErr error
+	for attempt := 0; attempt < attempts; attempt++ {
+		if attempt > 0 {
+			wait := backoff << (attempt - 1)
+			if wait > ddgsMaxBackoff {
+				wait = ddgsMaxBackoff
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.endpoint, strings.NewReader(form))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		// A browser-like UA — the endpoint blocks obviously-automated clients.
+		req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0")
+		req.Header.Set("Referer", "https://html.duckduckgo.com/")
+		resp, err := p.client.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode == http.StatusAccepted || resp.StatusCode == http.StatusTooManyRequests {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			resp.Body.Close()
+			lastErr = fmt.Errorf("DuckDuckGo is rate-limiting (HTTP %d) after %d attempt(s); try again later or switch backend", resp.StatusCode, attempt+1)
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			return nil, fmt.Errorf("DuckDuckGo returned HTTP %d", resp.StatusCode)
+		}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxFetchBytes))
+		resp.Body.Close()
+		doc, err := html.Parse(strings.NewReader(string(body)))
+		if err != nil {
+			return nil, fmt.Errorf("could not parse DuckDuckGo response: %w", err)
+		}
+		return parseDDGS(doc, limit), nil
 	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DuckDuckGo returned HTTP %d", resp.StatusCode)
-	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxFetchBytes))
-	doc, err := html.Parse(strings.NewReader(string(body)))
-	if err != nil {
-		return nil, fmt.Errorf("could not parse DuckDuckGo response: %w", err)
-	}
-	return parseDDGS(doc, limit), nil
+	return nil, lastErr
 }
 
 // parseDDGS walks the DuckDuckGo HTML result page. Each result carries a title

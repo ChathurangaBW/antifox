@@ -5,6 +5,7 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 ## Unreleased — local profile images and inventory reports
 
 - **Custom Tools:** Missing warnings name the declared executable where available. Instance totals separate found, not found and unverified entries from the filtered list count.
+- **Web Search:** DuckDuckGo rate-limit responses (HTTP 202/429) are retried up to three attempts with capped exponential backoff. Other HTTP errors are not retried.
 
 - **Privacy:** Redact structured activity without corrupting JSON. Live events omit detail; replay and detail responses mask recognized patterns. History updates now share a transaction and dry runs use a read-only snapshot without startup migrations.
 - **UI:** Usage cards label inferred steps and whole-step errors. Older responses cannot replace a newer result or warning. Browser fixtures cover populated, failed, recovered and out-of-order responses.
