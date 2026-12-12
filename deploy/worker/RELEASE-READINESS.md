@@ -3,12 +3,29 @@
 **Decision: NO-GO for production (2026-12-12).** Local health and inventory
 checks do not establish end-to-end task delivery. No publication authorized.
 
+## Live session after reinstall — 2026-12-12 05:15:55 UAE (UTC+04:00)
+
+Both `/api/health` endpoints returned `ok: true` and version
+`v2.1.35-dev.15e9142`. The database snapshots taken in the same second showed:
+
+| Instance | Database | Tasks | Activity rows | Latest activity (UAE) |
+|---|---|---:|---:|---|
+| Portal :8787 | `postgres` | 1 | 1,038 | 05:15:55.721575 |
+| Worker :8788 | `antifox_worker_test` | 0 | 0 | None |
+
+Portal task 1 had status `created`, was not paused and had no completion
+timestamp. The portal audit log contained one refusal. The worker database
+showed no corresponding task or activity. Service health passed, but this
+session did not demonstrate task handoff or a result returned to the portal.
+
+## Historical session before reinstall
+
 ```text
 Portal :8787    ──► postgres             1 paused task, 12,697 activity rows
 Instance :8788  ──► antifox_worker_test  0 tasks, 0 activity, 0 model profiles
 ```
 
-The portal profile names DeepSeek Flash. Task 1 is `created`, paused, with no
+The portal profile named DeepSeek Flash. Task 1 was `created`, paused, with no
 completion timestamp. Three result rows mention `model_error`; later activity
 exists. The one finding is `not_assessed`, with no linked traffic, evidence
 or review rows. This is not a verified finding or a successful acceptance run.
@@ -19,11 +36,12 @@ or review rows. This is not a verified finding or a successful acceptance run.
 |---|---|---|---|
 | Portal | `127.0.0.1:8787` (bwrap sandbox) | v2.1.35-dev.15e9142 | healthy |
 | Portal database | PostgreSQL 18.7, socket `:15434`, db `postgres` | — | active |
-| Worker instance | `127.0.0.1:8788` (podman, digest-pinned) | v2.1.35-dev (local RC) | healthy, `restart: unless-stopped` |
+| Worker instance | `127.0.0.1:8788` (podman, digest-pinned) | v2.1.35-dev.15e9142 | healthy, `restart: unless-stopped` |
 | Worker database | same cluster, db `antifox_worker_test` | — | active |
 | Worker egress | `antifox-worker-egress.timer` | — | active, re-applies after restart |
 
-`tool_runtime_install` is `false` in both databases.
+After reinstall, `tool_runtime_install=false` was verified on the portal.
+The worker database setting was verified only before the reset.
 
 Fresh installation (2026-12-12): the portal schema, state directory and
 worker volumes were reset and redeployed on the same reviewed build. Pre-wipe
@@ -161,6 +179,6 @@ service's current session or its data.
 | Repository-wide qualification | blocked on user | Zero skips confirmed only for the 86 scoped tests. Qualification needs a push/tag decision. |
 | Publication | blocked on user | Local only; no push, tag or release workflow for this candidate. |
 | Private registry | blocked on user | Images are local-only. |
-| Portal-to-worker task handoff | not demonstrated | two independent instances were verified, not integration |
+| Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
 | Reproducible rebuilds | not established | recorded versions are post-build observations |
 | Continuous isolation | not demonstrated | The restart test required manual restoration. |
