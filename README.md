@@ -97,6 +97,14 @@ CGO_ENABLED=0 go build -tags embedui -o antifox ./cmd/antifox
 ./antifox
 ```
 
+### Worker profiles and tool inventory
+
+Worker nodes are built per profile from `deploy/worker/profiles/<profile>.txt`, and the image contains that profile's tools. A node declares its profile with `ANTIFOX_NODE_PROFILE`; `ANTIFOX_PROFILE_DIR` overrides the profile directory (default `/opt/antifox-deploy/profiles`).
+
+The Tools page reports three separate numbers for custom tools: registered entries, entries in the node's profile, and entries whose declared executable resolves on that node's `PATH`. It shows “Other profile” and “Executable not found on this instance” badges and a “This profile only” filter. Availability is a lookup only; the page does not run a tool or claim that it executed successfully.
+
+A derived image can bake the repository tool bundle and nmap into the pinned worker image, so a fresh deployment needs no manual staging. The local deployment runs the portal and worker from that image while keeping separate databases. Portal-to-worker task handoff is not implemented; see [`docs/inventory-display.md`](docs/inventory-display.md).
+
 For development workflow and contribution guidance, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Architecture

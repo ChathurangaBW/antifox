@@ -14,6 +14,10 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Added:** `inventory-report.py` reconciles the runtime registry, worker profiles, and skill registry, exiting non-zero on unmapped tools. Skill-to-tool links come from `skill-tool.map`; a skill absent from it is reported as a technique skill instead of being guessed from its name.
 - **Fixed:** an install/update refused by the `tool_runtime_install` policy is now written to the audit log (`result=refused`) before the error is returned, so blocked attempts are traceable. Covered by `TestRefusedToolInstallIsAudited` against PostgreSQL.
 - **Docs:** `deploy/worker-tool-profiles.md` and `deploy/worker/image-build.md` now describe the executable build, not just the policy.
+- **Added:** profile-aware tool inventory. `/api/tools` reports `available`, `profile` and `in_profile` per entry, resolved in that instance's own environment. The Tools page shows registered / in-profile / executable-found counts, “Other profile” and “Executable not found on this instance” badges, and a “This profile only” filter. It never claims a tool executed successfully.
+- **Verified:** an isolated fresh deployment at `e99555c` from a derived worker image (repository bundle plus nmap baked in) reported 64/64 executable-found with no manual staging, and 16/22 custom entries in the `web` profile. The local portal and worker now use that image. These checks do not establish execution success for every tool.
+- **Docs:** [`docs/inventory-display.md`](docs/inventory-display.md) records the fresh-deployment counts and their limits.
+- **Known gap:** portal-to-worker task handoff and result delivery remain unimplemented. The portal declares no profile and therefore lists all registered tools.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 
