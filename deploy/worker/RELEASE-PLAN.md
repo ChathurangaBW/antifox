@@ -9,7 +9,7 @@ the fix, how it is verified, and who can unblock it.
 |---|---|---|---|
 | Continuous isolation | Startup observations | One sample per start across three starts | partial; continuous enforcement unproven |
 | Log coverage | Reconcile captured counts and disclose gaps | 268/268 saved messages matched in order; 18 banner lines confirmed, 60 inferred continuations; session end missing | partial |
-| Audit pagination | Bound each review to its initial newest ID until refresh | Authenticated Chromium and disposable PostgreSQL: 101 original entries on three pages with four concurrent appends | verified locally |
+| Audit pagination | Bound each review to its initial newest ID until refresh | Isolated: 101 original entries on three pages with four concurrent appends. Live: temporary Administrator, 105+4 fixtures, First/Prev/Next/Last and refresh passed with the `through` boundary sent; fixtures and account removed | verified locally and live |
 | Portal shell/tool availability | Read-only `/usr` plus `/tools-bin` in the sandbox, tools copied from local images | Binaries present in the live process; Bash calls succeeding | done, partial tool set |
 | Audit refusal display | Refused results get their own badge, filter and error banner | TypeScript build; 15 badge cases in 3 locales | done |
 
@@ -26,7 +26,7 @@ the fix, how it is verified, and who can unblock it.
 | Item | What is needed | Owner |
 |---|---|---|
 | Portal-to-worker integration | Architecture decision: there is no handoff API, and multi-instance coordination is absent (process-local engine state, no cross-instance lock). A shared execution path needs a design and code change. | user |
-| Live-account acceptance | An authorized operator signs in with an existing portal account and confirms the dashboard and audit filters | user |
+| Operator acceptance | Temporary local Administrator verified login, the RBAC API and audit pagination live on 2026-12-12 17:53, then was removed. An authorized operator still signs off the dashboard with an existing account. | user |
 | Repository-wide qualification | Push/tag authorization so the release workflow runs on the candidate | user |
 | Private registry | Choice of registry before any image publication | user |
 

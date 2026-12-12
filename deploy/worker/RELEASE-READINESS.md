@@ -34,7 +34,7 @@ or review rows. This is not a verified finding or a successful acceptance run.
 
 | Component | Where | Version | Status |
 |---|---|---|---|
-| Portal | `127.0.0.1:8787` (bwrap sandbox) | v2.1.35-dev.15e9142 | healthy |
+| Portal | `127.0.0.1:8787` (bwrap sandbox) | v2.1.35-dev.761507b | healthy |
 | Portal database | PostgreSQL 18.7, socket `:15434`, db `postgres` | — | active |
 | Worker instance | `127.0.0.1:8788` (podman, digest-pinned) | v2.1.35-dev.15e9142 | healthy, `restart: unless-stopped` |
 | Worker database | same cluster, db `antifox_worker_test` | — | active |
@@ -56,6 +56,57 @@ Backups from before this reset are in
 `~/.antifox-release-backups/pre-fresh-20261212T012426Z/`. After it, the portal
 and worker each had 0 tasks and 0 activity; three consecutive health checks
 were identical. Re-confirming integration needs a task to run.
+
+## Portal audit pagination deployment — 2026-12-12 17:51–17:54 UAE
+
+The live portal previously served `v2.1.35-dev.a441d74`. The pagination change
+(`ListAuditLogsThrough`, the `through` API parameter and the UI query) was in
+the source but absent from the served frontend: the local `-tags embedui` build
+embedded `server/webui/dist`, an ignored artifact that still held the 04:50
+export, while only `web/out` had been rebuilt. The release workflow and README
+copy `web/out/.` into `server/webui/dist/` before `go build`; repeating that
+step produced the tested artifact.
+
+| Evidence | Value |
+|---|---|
+| Source | `main` at `761507b`, clean tree |
+| Build | `CGO_ENABLED=0 go build -tags embedui -trimpath -ldflags "-s -w -X main.version=v2.1.35-dev.761507b"` |
+| Artifact | `/tmp/opencode/audit-deploy-761507b/portal` |
+| SHA-256 | `0f64a83fd8b110884d3d35b4c760a087a9a10b2729efa141d5a280a779a1c0b7` |
+| Embedded chunk | `0ug28jkix_iyn.js` contains `through:y.current` |
+| Deployed as | `~/.local/share/antifox-local/portal-761507b`, bound at `/app/antifox` |
+| Unit/binary backups | `~/.local/share/antifox-local/backups/` (timestamped) |
+| Live health | `{"ok":true,"service":"antifox","version":"v2.1.35-dev.761507b"}` |
+
+Isolated acceptance (`check.cjs`, `navigation.cjs`) against the exact artifact:
+105 entries returned 101–52, 51–2 and 1 with no gaps or duplicates; navigation
+First/Prev/Next/Last and a four-row append passed. The disposable database was
+removed afterwards.
+
+Live authenticated acceptance used a temporary local `acceptance_probe`
+account with the Administrator role, 105 disposable `config` fixtures and four
+additional fixtures during refresh; all fixtures and the account were removed
+afterwards.
+
+| Check | Result |
+|---|---|
+| Login redirect | `/function/tasks/` |
+| Authenticated RBAC API | HTTP 200; users `acceptance_probe`, `admin` |
+| API boundary snapshot | total 105; pages 105–56, 55–6, 5–1 for `through=<max id>` |
+| Live page 1 / Last / Prev / First / Next | 105–56 / 5–1 / 55–6 / 105–56 / 55–6 |
+| Refresh after four appends | page 1 109–60, total 109 |
+| Requests carrying `through` | 5 of 8 audit requests; first-page loads intentionally omit it |
+| Cleanup | 109 fixtures deleted, 0 left; probe account deleted; `admin` only |
+| Post-cleanup audit rows | 17 = 13 original + 4 genuine acceptance login records |
+| Serving check | `/system/logs` references the chunk containing `through`; signed-out audit and RBAC APIs return HTTP 401 |
+
+The portal journal from 17:51:12 to 17:53:40 contained 22 entries under one
+start (`NRestarts=0`), including two failed probe logins caused by a
+test-harness quoting error and two subsequent successful logins; no other
+error, warning, panic or refusal lines. The worker instance remains
+`v2.1.35-dev.a441d74` and had no journal entries in the interval; this change
+is portal-only. The temporary account is not operator sign-off, and the
+dashboard was not part of this acceptance.
 
 ## Worker images
 
@@ -182,7 +233,7 @@ service's current session or its data.
 
 | Item | Status | Note |
 |---|---|---|
-| Live-account acceptance | blocked on user | An authorized operator must confirm the dashboard and audit filters using an existing portal account. Disposable-account tests are separate. |
+| Live-account acceptance | partial | A temporary local Administrator verified login, the RBAC API and audit pagination on the live portal on 2026-12-12 17:53, then was removed. An operator still needs to sign off the dashboard with an existing account. |
 | Repository-wide qualification | unverified | Zero skips confirmed only for the 86 scoped tests. Local tests do not require publication. |
 | Publication | blocked on user | Local only; no push, tag or release workflow for this candidate. |
 | Private registry | blocked on user | Images are local-only. |
@@ -212,7 +263,7 @@ version line format matched `printBanner` in `cmd/antifox/main.go`. The 60
 inferred continuations lack explicit parent IDs. A complete-session claim
 requires a terminal state and coverage across observation gaps through that end.
 
-### Portal audit pagination (isolated deployment only)
+### Portal audit pagination
 
 Authenticated Chromium tested the audit UI against disposable PostgreSQL.
 With four higher-ID inserts during review, pages returned entries 101–52,
@@ -225,11 +276,15 @@ result filter included rows through 105. Next preserved that boundary after
 another insert; Refresh from page two returned to page one starting at 106.
 The temporary instance was stopped and its database dropped.
 
-The live portal reported `v2.1.35-dev.a441d74`. Of 23 scripts referenced
-by `/system/logs`, zero contained the new `through` query setter, versus
-one of 23 in the tested local export. Live acceptance remains open.
-Acceptance requires the updated frontend and API together, plus an authorized
-browser check of stable page boundaries, filter changes and refresh.
+The earlier live portal (`v2.1.35-dev.a441d74`) served 23 scripts, none with
+the `through` query setter, because the embedded `server/webui/dist` export
+predated the pagination change. After copying the current `web/out` export
+into `server/webui/dist`, the artifact with SHA-256
+`0f64a83fd8b110884d3d35b4c760a087a9a10b2729efa141d5a280a779a1c0b7` passed
+both isolated suites and was deployed as `v2.1.35-dev.761507b`. Live
+authenticated acceptance then verified stable page boundaries, filter reset
+and refresh (see the deployment section above); the live process serves the
+chunk containing `through` and signed-out APIs still return HTTP 401.
 
 Multi-instance support was inspected in the code, not assumed. Engine
 `Started`/`IsPaused` state is process-local (`server/engine.go:148-157`), so a
