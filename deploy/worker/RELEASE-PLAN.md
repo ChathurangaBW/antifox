@@ -16,7 +16,7 @@ the fix, how it is verified, and who can unblock it.
 
 | Item | Fix | Verification | Blocker |
 |---|---|---|---|
-| Worker crash recovery | A systemd user unit that starts the container and restarts it on exit, instead of relying on the rootless restart policy | Kill the container, observe systemd restart it, rules re-applied by the entrypoint | none |
+| Worker crash recovery | A systemd user unit that starts the container and restarts it on exit, instead of relying on the rootless restart policy | Kill the container, observe systemd restart it, rules re-applied by the entrypoint | done: `antifox-worker-web.service`, two kills recovered in ~5 s |
 | Reproducible builds | Pin apt/pipx/go versions or record full package lists per profile and rebuild to compare | Two builds from the same inputs produce the same lock files | none |
 | Remaining sandbox tools | Bundle script-based tools (sqlmap, nikto, whatweb, ...) with their support files in the image | Each tool runs a harmless `--help` inside the sandbox | none |
 
