@@ -1,0 +1,16 @@
+# Local derived image: the web runtime plus every catalog tool that the web
+# image lacks. Built on top of the existing verified image so no installed
+# tool is removed. This is a local artifact, not a published release image.
+FROM localhost/antifox-worker-web:tools-net
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      binutils binwalk certipy-ad file gdb ltrace metasploit-framework \
+      netexec radare2 strace upx-ucl \
+ && rm -rf /var/lib/apt/lists/*
+# The Kali package installs the command as certipy-ad; the catalog declares
+# `certipy`. Expose the expected name.
+RUN ln -sf /usr/bin/certipy-ad /usr/bin/certipy
+USER 10001

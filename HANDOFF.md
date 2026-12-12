@@ -19,6 +19,11 @@ Updated: 2026-12-13.
   at an empty disposable `antifox_optout_fixture` database.
 - [x] Offline regression: `TestDuckDuckGoHTTP202IsNotSearchSuccess` requires
   a rate-limit error and zero results even when the 202 body resembles a hit.
+- [x] Portal and the `web`, `recon` and `reporting` nodes run
+  `localhost/antifox-worker-web:tools-net-full` (the web image plus the 11
+  missing catalog tools). All 42 declared binaries resolve as user 10001. The
+  recipe is `deploy/worker/Dockerfile.fulltools`; it is a local derived image
+  built on the existing tag. `windows` and `re` keep their specialized images.
 - [x] Local SearXNG service deployed and wired at `434fa18`. Workers reach it
   at `169.254.1.2:8080` through an `EGRESS_ALLOW` rule; portal, web, windows and
   re returned HTTP 200, and the provider probe returned three real results.
