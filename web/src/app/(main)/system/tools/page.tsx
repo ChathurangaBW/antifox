@@ -434,6 +434,11 @@ export default function ToolsPage() {
           <TabsTrigger value="system">{tr("tools.tab.system")}</TabsTrigger>
           <TabsTrigger value="custom">{tr("tools.tab.custom")}</TabsTrigger>
         </TabsList>
+        {toolsErr && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {tr("tools.loadError")}
+          </p>
+        )}
 
         <TabsContent value="system">
           <Card>
@@ -448,11 +453,7 @@ export default function ToolsPage() {
             <CardContent>
               {systemTools.length === 0 ? (
                 <p className="text-muted-foreground py-6 text-center text-sm">
-                  {toolsErr
-                    ? tr("tools.loadError")
-                    : query.trim()
-                      ? tr("tools.noSystemMatch")
-                      : tr("tools.noSystemTools")}
+                  {query.trim() ? tr("tools.noSystemMatch") : tr("tools.noSystemTools")}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -485,11 +486,7 @@ export default function ToolsPage() {
             <CardContent>
               {customTools.length === 0 ? (
                 <p className="text-muted-foreground py-6 text-center text-sm">
-                  {toolsErr
-                    ? tr("tools.loadError")
-                    : query.trim()
-                      ? tr("tools.noCustomMatch")
-                      : tr("tools.noCustomTools")}
+                  {query.trim() ? tr("tools.noCustomMatch") : tr("tools.noCustomTools")}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
