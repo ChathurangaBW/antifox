@@ -1,5 +1,7 @@
 # Reading the Custom Tools count
 
+Each card reports whether its declared binary resolves in the current
+instance's environment; an unresolved binary is marked "Not installed".
 The tab counts non-system records returned by the current instance. Search
 changes the number shown in the list, but not the tab total. A pending first
 request shows a loading message. A failed first request shows an error rather

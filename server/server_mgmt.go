@@ -547,10 +547,7 @@ func (s *Server) pgListTools(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	if ts == nil {
-		ts = []*db.Tool{}
-	}
-	writeJSON(w, 200, map[string]any{"tools": ts})
+	writeJSON(w, 200, map[string]any{"tools": toolViews(ts)})
 }
 
 // pgUpdateTool saves the page-editable fields of a built-in tool: description,

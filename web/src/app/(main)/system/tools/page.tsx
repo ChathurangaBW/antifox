@@ -342,6 +342,11 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
             {t("tools.card.disabled")}
           </Badge>
         )}
+        {tool.available === false && (
+          <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
+            {t("tools.card.unavailable")}
+          </Badge>
+        )}
       </div>
       <p className="text-muted-foreground line-clamp-1 h-4 text-xs">
         {tool.description || t("tools.card.noDesc")}

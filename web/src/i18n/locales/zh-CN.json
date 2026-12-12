@@ -1832,6 +1832,7 @@
       "system": "System",
       "custom": "Custom · {{kind}}",
       "disabled": "Disabled",
+      "unavailable": "未安装",
       "noDesc": "(No description)",
       "noBoundAgent": "(No Agent bound)"
     },

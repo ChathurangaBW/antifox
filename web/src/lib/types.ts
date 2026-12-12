@@ -673,6 +673,7 @@ export interface Tool {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   exec?: Record<string, any>;  // Custom tool execution specifications(kind!=builtin)
   deferred?: boolean;          // schema Delay(SearchExtraTools/ExecuteExtraTool)
+  available?: boolean;         // declared binary resolves in this instance
 }
 
 // ---- Stats ----
