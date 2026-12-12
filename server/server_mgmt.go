@@ -550,6 +550,21 @@ func (s *Server) pgListTools(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tools": toolViews(ts)})
 }
 
+// GET /api/tools/usage - observed per-executable usage captured from structured
+// activity. It reports invocations and error results, not task success.
+func (s *Server) pgToolUsage(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	stats, err := pg.ToolUsageStats()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"tools": stats})
+}
+
 // pgUpdateTool saves the page-editable fields of a built-in tool: description,
 // parameter schema (structure is expected unchanged — only per-param description/
 // default move), agent binding, and enabled. key is taken from the path and never

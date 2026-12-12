@@ -60,6 +60,10 @@ type Activity struct {
 	// CancelCause is a stable code for why a cancelled run stopped (see
 	// agent.cancelCode); set only when Outcome is "cancelled".
 	CancelCause string `json:"cancel_cause,omitempty"`
+	// Executables lists the external commands a Bash step invoked, parsed at
+	// capture time. Empty for non-execution steps and for commands that invoke
+	// nothing resolvable.
+	Executables []string `json:"executables,omitempty"`
 }
 
 // TokenUsage is a per-worker token aggregate (TokenStatsByWorker).
@@ -407,15 +411,82 @@ func (s *ExplorationStore) Stats() (map[string]int, error) {
 
 // --- activity (poll by global id cursor) ---
 
-// AppendActivity records one worker step and returns its id.
+// AppendActivity records one worker step and returns its id. The activity row
+// and its structured executables are written in one transaction, so a partial
+// write cannot leave usage data inconsistent with the step it describes.
 func (s *ExplorationStore) AppendActivity(a Activity) (int64, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
 	var id int64
-	err := s.db.QueryRow(`
+	err = tx.QueryRow(`
 INSERT INTO activity(exploration_id, node_id, worker, kind, tool, tool_use_id, is_error, summary, detail, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, outcome, cancel_cause)
 VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),$7,NULLIF($8,''),NULLIF($9,''),$10,$11,$12,$13,NULLIF($14,''),NULLIF($15,''))
 RETURNING id`, s.expID, a.NodeID, utf8Clean(a.Worker), utf8Clean(a.Kind), utf8Clean(a.Tool), utf8Clean(a.ToolUseID), a.IsError, utf8Clean(a.Summary), utf8Clean(a.Detail),
 		a.InputTokens, a.OutputTokens, a.CacheReadTokens, a.CacheWriteTokens, a.Outcome, a.CancelCause).Scan(&id)
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range a.Executables {
+		e = strings.TrimSpace(e)
+		if e == "" {
+			continue
+		}
+		if _, err := tx.Exec(`INSERT INTO activity_executables(activity_id, executable)
+VALUES ($1,$2) ON CONFLICT DO NOTHING`, id, e); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// ToolUsage is one executable's observed usage across all tasks.
+type ToolUsage struct {
+	Tool     string    `json:"tool"`
+	Calls    int       `json:"calls"`
+	Errors   int       `json:"errors"`
+	LastUsed time.Time `json:"last_used"`
+}
+
+// ToolUsageStats aggregates the structured executables captured on Bash steps,
+// joining each invocation to its tool_result by tool_use_id so errors are
+// attributed to the tool that produced them. It reports what was invoked, not
+// whether the invocation achieved its goal.
+func (d *DB) ToolUsageStats() ([]ToolUsage, error) {
+	rows, err := d.Query(`
+WITH uses AS (
+  SELECT e.executable, a.tool_use_id, a.created_at
+  FROM activity_executables e
+  JOIN activity a ON a.id = e.activity_id
+), results AS (
+  SELECT tool_use_id, bool_or(is_error) AS is_error
+  FROM activity
+  WHERE kind = 'tool_result' AND tool_use_id IS NOT NULL
+  GROUP BY tool_use_id
+)
+SELECT u.executable, count(*)::int, count(*) FILTER (WHERE r.is_error)::int, max(u.created_at)
+FROM uses u
+LEFT JOIN results r ON r.tool_use_id = u.tool_use_id
+GROUP BY u.executable
+ORDER BY count(*) DESC, u.executable`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ToolUsage
+	for rows.Next() {
+		var u ToolUsage
+		if err := rows.Scan(&u.Tool, &u.Calls, &u.Errors, &u.LastUsed); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 
 // TokenTotal sums token usage across ALL workers for this exploration (whole-task

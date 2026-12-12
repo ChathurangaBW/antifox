@@ -680,6 +680,15 @@ export interface Tool {
   in_profile?: boolean;        // tool belongs to the declared profile
 }
 
+// Observed usage of one executable, aggregated from structured activity.
+// calls/errors count invocations, not successful outcomes.
+export interface ToolUsage {
+  tool: string;
+  calls: number;
+  errors: number;
+  last_used: string;
+}
+
 // ---- Stats ----
 export interface ActiveTaskStats {
   id: string;

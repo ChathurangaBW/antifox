@@ -36,7 +36,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
-import type { Agent, Tool } from "@/lib/types";
+import type { Agent, Tool, ToolUsage } from "@/lib/types";
 
 // Traffic tools are host tools gated by the global Flow capture switch: bindable, but
 // only usable when capture is on. Keep in sync with traffic.SeedToolMetas.
@@ -314,7 +314,7 @@ function ToolEditor({
 }
 
 // ToolGridCard is one clickable tile in the catalog grid.
-function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
+function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage; onClick: () => void }) {
   const { t } = useTranslation();
   return (
     <button
@@ -371,6 +371,15 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
           </Badge>
         ))}
       </div>
+      {usage && (
+        <p className="text-muted-foreground font-mono text-[10px]" title={tool.binary ?? tool.key}>
+          {t("tools.usageLine", {
+            calls: usage.calls,
+            errors: usage.errors,
+            date: new Date(usage.last_used).toLocaleString(),
+          })}
+        </p>
+      )}
     </button>
   );
 }
@@ -379,6 +388,7 @@ export default function ToolsPage() {
   const { t: tr } = useTranslation();
   const [inventory, setInventory] = React.useState<Tool[] | null>(null);
   const tools = inventory ?? [];
+  const [usage, setUsage] = React.useState<ToolUsage[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [captureOn, setCaptureOn] = React.useState(false);
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
@@ -396,6 +406,8 @@ export default function ToolsPage() {
       .catch(() => {
         if (request === latestRequest.current) setToolsErr(true);
       });
+    // Usage is secondary evidence; a failure must not hide the inventory.
+    api.toolUsage().then(setUsage).catch(() => {});
   }, []);
   React.useEffect(() => {
     reload();
@@ -429,6 +441,14 @@ export default function ToolsPage() {
   const availableCount = allCustom.filter((t) => t.available !== false).length;
   // clicking a built-in tool opens the binding drawer; a custom tool opens its full editor.
   const openTool = (t: Tool) => (t.system ? setSelectedKey(t.key) : setCustomEdit(t));
+
+  const usageByTool = React.useMemo(() => {
+    const m: Record<string, ToolUsage> = {};
+    for (const u of usage) m[u.tool] = u;
+    return m;
+  }, [usage]);
+  // Shell rows record their executable name; built-ins have no executable.
+  const usageFor = (t: Tool) => (t.binary ? usageByTool[t.binary] : undefined) ?? usageByTool[t.key];
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
@@ -485,7 +505,7 @@ export default function ToolsPage() {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {systemTools.map((t) => (
-                    <ToolGridCard key={t.key} tool={t} onClick={() => openTool(t)} />
+                    <ToolGridCard key={t.key} tool={t} usage={usageFor(t)} onClick={() => openTool(t)} />
                   ))}
                 </div>
               )}
@@ -524,7 +544,7 @@ export default function ToolsPage() {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {customTools.map((t) => (
-                    <ToolGridCard key={t.key} tool={t} onClick={() => openTool(t)} />
+                    <ToolGridCard key={t.key} tool={t} usage={usageFor(t)} onClick={() => openTool(t)} />
                   ))}
                 </div>
               )}

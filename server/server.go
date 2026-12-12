@@ -757,6 +757,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/agents/{key}/visibility", s.pgSetAgentVisibility)
 	// Internal Tool Directory (Description)/Parameter Defaults reable, press agent Tie;key and handler On the code floor)
 	mux.HandleFunc("GET /api/tools", s.pgListTools)
+	mux.HandleFunc("GET /api/tools/usage", s.pgToolUsage)
 	mux.HandleFunc("GET /api/tools/kali", s.pgListKaliTools)
 	mux.HandleFunc("POST /api/tools/kali/install", s.pgInstallKaliTool)
 	mux.HandleFunc("PUT /api/tools/{key}", s.pgUpdateTool)

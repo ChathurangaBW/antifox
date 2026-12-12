@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"antifox/db"
@@ -85,8 +86,19 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 			flush()
 			toolNames[ev.ToolUse.ID] = ev.ToolUse.Name
 			in := string(ev.ToolUse.Input)
-			rec(db.Activity{Kind: "tool_use", Tool: ev.ToolUse.Name, ToolUseID: ev.ToolUse.ID,
-				Summary: ev.ToolUse.Name + " " + firstLine(in, 200), Detail: in})
+			act := db.Activity{Kind: "tool_use", Tool: ev.ToolUse.Name, ToolUseID: ev.ToolUse.ID,
+				Summary: ev.ToolUse.Name + " " + firstLine(in, 200), Detail: in}
+			// Parse Bash commands into structured executables so per-tool usage
+			// is queryable instead of being guessed from command text later.
+			if ev.ToolUse.Name == "Bash" {
+				var bash struct {
+					Command string `json:"command"`
+				}
+				if json.Unmarshal(ev.ToolUse.Input, &bash) == nil {
+					act.Executables = CommandExecutables(bash.Command)
+				}
+			}
+			rec(act)
 		case harness.KindToolResult:
 			if ev.ToolResult == nil {
 				continue

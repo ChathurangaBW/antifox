@@ -21,6 +21,7 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Added:** a shared network-utilities group to `tools.map` and the web, recon, windows and re profiles: `snmpwalk`, `snmpget`, `onesixtyone`, `rpcinfo`, `ntpdate`, `tftp`, `nc`, `nslookup`, `dig`. The worker images were rebuilt and every utility resolves in all deployed nodes.
 - **Changed:** the server tool catalog now covers every executable in `deploy/worker/tools.map` (42 entries: the previous 22 plus the nine network utilities and the reverse-engineering, post-exploitation and auth tools). A test fails when the catalog, `tools.map` or a profile reference drift apart, and the catalog seeds by content fingerprint so newly added entries appear on upgrade without a manual version bump.
 - **Changed:** `/api/tools` now reports `verification` (`builtin`, `resolved`, `missing`, `unverified`) and the declared `binary` per entry. Tools with no declared executable are shown as “Not verified” instead of being counted as available checks. This still does not prove a tool executed successfully.
+- **Added:** structured tool-usage capture. Bash steps record the executables they invoke in `activity_executables`; `/api/tools/usage` aggregates calls, error results and last use per executable, and Custom Tools cards show the observed usage. Parsing is conservative (heredoc bodies, comments and quoted arguments are ignored) and reports invocation, not success.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 

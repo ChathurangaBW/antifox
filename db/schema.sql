@@ -188,6 +188,16 @@ CREATE TABLE IF NOT EXISTS activity (
 CREATE INDEX IF NOT EXISTS idx_act_node  ON activity(exploration_id, node_id, id);
 CREATE INDEX IF NOT EXISTS idx_act_since ON activity(exploration_id, id);
 
+-- Executables actually invoked by one activity step. Bash commands are parsed
+-- at capture time, so per-tool usage is a structured query instead of text
+-- matching over command logs. Rows cascade with their activity record.
+CREATE TABLE IF NOT EXISTS activity_executables (
+    activity_id BIGINT NOT NULL REFERENCES activity(id) ON DELETE CASCADE,
+    executable  TEXT NOT NULL,
+    PRIMARY KEY (activity_id, executable)
+);
+CREATE INDEX IF NOT EXISTS idx_act_exec ON activity_executables(executable);
+
 -- =====================================================================
 -- C. LLM profiles
 -- =====================================================================

@@ -1880,7 +1880,8 @@
       "testRun": "Test Run",
       "noOutput": "(No output)",
       "createBtn": "Create"
-    }
+    },
+    "usageLine": "{{calls}} calls · {{errors}} errors · last {{date}}"
   },
   "mcp": {
     "subtitle": "External MCP tool servers · visible per Agent authorization",
