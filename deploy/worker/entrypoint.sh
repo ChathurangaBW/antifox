@@ -14,6 +14,18 @@ if [[ -d /opt/nuclei-templates ]]; then
   fi
 fi
 
+# Apply the egress allowlist before the app starts, so a restart never leaves a
+# window with unrestricted egress. The ruleset comes from the same generator the
+# host-side fallback timer uses.
+if [[ -n "${EGRESS_TARGET:-}" && -n "${EGRESS_LLM:-}" && -n "${EGRESS_DNS:-}" ]]; then
+  if [[ ! -x /opt/antifox-deploy/egress.sh ]]; then
+    echo "entrypoint: EGRESS_* is set but /opt/antifox-deploy/egress.sh is not mounted" >&2
+    exit 1
+  fi
+  /opt/antifox-deploy/egress.sh print --target "$EGRESS_TARGET" --llm "$EGRESS_LLM" --dns "$EGRESS_DNS" | nft -f -
+  echo "entrypoint: egress allowlist applied before startup"
+fi
+
 if [[ ! -x /app/antifox ]]; then
   cat >&2 <<'EOF'
 entrypoint: /app/antifox is missing or not executable.

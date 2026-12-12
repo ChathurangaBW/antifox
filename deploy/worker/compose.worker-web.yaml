@@ -25,6 +25,7 @@ services:
     user: "10001:10001"
     userns_mode: "keep-id:uid=10001,gid=10001"
     cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
     security_opt:
       - no-new-privileges:true
     pids_limit: 512
@@ -33,6 +34,10 @@ services:
     ports:
       - "127.0.0.1:8788:8788"
     volumes:
+      - type: bind
+        source: /home/sniffer/antifox/deploy/worker
+        target: /opt/antifox-deploy
+        read_only: true
       - type: bind
         source: /home/sniffer/.local/share/antifox-local/portal-a441d74
         target: /app/antifox
@@ -51,6 +56,9 @@ services:
       HOME: /state/home
       ANTIFOX_PG_DSN: "host=/pg port=15434 dbname=antifox_worker_test user=sniffer sslmode=disable"
       ANTIFOX_SKILL_DIR: /state/skills-src
+    env_file:
+      - /home/sniffer/.config/antifox/worker-egress.env
+    entrypoint: ["/bin/bash", "/opt/antifox-deploy/entrypoint.sh"]
     command: ["-addr", "0.0.0.0:8788", "-data", "/state/data", "-proxy="]
     restart: unless-stopped
 

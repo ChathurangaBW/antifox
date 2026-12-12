@@ -188,7 +188,8 @@ service's current session or its data.
 | Private registry | blocked on user | Images are local-only. |
 | Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
 | Reproducible rebuilds | not established | recorded versions are post-build observations |
-| Continuous isolation | not demonstrated | The restart test required manual restoration. |
+| Continuous isolation | fixed, verified | The entrypoint applies the allowlist before the app starts; the host timer remains a fallback. |
+| Worker auto-restart | not reliable | After `podman kill`, the container stayed `Exited (137)` despite `restart: unless-stopped`. |
 | Complete log coverage | unverified | Filtered excerpts and periodic counts do not establish a complete audit trail. |
 
 Multi-instance support was inspected in the code, not assumed. Engine
@@ -217,6 +218,19 @@ Two model errors were also reported; the counts may overlap.
 The subsequent watch was limited to 60 polls and could stop on pause.
 Neither pause nor expiry proves completion. No terminal outcome or complete
 journal review is established by these observations.
+
+The 60-poll watch finished with task 1 still `created` and unpaused: 3,652
+activity rows, 0 findings, no completion time. It was stopped by its one-hour
+limit, not by a terminal state.
+
+Continuous egress isolation was fixed at 14:32 UAE: the worker entrypoint now
+applies the allowlist with `NET_ADMIN` before AntiFox starts, using the same
+generator as the host timer. Verified by the entrypoint log line, a present
+ruleset immediately after start, three concurrent startup runs where health
+was never OK without the rules, a dropped probe to 1.1.1.1:443 (timeout) and
+working DNS. Separately, `podman kill` left the container stopped despite
+`restart: unless-stopped`, so crash recovery is not provided by the restart
+policy in this rootless setup.
 
 Custom Tools is a database registry, not a runtime inventory. The portal and
 worker each listed 42 built-in and 22 shell tools. Before 05:31 the task showed
