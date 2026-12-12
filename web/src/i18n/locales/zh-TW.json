@@ -1834,6 +1834,7 @@
       "custom": "Custom · {{kind}}",
       "disabled": "Disabled",
       "unavailable": "此執行個體找不到執行檔",
+      "unverified": "未驗證（未宣告執行檔）",
       "otherProfile": "其他設定",
       "noDesc": "(No description)",
       "noBoundAgent": "(No Agent bound)"

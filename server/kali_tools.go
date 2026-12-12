@@ -34,7 +34,7 @@ import (
 type KaliToolSpec struct {
 	Key            string   `json:"key"`
 	Binary         string   `json:"binary"`
-	Category       string   `json:"category"` // recon | web_discovery | vuln_scan | exploitation | auth_crypto
+	Category       string   `json:"category"` // recon | web_discovery | vuln_scan | exploitation | auth_crypto | networking | reverse_engineering
 	Description    string   `json:"description"`
 	InstallMethod  string   `json:"install_method"`            // github_release | git_script | pip | apt
 	GitHubRepo     string   `json:"github_repo,omitempty"`     // owner/repo for github_release or git_script
@@ -60,6 +60,18 @@ type KaliToolStatus struct {
 }
 
 const settingKaliCatalogVersion = "kali_tool_catalog_v2"
+
+// kaliCatalogFingerprint identifies the current catalog contents. Seeding is
+// skipped only when the stored fingerprint matches, so adding or editing a
+// catalog entry re-seeds automatically instead of requiring a manual version
+// bump. Keys are included in order because the catalog order is meaningful.
+func kaliCatalogFingerprint() string {
+	h := sha256.New()
+	for _, sp := range KaliToolCatalog() {
+		fmt.Fprintf(h, "%s|%s|%s|%s\n", sp.Key, sp.Binary, sp.Category, sp.InstallMethod)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
 
 // settingToolRuntimeInstall gates package installation performed by the agent at
 // runtime. Unset keeps the legacy behaviour (installs allowed); "false" makes
@@ -343,6 +355,183 @@ func KaliToolCatalog() []KaliToolSpec {
 			InstallMethod: "apt",
 			AptPkg:        "hydra",
 			VersionArgs:   []string{"-h"},
+		},
+
+		// ── Network Utilities ────────────────────────────────────────────────
+		{
+			Key:           "dig",
+			Binary:        "dig",
+			Category:      "networking",
+			Description:   "DNS lookup utility (BIND9). Usage: `dig +short example.com A` or `dig @resolver example.com MX`.",
+			InstallMethod: "apt",
+			AptPkg:        "bind9-dnsutils",
+			VersionArgs:   []string{"-v"},
+		},
+		{
+			Key:           "nslookup",
+			Binary:        "nslookup",
+			Category:      "networking",
+			Description:   "Interactive DNS query utility (BIND9). Usage: `nslookup example.com` or `nslookup -type=MX example.com`.",
+			InstallMethod: "apt",
+			AptPkg:        "bind9-dnsutils",
+		},
+		{
+			Key:           "nc",
+			Binary:        "nc",
+			Category:      "networking",
+			Description:   "Netcat network swiss-army knife for banners, raw TCP/UDP probes, and file transfer. Usage: `nc -nv <target> <port>` or `nc -lvnp 4444`.",
+			InstallMethod: "apt",
+			AptPkg:        "netcat-openbsd",
+			VersionArgs:   []string{"-h"},
+		},
+		{
+			Key:           "tftp",
+			Binary:        "tftp",
+			Category:      "networking",
+			Description:   "Trivial File Transfer Protocol client for fetching or pushing files from TFTP servers. Usage: `tftp <target>` then `get file`.",
+			InstallMethod: "apt",
+			AptPkg:        "tftp-hpa",
+		},
+		{
+			Key:           "rpcinfo",
+			Binary:        "rpcinfo",
+			Category:      "networking",
+			Description:   "Enumerates portmapper and RPC services (NFS, mountd, ypbind). Usage: `rpcinfo -p <target>`.",
+			InstallMethod: "apt",
+			AptPkg:        "rpcbind",
+		},
+		{
+			Key:           "ntpdate",
+			Binary:        "ntpdate",
+			Category:      "networking",
+			Description:   "One-shot NTP time query and clock sync client. Usage: `ntpdate -q <target>` to query a time server without changing the clock.",
+			InstallMethod: "apt",
+			AptPkg:        "ntpsec-ntpdate",
+		},
+		{
+			Key:           "snmpwalk",
+			Binary:        "snmpwalk",
+			Category:      "networking",
+			Description:   "Walks an SNMP MIB tree on a target agent. Usage: `snmpwalk -v2c -c public <target>`.",
+			InstallMethod: "apt",
+			AptPkg:        "snmp",
+		},
+		{
+			Key:           "snmpget",
+			Binary:        "snmpget",
+			Category:      "networking",
+			Description:   "Reads a single SNMP OID from a target agent. Usage: `snmpget -v2c -c public <target> sysDescr.0`.",
+			InstallMethod: "apt",
+			AptPkg:        "snmp",
+		},
+		{
+			Key:           "onesixtyone",
+			Binary:        "onesixtyone",
+			Category:      "networking",
+			Description:   "Fast SNMP community-string scanner for host discovery. Usage: `onesixtyone -c community.txt <target>`.",
+			InstallMethod: "apt",
+			AptPkg:        "onesixtyone",
+		},
+
+		// ── Post-exploitation & Reverse Engineering ─────────────────────────
+		{
+			Key:           "metasploit",
+			Binary:        "msfconsole",
+			Category:      "exploitation",
+			Description:   "Metasploit exploitation framework. Usage: `msfconsole -q -x \"use auxiliary/scanner/ssh/ssh_version; set RHOSTS <target>; run; exit\"` for non-interactive runs.",
+			InstallMethod: "apt",
+			AptPkg:        "metasploit-framework",
+			VersionArgs:   []string{"--version"},
+		},
+		{
+			Key:           "netexec",
+			Binary:        "nxc",
+			Category:      "exploitation",
+			Description:   "Network service exploitation and authentication testing (NetExec, formerly CrackMapExec). Usage: `nxc smb <target> -u user -p pass`.",
+			InstallMethod: "apt",
+			AptPkg:        "netexec",
+			VersionArgs:   []string{"--version"},
+		},
+		{
+			Key:           "certipy",
+			Binary:        "certipy",
+			Category:      "auth_crypto",
+			Description:   "Active Directory Certificate Services enumeration and exploitation toolkit. Usage: `certipy find -u user@corp.local -p pass -dc-ip <dc>`.",
+			InstallMethod: "pip",
+			PipPkg:        "certipy-ad",
+			VersionArgs:   []string{"--version"},
+		},
+		{
+			Key:           "gdb",
+			Binary:        "gdb",
+			Category:      "reverse_engineering",
+			Description:   "GNU debugger for binary analysis and exploit development. Usage: `gdb -q ./binary`, `checksec`, `info functions`.",
+			InstallMethod: "apt",
+			AptPkg:        "gdb",
+			VersionArgs:   []string{"--version"},
+		},
+		{
+			Key:           "radare2",
+			Binary:        "r2",
+			Category:      "reverse_engineering",
+			Description:   "Reverse engineering framework and disassembler. Usage: `r2 -A ./binary` then `afl`, `pdf @ main`.",
+			InstallMethod: "apt",
+			AptPkg:        "radare2",
+			VersionArgs:   []string{"-v"},
+		},
+		{
+			Key:           "binwalk",
+			Binary:        "binwalk",
+			Category:      "reverse_engineering",
+			Description:   "Firmware and binary blob analysis for embedded files and compression signatures. Usage: `binwalk -e firmware.bin`.",
+			InstallMethod: "apt",
+			AptPkg:        "binwalk",
+			VersionArgs:   []string{"--version"},
+		},
+		{
+			Key:           "strace",
+			Binary:        "strace",
+			Category:      "reverse_engineering",
+			Description:   "Traces system calls and signals of a process. Usage: `strace -f -s 200 ./binary`.",
+			InstallMethod: "apt",
+			AptPkg:        "strace",
+			VersionArgs:   []string{"-V"},
+		},
+		{
+			Key:           "ltrace",
+			Binary:        "ltrace",
+			Category:      "reverse_engineering",
+			Description:   "Traces library calls of a process. Usage: `ltrace -f -s 200 ./binary`.",
+			InstallMethod: "apt",
+			AptPkg:        "ltrace",
+			VersionArgs:   []string{"-V"},
+		},
+		{
+			Key:           "binutils",
+			Binary:        "objdump",
+			Category:      "reverse_engineering",
+			Description:   "Binary utilities (objdump, readelf, nm, strings, addr2line) for ELF inspection. Usage: `objdump -d ./binary | less` or `readelf -h ./binary`.",
+			InstallMethod: "apt",
+			AptPkg:        "binutils",
+			VersionArgs:   []string{"--version"},
+		},
+		{
+			Key:           "file",
+			Binary:        "file",
+			Category:      "reverse_engineering",
+			Description:   "Identifies file types from magic bytes. Usage: `file <path>`.",
+			InstallMethod: "apt",
+			AptPkg:        "file",
+			VersionArgs:   []string{"--version"},
+		},
+		{
+			Key:           "upx",
+			Binary:        "upx",
+			Category:      "reverse_engineering",
+			Description:   "Executable packer and unpacker used for payload compression and unpacking. Usage: `upx -d ./packed` or `upx ./binary`.",
+			InstallMethod: "apt",
+			AptPkg:        "upx-ucl",
+			VersionArgs:   []string{"--version"},
 		},
 	}
 }
@@ -1165,14 +1354,16 @@ func pruneEmptyTreeDirs(dir, root string) {
 
 // seedKaliToolCatalog seeds the curated Kali & ProjectDiscovery CLI tool catalog
 // into the PostgreSQL `tools` table as `kind="shell"` rows (system=false, so
-// operators can edit, disable, or delete them in the UI) ONCE per version flag.
-// Uses ON CONFLICT (key) DO NOTHING so existing custom tools are never clobbered.
+// operators can edit, disable, or delete them in the UI) once per catalog
+// fingerprint. Uses ON CONFLICT (key) DO NOTHING so existing custom tools are
+// never clobbered, while newly added catalog entries still appear on upgrade.
 func (s *Server) seedKaliToolCatalog() {
 	if s.m == nil || s.m.pg == nil {
 		return
 	}
 	ensureKaliBinDir(s.dataDir)
-	if v, _, _ := s.m.pg.GetSetting(settingKaliCatalogVersion); v == "true" {
+	fingerprint := kaliCatalogFingerprint()
+	if v, _, _ := s.m.pg.GetSetting(settingKaliCatalogVersion); v == fingerprint {
 		return
 	}
 	defaultAgents := []string{"worker", "pentest", "auto"}
@@ -1208,7 +1399,7 @@ func (s *Server) seedKaliToolCatalog() {
 		}
 		seeded++
 	}
-	_ = s.m.pg.SetSetting(settingKaliCatalogVersion, "true")
+	_ = s.m.pg.SetSetting(settingKaliCatalogVersion, fingerprint)
 	if seeded > 0 {
 		log.Printf("[kali-tools] Seeded %d Kali/ProjectDiscovery CLI tools into tools catalog", seeded)
 	}
@@ -1704,7 +1895,7 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 		"ensure_kali_tool",
 		"Check status, install on demand, or update to the latest upstream release for any tool in the Kali & ProjectDiscovery CLI catalog ("+strings.Join(kaliToolKeys(), ", ")+"). Installs into `<dataDir>/bin` (which is on PATH and persists across restarts) so tools are never stuck at an old embedded version.",
 		objSchema(map[string]any{
-			"tool":   strParam("Tool name (e.g. `httpx`, `nuclei`, `subfinder`, `dnsx`, `naabu`, `katana`, `ffuf`, `sqlmap`, `dalfox`, `jwt_tool`, `testssl`, `arjun`), category (`recon`, `web_discovery`, `vuln_scan`, `exploitation`, `auth_crypto`), or `all`."),
+			"tool":   strParam("Tool name (e.g. `httpx`, `nuclei`, `subfinder`, `dnsx`, `naabu`, `katana`, `ffuf`, `sqlmap`, `dalfox`, `jwt_tool`, `testssl`, `arjun`), category (`recon`, `web_discovery`, `vuln_scan`, `exploitation`, `auth_crypto`, `networking`, `reverse_engineering`), or `all`."),
 			"action": strParam("`status` (check if installed and version), `install` (install latest if missing; default), or `update` (force upgrade to latest upstream release/templates)."),
 		}, "tool"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {

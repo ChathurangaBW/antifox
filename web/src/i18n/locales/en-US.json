@@ -1834,6 +1834,7 @@
       "custom": "Custom · {{kind}}",
       "disabled": "Disabled",
       "unavailable": "Executable not found on this instance",
+      "unverified": "Not verified (no executable declared)",
       "otherProfile": "Other profile",
       "noDesc": "(No description)",
       "noBoundAgent": "(No Agent bound)"

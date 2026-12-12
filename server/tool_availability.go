@@ -16,17 +16,20 @@ import (
 // different binaries on PATH, so a registry row alone cannot prove a tool runs.
 type toolView struct {
 	*db.Tool
-	Available bool   `json:"available"`
-	Profile   string `json:"profile,omitempty"` // node profile, empty when unset
-	InProfile bool   `json:"in_profile"`        // false only when a profile is declared
+	Available    bool   `json:"available"`
+	Verification string `json:"verification"` // builtin | resolved | missing | unverified
+	Binary       string `json:"binary,omitempty"`
+	Profile      string `json:"profile,omitempty"` // node profile, empty when unset
+	InProfile    bool   `json:"in_profile"`        // false only when a profile is declared
 }
 
-// toolAvailable reports whether a non-builtin tool's declared binary resolves.
-// Builtin tools run in-process. Tools without a declared binary (for example
-// http tools) are not marked unavailable, since there is nothing to resolve.
-func toolAvailable(t *db.Tool) bool {
+// toolVerification classifies how far a tool has been verified in this
+// instance. Only "resolved" means the declared executable was found on PATH;
+// "unverified" means the row declares no binary (for example an http tool), so
+// nothing was checked and availability must not be presented as a green pass.
+func toolVerification(t *db.Tool) (verification, binary string) {
 	if t.System {
-		return true
+		return "builtin", ""
 	}
 	var e struct {
 		Binary string `json:"binary"`
@@ -35,10 +38,20 @@ func toolAvailable(t *db.Tool) bool {
 		_ = json.Unmarshal(t.Exec, &e)
 	}
 	if e.Binary == "" {
-		return true
+		return "unverified", ""
 	}
-	_, err := exec.LookPath(e.Binary)
-	return err == nil
+	if _, err := exec.LookPath(e.Binary); err != nil {
+		return "missing", e.Binary
+	}
+	return "resolved", e.Binary
+}
+
+// toolAvailable reports whether a non-builtin tool's declared binary resolves.
+// Builtin tools run in-process. Tools without a declared binary (for example
+// http tools) are not marked unavailable, since there is nothing to resolve.
+func toolAvailable(t *db.Tool) bool {
+	verification, _ := toolVerification(t)
+	return verification != "missing"
 }
 
 var (
@@ -85,7 +98,15 @@ func toolViews(ts []*db.Tool) []toolView {
 	profile, set := nodeProfile()
 	out := make([]toolView, 0, len(ts))
 	for _, t := range ts {
-		v := toolView{Tool: t, Available: toolAvailable(t), Profile: profile, InProfile: true}
+		verification, binary := toolVerification(t)
+		v := toolView{
+			Tool:         t,
+			Available:    verification != "missing",
+			Verification: verification,
+			Binary:       binary,
+			Profile:      profile,
+			InProfile:    true,
+		}
 		if set != nil && !t.System {
 			v.InProfile = set[t.Key]
 		}

@@ -1834,6 +1834,7 @@
       "custom": "Custom · {{kind}}",
       "disabled": "Disabled",
       "unavailable": "当前实例未找到可执行文件",
+      "unverified": "未验证（未声明可执行文件）",
       "otherProfile": "其他配置",
       "noDesc": "(No description)",
       "noBoundAgent": "(No Agent bound)"

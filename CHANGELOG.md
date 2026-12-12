@@ -19,6 +19,8 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Docs:** [`docs/inventory-display.md`](docs/inventory-display.md) records the fresh-deployment counts and their limits.
 - **Known gap:** portal-to-worker task handoff and result delivery remain unimplemented. The portal declares no profile and therefore lists all registered tools.
 - **Added:** a shared network-utilities group to `tools.map` and the web, recon, windows and re profiles: `snmpwalk`, `snmpget`, `onesixtyone`, `rpcinfo`, `ntpdate`, `tftp`, `nc`, `nslookup`, `dig`. The worker images were rebuilt and every utility resolves in all deployed nodes.
+- **Changed:** the server tool catalog now covers every executable in `deploy/worker/tools.map` (42 entries: the previous 22 plus the nine network utilities and the reverse-engineering, post-exploitation and auth tools). A test fails when the catalog, `tools.map` or a profile reference drift apart, and the catalog seeds by content fingerprint so newly added entries appear on upgrade without a manual version bump.
+- **Changed:** `/api/tools` now reports `verification` (`builtin`, `resolved`, `missing`, `unverified`) and the declared `binary` per entry. Tools with no declared executable are shown as “Not verified” instead of being counted as available checks. This still does not prove a tool executed successfully.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 

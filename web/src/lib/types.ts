@@ -674,6 +674,8 @@ export interface Tool {
   exec?: Record<string, any>;  // Custom tool execution specifications(kind!=builtin)
   deferred?: boolean;          // schema Delay(SearchExtraTools/ExecuteExtraTool)
   available?: boolean;         // declared binary resolves in this instance
+  verification?: "builtin" | "resolved" | "missing" | "unverified"; // how far availability was checked
+  binary?: string;             // declared executable, when the row has one
   profile?: string;            // node profile declared by this instance
   in_profile?: boolean;        // tool belongs to the declared profile
 }

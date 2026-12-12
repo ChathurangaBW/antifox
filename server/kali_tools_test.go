@@ -628,3 +628,73 @@ func TestRefusedToolInstallIsAudited(t *testing.T) {
 	}
 	_, _ = pg.Exec(`DELETE FROM audit_logs WHERE detail->>'tool' = $1`, probe)
 }
+
+// TestKaliCatalogMatchesWorkerToolMap keeps the server tool catalog and the
+// worker provisioning plan from drifting apart. deploy/worker/tools.map is the
+// single source of truth for what a worker image provisions; every executable
+// entry there must be registered in KaliToolCatalog (so it appears in Custom
+// Tools), and the catalog must not contain phantom tools that no image plans.
+// Python-library and data-bundle entries (py:, pyx:, dir:) are intentionally
+// not shell-binary entries and are covered by the worker image build instead.
+func TestKaliCatalogMatchesWorkerToolMap(t *testing.T) {
+	root := filepath.Join("..", "deploy", "worker")
+	data, err := os.ReadFile(filepath.Join(root, "tools.map"))
+	if err != nil {
+		t.Fatalf("read tools.map: %v", err)
+	}
+	mapped := map[string]string{} // tool key -> check expression
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		parts := strings.Split(line, "|")
+		if len(parts) < 4 {
+			t.Fatalf("malformed tools.map line %q", line)
+		}
+		if _, dup := mapped[parts[0]]; dup {
+			t.Errorf("duplicate tools.map entry %q", parts[0])
+		}
+		mapped[parts[0]] = parts[3]
+	}
+
+	cat := KaliToolCatalog()
+	catKeys := map[string]bool{}
+	for _, sp := range cat {
+		catKeys[sp.Key] = true
+		check, ok := mapped[sp.Key]
+		if !ok {
+			t.Errorf("catalog tool %q is not in deploy/worker/tools.map", sp.Key)
+			continue
+		}
+		if strings.HasPrefix(check, "bin:") {
+			if bin := strings.TrimPrefix(check, "bin:"); bin != sp.Binary {
+				t.Errorf("catalog %q binary %q does not match tools.map %q", sp.Key, sp.Binary, check)
+			}
+		}
+	}
+	for key, check := range mapped {
+		if !strings.HasPrefix(check, "bin:") {
+			continue
+		}
+		if !catKeys[key] {
+			t.Errorf("tools.map executable %q (%s) is missing from KaliToolCatalog", key, check)
+		}
+	}
+
+	for _, prof := range []string{"web", "recon", "windows", "re", "reporting"} {
+		pdata, err := os.ReadFile(filepath.Join(root, "profiles", prof+".txt"))
+		if err != nil {
+			t.Fatalf("read profile %s: %v", prof, err)
+		}
+		for _, line := range strings.Split(string(pdata), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			if _, ok := mapped[line]; !ok {
+				t.Errorf("profile %s references %q which is not in tools.map", prof, line)
+			}
+		}
+	}
+}

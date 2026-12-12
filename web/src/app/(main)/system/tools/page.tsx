@@ -347,6 +347,11 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
             {t("tools.card.unavailable")}
           </Badge>
         )}
+        {tool.verification === "unverified" && (
+          <Badge variant="outline" className="text-muted-foreground px-1.5 py-0 text-[10px]">
+            {t("tools.card.unverified")}
+          </Badge>
+        )}
         {tool.in_profile === false && (
           <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
             {t("tools.card.otherProfile")}
