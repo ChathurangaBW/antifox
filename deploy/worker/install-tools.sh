@@ -46,9 +46,43 @@ run() {
   fi
 }
 
+# Pin lookup: the committed lock (locks/<profile>.lock) records what the
+# reviewed image contained. Builds consume it so the same inputs resolve to the
+# same versions instead of silently drifting to latest.
+pin_of() { # tool -> "method:pkg@pin" (fails when the tool has no lock entry)
+  local lock="$ROOT/locks/$profile.lock"
+  [[ -f "$lock" ]] || return 1
+  awk -F= -v t="$1" '
+    !/^#/ && $1 == t { sub(/^[^=]*=/, ""); print; found = 1 }
+    END { exit found ? 0 : 1 }
+  ' "$lock"
+}
+
+pin_after_at() { # tool -> pin part after @ (version, sha256:..., or commit)
+  local v
+  v=$(pin_of "$1") || return 1
+  echo "${v##*@}"
+}
+
+verify_manifest() { # name path -> check against bundle/VERSIONS.txt when listed
+  local name="$1" src="$2" manifest="$ROOT/bundle/VERSIONS.txt" expected actual
+  [[ -f "$manifest" ]] || return 0
+  expected=$(awk -F= -v key="$name.sha256" '$1 == key { print $2; exit }' "$manifest")
+  [[ -n "$expected" ]] || return 0
+  actual=$(sha256sum "$src" | awk '{print $1}')
+  if [[ "$actual" != "$expected" ]]; then
+    echo "install-tools: hash mismatch for '$name' (expected $expected, got $actual)" >&2
+    exit 5
+  fi
+  echo "install-tools: verified $name sha256=$actual against release manifest"
+}
+
 apt_tools=()
+apt_pins=()
 pdtm_tools=()
+pdtm_pins=()
 pipx_pkgs=()
+pipx_pins=()
 git_tools=()
 bundle_tools=()
 need_templates=0
@@ -60,9 +94,9 @@ for tool in $tools; do
   fi
   IFS='|' read -r _ method pkg _check _vflag _entry <<<"$row"
   case "$method" in
-    apt)       apt_tools+=("$pkg") ;;
-    pdtm)      pdtm_tools+=("$pkg") ;;
-    pipx)      pipx_pkgs+=("$pkg") ;;
+    apt)       apt_tools+=("$pkg"); apt_pins+=("$(pin_after_at "$tool" || true)") ;;
+    pdtm)      pdtm_tools+=("$pkg"); pdtm_pins+=("$(pin_after_at "$tool" || true)") ;;
+    pipx)      pipx_pkgs+=("$pkg"); pipx_pins+=("$(pin_after_at "$tool" || true)") ;;
     git)       git_tools+=("$tool") ;;
     bundle)    bundle_tools+=("$pkg") ;;
     templates) need_templates=1 ;;
@@ -74,17 +108,56 @@ for tool in $tools; do
 done
 
 if ((${#apt_tools[@]})); then
+  # The base image points at http.kali.org, which redirects to a nearby mirror.
+  # Allow an explicit mirror when that one is slow or stale.
+  if [[ -n "${KALI_MIRROR:-}" ]] && (( ! dry_run )); then
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources; do
+      [[ -f "$f" ]] || continue
+      sed -i "s#^URIs:.*#URIs: ${KALI_MIRROR}#; s#^deb http[^ ]* #deb ${KALI_MIRROR} #" "$f"
+    done
+  fi
   run apt-get update
-  run env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${apt_tools[@]}"
+  apt_args=()
+  for i in "${!apt_tools[@]}"; do
+    if [[ -n "${apt_pins[$i]}" ]]; then
+      apt_args+=("${apt_tools[$i]}=${apt_pins[$i]}")
+    else
+      apt_args+=("${apt_tools[$i]}")
+    fi
+  done
+  if (( dry_run )); then
+    run env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${apt_args[@]}"
+  elif ! env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${apt_args[@]}"; then
+    if [[ "${ALLOW_APT_DRIFT:-0}" == "1" ]]; then
+      echo "install-tools: pinned apt versions unavailable; retrying unpinned (ALLOW_APT_DRIFT=1)" >&2
+      env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${apt_tools[@]}"
+    else
+      echo "install-tools: pinned apt versions unavailable: ${apt_args[*]}" >&2
+      echo "install-tools: the Kali archive keeps only current versions; set ALLOW_APT_DRIFT=1 to accept newer packages" >&2
+      exit 6
+    fi
+  fi
   run find /var/lib/apt/lists -mindepth 1 -delete
 fi
 
 if ((${#pdtm_tools[@]})); then
-  if (( ! dry_run )) && ! command -v pdtm >/dev/null 2>&1; then
-    echo "install-tools: pdtm is required for ${pdtm_tools[*]}" >&2
-    exit 4
-  fi
-  for pkg in "${pdtm_tools[@]}"; do
+  for i in "${!pdtm_tools[@]}"; do
+    pkg="${pdtm_tools[$i]}"
+    pin="${pdtm_pins[$i]}"
+    # A release-bundle binary is preferred: it is hash-checked and needs no network.
+    if [[ -f "$ROOT/bundle/$pkg" ]]; then
+      if (( dry_run )); then
+        printf '+ install -m 0755 %s /usr/local/bin/%s (from release bundle)\n' "$ROOT/bundle/$pkg" "$pkg"
+      else
+        verify_manifest "$pkg" "$ROOT/bundle/$pkg"
+        install -m 0755 "$ROOT/bundle/$pkg" "/usr/local/bin/$pkg"
+      fi
+      continue
+    fi
+    if (( ! dry_run )) && ! command -v pdtm >/dev/null 2>&1; then
+      echo "install-tools: pdtm is required for $pkg" >&2
+      exit 4
+    fi
     run pdtm -install "$pkg"
     if (( ! dry_run )); then
       binary="$HOME/.pdtm/go/bin/$pkg"
@@ -92,14 +165,28 @@ if ((${#pdtm_tools[@]})); then
         echo "install-tools: pdtm did not produce $binary" >&2
         exit 4
       fi
+      if [[ "$pin" == sha256:* ]]; then
+        actual=$(sha256sum "$binary" | awk '{print $1}')
+        if [[ "$actual" != "${pin#sha256:}" ]]; then
+          if [[ "${ALLOW_PDTM_DRIFT:-0}" == "1" ]]; then
+            echo "install-tools: pdtm drift for $pkg (locked ${pin#sha256:}, got $actual); accepted by ALLOW_PDTM_DRIFT=1" >&2
+          else
+            echo "install-tools: pdtm drift for $pkg: locked ${pin#sha256:}, pdtm produced $actual" >&2
+            echo "install-tools: place the pinned binary in bundle/$pkg or set ALLOW_PDTM_DRIFT=1" >&2
+            exit 7
+          fi
+        fi
+      fi
       install -m 0755 "$binary" "/usr/local/bin/$pkg"
     fi
   done
 fi
 
 if ((${#pipx_pkgs[@]})); then
-  for pkg in "${pipx_pkgs[@]}"; do
-    run env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install "$pkg"
+  for i in "${!pipx_pkgs[@]}"; do
+    spec="${pipx_pkgs[$i]}"
+    [[ -n "${pipx_pins[$i]}" ]] && spec="${spec}==${pipx_pins[$i]}"
+    run env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install "$spec"
   done
 fi
 
@@ -110,6 +197,11 @@ if ((${#git_tools[@]})); then
     dest="/opt/git/$tool"
     venv="/opt/git/$tool-venv"
     run git clone --depth 1 "$repo" "$dest"
+    pin=$(pin_after_at "$tool" || true)
+    if [[ -n "$pin" ]]; then
+      run git -C "$dest" fetch --depth 1 origin "$pin"
+      run git -C "$dest" checkout --detach "$pin"
+    fi
     if (( dry_run )); then
       printf '+ python3 -m venv %s\n' "$venv"
       printf '+ %s/bin/pip install -r %s/requirements.txt\n' "$venv" "$dest"
@@ -143,14 +235,10 @@ EOF
     fi
     manifest="$ROOT/bundle/VERSIONS.txt"
     if [[ -f "$manifest" ]]; then
-      expected=$(awk -F= -v key="$bundle.sha256" '$1 == key { print $2; exit }' "$manifest")
-      if [[ -n "$expected" ]]; then
-        actual=$(sha256sum "$src" | awk '{print $1}')
-        if [[ "$actual" != "$expected" ]]; then
-          echo "install-tools: hash mismatch for bundled tool '$bundle' (expected $expected, got $actual)" >&2
-          exit 5
-        fi
-        echo "install-tools: verified $bundle sha256=$actual against release manifest"
+      if (( dry_run )); then
+        printf '+ verify %s against %s\n' "$bundle" "$manifest"
+      else
+        verify_manifest "$bundle" "$src"
       fi
     fi
     run install -m 0755 "$src" "/usr/local/bin/$bundle"
@@ -162,6 +250,11 @@ if ((need_templates)); then
     echo "install-tools: nuclei templates already present, leaving untouched"
   else
     run git clone --depth 1 https://github.com/projectdiscovery/nuclei-templates /opt/nuclei-templates
+    pin=$(pin_after_at nuclei-templates || true)
+    if [[ -n "$pin" ]]; then
+      run git -C /opt/nuclei-templates fetch --depth 1 origin "$pin"
+      run git -C /opt/nuclei-templates checkout --detach "$pin"
+    fi
     if (( ! dry_run )); then
       git -C /opt/nuclei-templates rev-parse HEAD > /opt/nuclei-templates.version
       rm -rf /opt/nuclei-templates/.git

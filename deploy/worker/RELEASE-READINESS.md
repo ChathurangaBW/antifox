@@ -187,7 +187,7 @@ service's current session or its data.
 | Publication | blocked on user | Local only; no push, tag or release workflow for this candidate. |
 | Private registry | blocked on user | Images are local-only. |
 | Task handoff and result delivery | not demonstrated | At 05:15:55 UAE the portal recorded 1,038 activity rows; the worker recorded zero. |
-| Reproducible rebuilds | not established | recorded versions are post-build observations |
+| Reproducible builds | pinned, verified for recon | `install-tools.sh` now consumes the committed locks (apt versions, pipx versions, git/template commits) and the release-bundle manifest for ProjectDiscovery binaries. A rebuild from the recorded base digest matched `locks/recon.lock` for all 7 tools. Residual: base OS packages and the bundle binaries still come from the Kali archive and the release bundle. |
 | Continuous isolation | fixed, verified | The entrypoint applies the allowlist before the app starts; the host timer remains a fallback. |
 | Worker auto-restart | fixed, verified | A systemd user unit (`antifox-worker-web.service`, `Restart=always`) supervises the container. Two kills were each recovered in ~5 s with egress re-applied by the entrypoint (NRestarts 1, 2). Rootless Podman itself does not honour `restart: unless-stopped`. |
 | Complete log coverage | audited through 14:33 | Journal: 268 lines, every line classified; all 36 error-keyword lines explained (34 MCP `npx` autodiscovery failures before the sandbox fix, 2 retried model errors). Activity: 3,667 rows, every row classified. Monitoring ended with the watch window. |

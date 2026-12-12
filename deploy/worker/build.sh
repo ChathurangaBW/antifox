@@ -98,6 +98,7 @@ for profile in "${profiles[@]}"; do
     --build-arg "BASE=$base_pinned"
     --build-arg "GO_IMAGE=$go_pinned"
     --build-arg "PROFILE=$profile"
+    --build-arg "KALI_MIRROR=${KALI_MIRROR:-}"
     --build-context "bundle=$here/bundle"
     --label "org.antifox.profile=$profile"
     --tag "$tag"

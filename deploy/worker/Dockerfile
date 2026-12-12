@@ -25,6 +25,7 @@ FROM ${BASE}
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG PROFILE=recon
+ARG KALI_MIRROR=
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

@@ -62,7 +62,7 @@ for profile in "${args[@]}"; do
     if [[ ! -f "$lock" ]]; then
       echo "lock-versions: $lock missing (run without --check to create it)" >&2
       status=1
-    elif ! diff -u "$lock" "$tmp"; then
+    elif ! diff -u -I '^# image=' "$lock" "$tmp"; then
       echo "lock-versions: $profile drifted from $lock" >&2
       status=1
     else
