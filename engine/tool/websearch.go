@@ -33,9 +33,13 @@ type searchProvider interface {
 // WebSearchConfig selects and configures the active search backend.
 type WebSearchConfig struct {
 	// Backend chooses the provider: "ddgs" (DuckDuckGo scrape, no key),
-	// "brave-free" (Brave Search API, needs BraveAPIKey), or "tavily" (Tavily
-	// Search API, needs TavilyAPIKey). Empty defaults to "ddgs".
+	// "brave-free" (Brave Search API, needs BraveAPIKey), "tavily" (Tavily
+	// Search API, needs TavilyAPIKey), or "searxng" (SearXNG JSON API, needs
+	// SearxngURL). Empty defaults to "ddgs".
 	Backend string
+	// SearxngURL is the base URL of the SearXNG instance (for example
+	// http://127.0.0.1:8080). Required (and only used) for "searxng".
+	SearxngURL string
 	// BraveAPIKey authenticates the "brave-free" backend. Required (and only
 	// used) when Backend == "brave-free".
 	BraveAPIKey string
@@ -110,8 +114,14 @@ func newSearchProvider(cfg WebSearchConfig) (searchProvider, error) {
 			return nil, fmt.Errorf("web_search: backend %q requires a Tavily API key", backend)
 		}
 		return &tavilyProvider{apiKey: key, client: client, endpoint: tavilyEndpoint}, nil
+	case "searxng":
+		base := strings.TrimSpace(cfg.SearxngURL)
+		if base == "" {
+			return nil, fmt.Errorf("web_search: backend %q requires a SearXNG instance URL", backend)
+		}
+		return &searxngProvider{client: client, base: base}, nil
 	default:
-		return nil, fmt.Errorf("web_search: unknown backend %q (want \"ddgs\", \"brave-free\", or \"tavily\")", backend)
+		return nil, fmt.Errorf("web_search: unknown backend %q (want \"ddgs\", \"brave-free\", \"tavily\", or \"searxng\")", backend)
 	}
 }
 
@@ -173,6 +183,57 @@ func webSearchRunner(prov searchProvider) func(context.Context, json.RawMessage,
 // so failures are surfaced as errors rather than treated as fatal.
 
 const ddgsEndpoint = "https://html.duckduckgo.com/html/"
+
+// searxngProvider queries a SearXNG instance's JSON API. It needs no API key,
+// only a base URL; the instance's own engines decide result quality.
+type searxngProvider struct {
+	client *http.Client
+	base   string
+}
+
+func (p *searxngProvider) Name() string { return "searxng" }
+
+func (p *searxngProvider) Search(ctx context.Context, query string, limit int) ([]SearchResult, error) {
+	u, err := url.Parse(strings.TrimRight(p.base, "/") + "/search")
+	if err != nil {
+		return nil, fmt.Errorf("SearXNG URL: %w", err)
+	}
+	q := u.Query()
+	q.Set("q", query)
+	q.Set("format", "json")
+	u.RawQuery = q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("SearXNG returned HTTP %d", resp.StatusCode)
+	}
+	var payload struct {
+		Results []struct {
+			Title   string `json:"title"`
+			URL     string `json:"url"`
+			Content string `json:"content"`
+		} `json:"results"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxFetchBytes)).Decode(&payload); err != nil {
+		return nil, fmt.Errorf("could not parse SearXNG response: %w", err)
+	}
+	out := make([]SearchResult, 0, limit)
+	for _, r := range payload.Results {
+		if len(out) >= limit {
+			break
+		}
+		out = append(out, SearchResult{Title: r.Title, URL: r.URL, Description: r.Content, Position: len(out) + 1})
+	}
+	return out, nil
+}
 
 // Rate-limited responses are retried a few times with exponential backoff.
 // The wait is capped so an agent call cannot stall on a long retry.

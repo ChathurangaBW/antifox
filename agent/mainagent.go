@@ -112,14 +112,15 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, as *db.AssetStore, t
 		WebFetchCACert:  m.proxyCACert,
 		// Network Search(Optional). ddgs No need. key;brave-free Yes BraveKey;tavily Yes TavilyKey.
 		// WebSearchProxy is an independent egress proxy (http/https/socks5), unrelated to the traffic-recording MITM proxy; empty means a direct connection.
-		EnableWebSearch:    m.webSearch.Enabled,
-		WebSearchBackend:   m.webSearch.Backend,
-		BraveSearchAPIKey:  m.webSearch.BraveKey,
-		TavilySearchAPIKey: m.webSearch.TavilyKey,
-		WebSearchProxy:     m.webSearch.Proxy,
-		BashEnv:            proxyEnv(m.proxyAddr, m.proxyCACert), // Bash Sub-order default proxy+Trust CA
-		MaxTurns:           m.maxTurns,                           // 0 = unlimited (configurable in agent management)
-		Compaction:         compactionConfig(m.window),           // long chats stay within the window
+		EnableWebSearch:     m.webSearch.Enabled,
+		WebSearchBackend:    m.webSearch.Backend,
+		WebSearchSearxngURL: m.webSearch.SearxngURL,
+		BraveSearchAPIKey:   m.webSearch.BraveKey,
+		TavilySearchAPIKey:  m.webSearch.TavilyKey,
+		WebSearchProxy:      m.webSearch.Proxy,
+		BashEnv:             proxyEnv(m.proxyAddr, m.proxyCACert), // Bash Sub-order default proxy+Trust CA
+		MaxTurns:            m.maxTurns,                           // 0 = unlimited (configurable in agent management)
+		Compaction:          compactionConfig(m.window),           // long chats stay within the window
 		// Oversized tool output spills to a file the main agent can Read, so the
 		// harness-wide output cap never drops data (same directory as workers).
 		ToolOutputDir: filepath.Join(m.workDir, "cmd-output"),

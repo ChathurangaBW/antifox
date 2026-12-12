@@ -124,17 +124,18 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 		WebFetchCACert:  c.proxyCACert,
 		// Network Search(Optional). ddgs No need. key;brave-free Yes BraveKey;tavily Yes TavilyKey.
 		// WebSearchProxy is an independent egress proxy (http/https/socks5), unrelated to the traffic-recording MITM proxy; empty means a direct connection.
-		EnableWebSearch:    ws.Enabled,
-		WebSearchBackend:   ws.Backend,
-		BraveSearchAPIKey:  ws.BraveKey,
-		TavilySearchAPIKey: ws.TavilyKey,
-		WebSearchProxy:     ws.Proxy,
-		BashEnv:            proxyEnv(c.proxyAddr, c.proxyCACert), // Bash Sub-order default proxy+Trust CA
-		WorkingDir:         sessionWorkDir,
-		MaxTurns:           maxTurns,
-		MaxDuration:        maxDuration,
-		Compaction:         compactionConfig(c.window),
-		Todos:              actool.NewTodoStore(),
+		EnableWebSearch:     ws.Enabled,
+		WebSearchBackend:    ws.Backend,
+		WebSearchSearxngURL: ws.SearxngURL,
+		BraveSearchAPIKey:   ws.BraveKey,
+		TavilySearchAPIKey:  ws.TavilyKey,
+		WebSearchProxy:      ws.Proxy,
+		BashEnv:             proxyEnv(c.proxyAddr, c.proxyCACert), // Bash Sub-order default proxy+Trust CA
+		WorkingDir:          sessionWorkDir,
+		MaxTurns:            maxTurns,
+		MaxDuration:         maxDuration,
+		Compaction:          compactionConfig(c.window),
+		Todos:               actool.NewTodoStore(),
 		// large tool output spills to cmd-output/ under the session dir.
 		// Truncation cap: the SDK default (tool.Capture is limited to 30000 characters).
 		ToolOutputDir: filepath.Join(sessionWorkDir, "cmd-output"),

@@ -1232,6 +1232,10 @@
       "sourceDdgs": "DuckDuckGo (ddgs · free, no key)",
       "sourceBrave": "Brave (free tier · key required)",
       "sourceTavily": "Tavily (key required)",
+      "sourceSearxng": "SearXNG（自架 · 需要 URL）",
+      "searxngLabel": "SearXNG URL",
+      "searxngNeedsUrl": "請輸入 SearXNG 執行個體 URL；儲存前不會啟用此工具。",
+      "searxngHint": "此執行個體須允許 JSON 格式（?format=json），無需 API 金鑰。",
       "keySet": "Configured",
       "keySetPlaceholder": "Configured (leave blank to keep)",
       "braveKeyPlaceholder": "Enter Brave API Key",
@@ -1252,6 +1256,7 @@
       "saved": "Web search configuration saved",
       "braveSaved": "Brave API Key saved",
       "tavilySaved": "Tavily API Key saved",
+      "searxngSaved": "SearXNG URL 已儲存",
       "proxySaved": "Egress proxy saved",
       "proxyCleared": "Egress proxy cleared (switched to direct)"
     },

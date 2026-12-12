@@ -69,3 +69,48 @@ func TestDuckDuckGoDoesNotRetryOtherErrors(t *testing.T) {
 		t.Fatalf("requests=%d err=%v", requests.Load(), err)
 	}
 }
+
+func TestSearXNGSearch(t *testing.T) {
+	var gotPath, gotQuery, gotFormat string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotQuery, gotFormat = r.URL.Path, r.URL.Query().Get("q"), r.URL.Query().Get("format")
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"results":[{"title":"One","url":"https://one.example/","content":"First"},{"title":"Two","url":"https://two.example/","content":"Second"}]}`)
+	}))
+	defer server.Close()
+
+	provider, err := newSearchProvider(WebSearchConfig{Backend: "searxng", SearxngURL: server.URL + "/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, err := provider.Search(t.Context(), "fixture query", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/search" || gotQuery != "fixture query" || gotFormat != "json" {
+		t.Fatalf("path=%q q=%q format=%q", gotPath, gotQuery, gotFormat)
+	}
+	if len(results) != 1 || results[0].Title != "One" || results[0].URL != "https://one.example/" || results[0].Position != 1 {
+		t.Fatalf("unexpected results: %+v", results)
+	}
+}
+
+func TestSearXNGRequiresURL(t *testing.T) {
+	if _, err := newSearchProvider(WebSearchConfig{Backend: "searxng"}); err == nil || !strings.Contains(err.Error(), "SearXNG instance URL") {
+		t.Fatalf("expected a missing-URL error, got %v", err)
+	}
+}
+
+func TestSearXNGFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	provider, err := newSearchProvider(WebSearchConfig{Backend: "searxng", SearxngURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Search(t.Context(), "fixture", 1); err == nil || !strings.Contains(err.Error(), "HTTP 502") {
+		t.Fatalf("expected an HTTP 502 error, got %v", err)
+	}
+}

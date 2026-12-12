@@ -248,15 +248,16 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		WebFetchCACert:  p.proxyCACert,
 		// Network Search(Optional). ddgs No need. key;brave-free Yes BraveKey;tavily Yes TavilyKey.
 		// WebSearchProxy It's an independent export agent.(http/https/socks5),With the traffic recorded MITM Agent is irrelevant; empty is directly connected.
-		EnableWebSearch:    p.webSearch.Enabled,
-		WebSearchBackend:   p.webSearch.Backend,
-		BraveSearchAPIKey:  p.webSearch.BraveKey,
-		TavilySearchAPIKey: p.webSearch.TavilyKey,
-		WebSearchProxy:     p.webSearch.Proxy,
-		BashEnv:            proxyEnv(p.proxyAddr, p.proxyCACert), // Bash Sub-order default proxy+Trust CA
-		MaxTurns:           p.maxTurns,                           // 0 = unlimited (configurable in agent management)
-		MaxDuration:        maxDur,                               // 0 = unlimited; otherwise the remaining time until the deadline
-		Compaction:         compactionConfig(p.window),
+		EnableWebSearch:     p.webSearch.Enabled,
+		WebSearchBackend:    p.webSearch.Backend,
+		WebSearchSearxngURL: p.webSearch.SearxngURL,
+		BraveSearchAPIKey:   p.webSearch.BraveKey,
+		TavilySearchAPIKey:  p.webSearch.TavilyKey,
+		WebSearchProxy:      p.webSearch.Proxy,
+		BashEnv:             proxyEnv(p.proxyAddr, p.proxyCACert), // Bash Sub-order default proxy+Trust CA
+		MaxTurns:            p.maxTurns,                           // 0 = unlimited (configurable in agent management)
+		MaxDuration:         maxDur,                               // 0 = unlimited; otherwise the remaining time until the deadline
+		Compaction:          compactionConfig(p.window),
 		// Oversized tool output spills to a file the planner can Read, so the
 		// harness-wide output cap never drops data (same directory as workers).
 		ToolOutputDir: filepath.Join(p.workDir, "cmd-output"),

@@ -26,6 +26,8 @@ export default function SystemSettingsPage() {
   const [tavilyKeySet, setTavilyKeySet] = React.useState(false);
   const [tavilyKeyInput, setTavilyKeyInput] = React.useState("");
   const [savingTavilyKey, setSavingTavilyKey] = React.useState(false);
+  const [searxngUrlInput, setSearxngUrlInput] = React.useState("");
+  const [savingSearxng, setSavingSearxng] = React.useState(false);
   const [proxyInput, setProxyInput] = React.useState("");
   const [savingProxy, setSavingProxy] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
@@ -45,6 +47,7 @@ export default function SystemSettingsPage() {
     setBackend(s.web_search_backend || "ddgs");
     setBraveKeySet(!!s.brave_key_set);
     setTavilyKeySet(!!s.tavily_key_set);
+    setSearxngUrlInput(s.searxng_url || "");
     setProxyInput(s.web_search_proxy || "");
     setGlobalProxy(s.global_proxy || "");
     setPyInterp(s.python_interpreter || "");
@@ -171,6 +174,18 @@ export default function SystemSettingsPage() {
       .finally(() => setSavingTavilyKey(false));
   };
 
+  const saveSearxngUrl = () => {
+    setSavingSearxng(true);
+    api
+      .setSettings({ searxng_url: searxngUrlInput.trim() })
+      .then((s) => {
+        apply(s);
+        toast.success(t("settings.webSearch.searxngSaved"));
+      })
+      .catch((e) => toast.error(t("settings.saveFailed", { msg: (e as Error).message })))
+      .finally(() => setSavingSearxng(false));
+  };
+
   const saveProxy = () => {
     setSavingProxy(true);
     api
@@ -191,6 +206,7 @@ export default function SystemSettingsPage() {
       .testWebSearch({
         web_search_backend: backend,
         web_search_proxy: proxyInput.trim(),
+        searxng_url: searxngUrlInput.trim(),
         brave_search_api_key: braveKeyInput,
         tavily_search_api_key: tavilyKeyInput,
       })
@@ -316,6 +332,7 @@ export default function SystemSettingsPage() {
                   <SelectItem value="ddgs">{t("settings.webSearch.sourceDdgs")}</SelectItem>
                   <SelectItem value="brave-free">{t("settings.webSearch.sourceBrave")}</SelectItem>
                   <SelectItem value="tavily">{t("settings.webSearch.sourceTavily")}</SelectItem>
+                  <SelectItem value="searxng">{t("settings.webSearch.sourceSearxng")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -388,6 +405,35 @@ export default function SystemSettingsPage() {
               <p className="text-muted-foreground text-xs">
                 {t("settings.webSearch.tavilyHint")}
               </p>
+            </div>
+          )}
+
+          {webSearch && backend === "searxng" && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="searxng-url" className="text-sm font-normal text-muted-foreground">
+                {t("settings.webSearch.searxngLabel")}
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="searxng-url"
+                  autoComplete="off"
+                  placeholder="http://127.0.0.1:8080"
+                  value={searxngUrlInput}
+                  disabled={!loaded || savingSearxng}
+                  onChange={(e) => setSearxngUrlInput(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  onClick={saveSearxngUrl}
+                  disabled={!loaded || savingSearxng || searxngUrlInput.trim() === ""}
+                >
+                  {t("common.save")}
+                </Button>
+              </div>
+              {!searxngUrlInput.trim() && (
+                <p className="text-xs text-amber-500">{t("settings.webSearch.searxngNeedsUrl")}</p>
+              )}
+              <p className="text-muted-foreground text-xs">{t("settings.webSearch.searxngHint")}</p>
             </div>
           )}
 

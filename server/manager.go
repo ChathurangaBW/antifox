@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -73,6 +74,7 @@ type Manager struct {
 	webSearchBackend         string
 	braveKey                 string
 	tavilyKey                string
+	searxngURL               string
 	webSearchProxy           string
 }
 
@@ -83,6 +85,7 @@ const (
 	settingWebSearchBackend = "web_search_backend"
 	settingBraveKey         = "brave_search_api_key"
 	settingTavilyKey        = "tavily_search_api_key"
+	settingSearxngURL       = "searxng_url"
 	settingWebSearchProxy   = "web_search_proxy"
 	settingWorkers          = "workers"
 	settingLLMPoolEnabled   = "llm_pool_enabled" // LLM Fragmentation(Rotation)Total switch, default switch
@@ -232,41 +235,46 @@ func (m *Manager) loadSearchPreferences(get func(string) (string, bool, error)) 
 	m.webSearchProxy = read(settingWebSearchProxy, "")
 	m.braveKey = read(settingBraveKey, "")
 	m.tavilyKey = read(settingTavilyKey, "")
+	m.searxngURL = read(settingSearxngURL, "")
 	m.webSearchOn = !m.searchSettingsUnreadable && (on == "true" || on == "1")
 }
 
 // WebSearch returns the current web-search config: whether it is enabled, the
-// backend ("ddgs" | "brave-free" | "tavily"), the Brave API key, the Tavily API
-// key (each empty unless set), and the dedicated egress proxy (empty = direct).
-func (m *Manager) WebSearch() (on bool, backend, braveKey, tavilyKey, proxy string) {
+// backend ("ddgs" | "brave-free" | "tavily" | "searxng"), the Brave API key, the
+// Tavily API key, the dedicated egress proxy (empty = direct) and the SearXNG
+// base URL. The keys and URL are empty unless set.
+func (m *Manager) WebSearch() (on bool, backend, braveKey, tavilyKey, proxy, searxngURL string) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	backend = m.webSearchBackend
 	if backend == "" {
 		backend = defaultWebSearchBackend
 	}
-	return m.webSearchOn && !m.searchSettingsUnreadable, backend, m.braveKey, m.tavilyKey, m.webSearchProxy
+	return m.webSearchOn && !m.searchSettingsUnreadable, backend, m.braveKey, m.tavilyKey, m.webSearchProxy, m.searxngURL
 }
 
 // WebSearchOpts returns the config as the agent-package struct the server pushes
 // into each agent. Disabled when off, or when a keyed backend is selected without
 // its key (so a half-configured backend never silently drops the tool at session build).
 func (m *Manager) WebSearchOpts() agent.WebSearchOpts {
-	on, backend, braveKey, tavilyKey, proxy := m.WebSearch()
+	on, backend, braveKey, tavilyKey, proxy, searxngURL := m.WebSearch()
 	if on && backend == "brave-free" && strings.TrimSpace(braveKey) == "" {
 		on = false
 	}
 	if on && backend == "tavily" && strings.TrimSpace(tavilyKey) == "" {
 		on = false
 	}
-	return agent.WebSearchOpts{Enabled: on, Backend: backend, BraveKey: braveKey, TavilyKey: tavilyKey, Proxy: proxy}
+	if on && backend == "searxng" && strings.TrimSpace(searxngURL) == "" {
+		on = false
+	}
+	return agent.WebSearchOpts{Enabled: on, Backend: backend, BraveKey: braveKey, TavilyKey: tavilyKey, SearxngURL: searxngURL, Proxy: proxy}
 }
 
 // SetWebSearch persists and applies the web-search settings. braveKey, tavilyKey, and
 // proxy are each left untouched when nil (so toggling the switch doesn't wipe a saved
 // key/proxy; pass a pointer to "" to clear). Callers must rebuild agents (applyLLM)
 // afterwards so the settings take effect.
-func (m *Manager) SetWebSearch(on bool, backend string, braveKey, tavilyKey, proxy *string) error {
+func (m *Manager) SetWebSearch(on bool, backend string, braveKey, tavilyKey, proxy, searxngURL *string) error {
 	backend = strings.TrimSpace(backend)
 	if backend == "" {
 		backend = defaultWebSearchBackend
@@ -304,6 +312,21 @@ func (m *Manager) SetWebSearch(on bool, backend string, braveKey, tavilyKey, pro
 		}
 		m.mu.Lock()
 		m.webSearchProxy = p
+		m.mu.Unlock()
+	}
+	if searxngURL != nil {
+		u := strings.TrimSpace(*searxngURL)
+		if u != "" {
+			parsed, err := url.Parse(u)
+			if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+				return fmt.Errorf("SearXNG URL must be an http(s) URL")
+			}
+		}
+		if err := m.pg.SetSetting(settingSearxngURL, u); err != nil {
+			return err
+		}
+		m.mu.Lock()
+		m.searxngURL = u
 		m.mu.Unlock()
 	}
 	return nil

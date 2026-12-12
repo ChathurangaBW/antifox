@@ -46,8 +46,10 @@ Updated: 2026-12-13.
   profile images. `binutils`/`objdump` exists only in the `re` image now.
   Adding packages is a provisioning change; the seven deliberate skill
   exclusions and profile policy are unchanged.
-- **Search backend:** keep DuckDuckGo with retries, or configure Brave/Tavily
-  with API keys. SearXNG is not implemented as a backend.
+- **Search backend:** the local build now supports `searxng` with a URL
+  setting (no key), in addition to `ddgs`, `brave-free` and `tavily`. A
+  SearXNG instance URL, or a Brave/Tavily key, is still needed for reliable
+  live search; otherwise accept DuckDuckGo's rate limits.
 
 ### Tool inventory diagnostic — 2026-12-13
 

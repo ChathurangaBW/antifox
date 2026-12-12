@@ -90,9 +90,12 @@ type Options struct {
 	// EnableWebSearch adds the network-facing web_search tool (permission-gated).
 	EnableWebSearch bool
 	// WebSearchBackend selects the search backend: "ddgs" (DuckDuckGo, no key),
-	// "brave-free" (Brave Search API), or "tavily" (Tavily Search API). Empty
-	// defaults to "ddgs".
+	// "brave-free" (Brave Search API), "tavily" (Tavily Search API), or
+	// "searxng" (SearXNG JSON API). Empty defaults to "ddgs".
 	WebSearchBackend string
+	// WebSearchSearxngURL is the base URL of the SearXNG instance. Required
+	// only when WebSearchBackend == "searxng".
+	WebSearchSearxngURL string
 	// BraveSearchAPIKey authenticates the "brave-free" backend. Required only when
 	// WebSearchBackend == "brave-free".
 	BraveSearchAPIKey string
@@ -253,7 +256,7 @@ func NewSession(opts Options) *Session {
 		// A misconfigured backend (unknown name, or brave-free without a key)
 		// drops the tool rather than failing the whole session — the rest of the
 		// agent stays usable and the missing tool surfaces the misconfig.
-		if ws, err := tool.NewWebSearch(tool.WebSearchConfig{Backend: opts.WebSearchBackend, BraveAPIKey: opts.BraveSearchAPIKey, TavilyAPIKey: opts.TavilySearchAPIKey, Proxy: opts.WebSearchProxy, CACert: opts.WebSearchCACert, InsecureTLS: opts.WebSearchInsecureTLS}); err == nil {
+		if ws, err := tool.NewWebSearch(tool.WebSearchConfig{Backend: opts.WebSearchBackend, BraveAPIKey: opts.BraveSearchAPIKey, TavilyAPIKey: opts.TavilySearchAPIKey, SearxngURL: opts.WebSearchSearxngURL, Proxy: opts.WebSearchProxy, CACert: opts.WebSearchCACert, InsecureTLS: opts.WebSearchInsecureTLS}); err == nil {
 			tools = append(tools, ws)
 		}
 	}

@@ -24,17 +24,19 @@ import (
 // goal on its own. Multiple workers run concurrently as goroutines.
 // WebSearchOpts is the web-search backend selection the server pushes into each
 // agent (planner/worker/main). Enabled=false leaves the web_search tool off.
-// Backend is "ddgs" (no key), "brave-free" (BraveKey required), or "tavily"
-// (TavilyKey required). It maps directly onto agentcore.Options.
+// Backend is "ddgs" (no key), "brave-free" (BraveKey required), "tavily"
+// (TavilyKey required), or "searxng" (SearxngURL required). It maps directly
+// onto agentcore.Options.
 // Proxy is a dedicated egress proxy for the search request (http/https/socks5),
 // independent of the traffic-recording MITM proxy — set it when the search endpoint
 // is only reachable via a VPN/SOCKS proxy. Empty = direct.
 type WebSearchOpts struct {
-	Enabled   bool
-	Backend   string
-	BraveKey  string
-	TavilyKey string
-	Proxy     string
+	Enabled    bool
+	Backend    string
+	BraveKey   string
+	TavilyKey  string
+	SearxngURL string
+	Proxy      string
 }
 
 type Worker struct {
@@ -279,11 +281,12 @@ func (w *Worker) Execute(ctx context.Context, name string, taskID int64, as *db.
 		WebFetchCACert: w.proxyCACert,
 		// Network Search(Optional). ddgs No need. key;brave-free Yes BraveKey;tavily Yes TavilyKey.
 		// WebSearchProxy is an independent egress proxy (http/https/socks5), unrelated to the traffic-recording MITM proxy; empty means a direct connection.
-		EnableWebSearch:    w.webSearch.Enabled,
-		WebSearchBackend:   w.webSearch.Backend,
-		BraveSearchAPIKey:  w.webSearch.BraveKey,
-		TavilySearchAPIKey: w.webSearch.TavilyKey,
-		WebSearchProxy:     w.webSearch.Proxy,
+		EnableWebSearch:     w.webSearch.Enabled,
+		WebSearchBackend:    w.webSearch.Backend,
+		WebSearchSearxngURL: w.webSearch.SearxngURL,
+		BraveSearchAPIKey:   w.webSearch.BraveKey,
+		TavilySearchAPIKey:  w.webSearch.TavilyKey,
+		WebSearchProxy:      w.webSearch.Proxy,
 		// Bash Sub-order. HTTP Default Walk Record Agent + Trust it. CA(Tools not needed -x/-k).
 		BashEnv:    proxyEnv(w.proxyAddr, w.proxyCACert),
 		WorkingDir: w.workDir,

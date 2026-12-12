@@ -8,8 +8,19 @@ import (
 	"testing"
 )
 
+func TestSearxngBackendRequiresURL(t *testing.T) {
+	m := &Manager{webSearchOn: true, webSearchBackend: "searxng"}
+	if m.WebSearchOpts().Enabled {
+		t.Fatal("searxng without a URL must stay disabled")
+	}
+	m.searxngURL = "http://127.0.0.1:8080"
+	if !m.WebSearchOpts().Enabled {
+		t.Fatal("searxng with a URL should be enabled")
+	}
+}
+
 func TestSearchPreferencePrivacy(t *testing.T) {
-	for _, failed := range []string{settingWebSearchOn, settingWebSearchBackend, settingWebSearchProxy, settingBraveKey, settingTavilyKey} {
+	for _, failed := range []string{settingWebSearchOn, settingWebSearchBackend, settingWebSearchProxy, settingBraveKey, settingTavilyKey, settingSearxngURL} {
 		t.Run(failed, func(t *testing.T) {
 			m := &Manager{}
 			m.loadSearchPreferences(func(key string) (string, bool, error) {

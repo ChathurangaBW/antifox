@@ -1927,7 +1927,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) settingsPayload() map[string]any {
-	on, backend, braveKey, tavilyKey, proxy := s.m.WebSearch()
+	on, backend, braveKey, tavilyKey, proxy, searxngURL := s.m.WebSearch()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
 	return map[string]any{
 		"traffic_capture":    s.m.TrafficEnabled(),
@@ -1936,6 +1936,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"brave_key_set":      strings.TrimSpace(braveKey) != "",
 		"tavily_key_set":     strings.TrimSpace(tavilyKey) != "",
 		"web_search_proxy":   proxy,                       // Independent export agent(http/https/socks5),Empty=Straight Company
+		"searxng_url":        searxngURL,                  // SearXNG base URL when that backend is selected
 		"global_proxy":       s.m.GlobalProxy(),           // Global export agents:agent Target traffic goes through it.(Do it. MITM Upstream),Empty=Straight Company
 		"python_interpreter": strings.TrimSpace(pyStored), // User/Automatically set values(Empty=Use run-time detection)
 		"workers":            s.m.Workers(),               // Co-work. agent Number(Default3);Entry into force for subsequent missions
@@ -1968,6 +1969,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		WebSearchBackend *string `json:"web_search_backend"`
 		BraveKey         *string `json:"brave_search_api_key"`
 		TavilyKey        *string `json:"tavily_search_api_key"`
+		SearxngURL       *string `json:"searxng_url"`        // SearXNG base URL; null=Don't change.""=Clear
 		WebSearchProxy   *string `json:"web_search_proxy"`   // Independent export agent(http/https/socks5);null=Don't change.""=Clear
 		GlobalProxy      *string `json:"global_proxy"`       // Global Export Agent(http/https/socks5);null=Don't change.""=Clear(Straight Company)
 		PythonInterp     *string `json:"python_interpreter"` // Customised Script Tool python Interpret path
@@ -1977,7 +1979,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	searchUpdate := req.WebSearchEnabled != nil || req.WebSearchBackend != nil || req.BraveKey != nil || req.TavilyKey != nil || req.WebSearchProxy != nil
+	searchUpdate := req.WebSearchEnabled != nil || req.WebSearchBackend != nil || req.BraveKey != nil || req.TavilyKey != nil || req.SearxngURL != nil || req.WebSearchProxy != nil
 	if searchUpdate && s.m.searchSettingsUnreadable {
 		writeErr(w, 503, "Web Search settings unavailable")
 		return
@@ -2010,14 +2012,14 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if searchUpdate {
 		// Fill unspecified fields from current state so a partial PUT doesn't reset them.
-		on, backend, _, _, _ := s.m.WebSearch()
+		on, backend, _, _, _, _ := s.m.WebSearch()
 		if req.WebSearchEnabled != nil {
 			on = *req.WebSearchEnabled
 		}
 		if req.WebSearchBackend != nil {
 			backend = *req.WebSearchBackend
 		}
-		if err := s.m.SetWebSearch(on, backend, req.BraveKey, req.TavilyKey, req.WebSearchProxy); err != nil {
+		if err := s.m.SetWebSearch(on, backend, req.BraveKey, req.TavilyKey, req.WebSearchProxy, req.SearxngURL); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
@@ -2120,17 +2122,18 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Backend   string  `json:"web_search_backend"`
-		Proxy     *string `json:"web_search_proxy"`
-		BraveKey  string  `json:"brave_search_api_key"`
-		TavilyKey string  `json:"tavily_search_api_key"`
+		Backend    string  `json:"web_search_backend"`
+		Proxy      *string `json:"web_search_proxy"`
+		SearxngURL *string `json:"searxng_url"`
+		BraveKey   string  `json:"brave_search_api_key"`
+		TavilyKey  string  `json:"tavily_search_api_key"`
 	}
 	// Empty body is fine — fall back entirely to the saved config below.
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	_, backend, storedBraveKey, storedTavilyKey, proxy := s.m.WebSearch()
+	_, backend, storedBraveKey, storedTavilyKey, proxy, storedSearxngURL := s.m.WebSearch()
 	if strings.TrimSpace(req.Backend) != "" {
 		backend = req.Backend
 	}
@@ -2148,10 +2151,14 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.TavilyKey) != "" {
 		tavilyKey = req.TavilyKey
 	}
+	searxngURL := storedSearxngURL
+	if req.SearxngURL != nil {
+		searxngURL = strings.TrimSpace(*req.SearxngURL)
+	}
 	// Hard cap so a slow/blocked proxy can't hang the request.
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	results, err := actool.WebSearchProbe(ctx, actool.WebSearchConfig{Backend: backend, BraveAPIKey: braveKey, TavilyAPIKey: tavilyKey, Proxy: proxy}, "test", 3)
+	results, err := actool.WebSearchProbe(ctx, actool.WebSearchConfig{Backend: backend, BraveAPIKey: braveKey, TavilyAPIKey: tavilyKey, SearxngURL: searxngURL, Proxy: proxy}, "test", 3)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error(), "backend": backend})
 		return
