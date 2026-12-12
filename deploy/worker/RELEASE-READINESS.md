@@ -57,7 +57,7 @@ Backups from before this reset are in
 and worker each had 0 tasks and 0 activity; three consecutive health checks
 were identical. Re-confirming integration needs a task to run.
 
-## Portal audit pagination deployment — 2026-12-12 17:51–17:54 UAE
+## Portal audit pagination deployment — 2026-12-12 17:51–18:04 UAE
 
 The live portal previously served `v2.1.35-dev.a441d74`. The pagination change
 (`ListAuditLogsThrough`, the `through` API parameter and the UI query) was in
@@ -94,15 +94,16 @@ afterwards.
 | Authenticated RBAC API | HTTP 200; users `acceptance_probe`, `admin` |
 | API boundary snapshot | total 105; pages 105–56, 55–6, 5–1 for `through=<max id>` |
 | Live page 1 / Last / Prev / First / Next | 105–56 / 5–1 / 55–6 / 105–56 / 55–6 |
+| Append stability before Refresh | four appends after page 1; Last/Prev/First/Next stayed on 105–56 / 5–1 / 55–6 / 105–56 / 55–6 |
 | Refresh after four appends | page 1 109–60, total 109 |
 | Requests carrying `through` | 5 of 8 audit requests; first-page loads intentionally omit it |
-| Cleanup | 109 fixtures deleted, 0 left; probe account deleted; `admin` only |
-| Post-cleanup audit rows | 17 = 13 original + 4 genuine acceptance login records |
+| Cleanup | fixtures deleted per run (105 or 109), 0 left; probe account deleted; `admin` only |
+| Post-cleanup audit rows | 19 = 13 original + 6 acceptance login records (2 failed probe logins, 4 successful) |
 | Serving check | `/system/logs` references the chunk containing `through`; signed-out audit and RBAC APIs return HTTP 401 |
 
-The portal journal from 17:51:12 to 17:53:40 contained 22 entries under one
+The portal journal from 17:51:12 to 18:04:28 contained 24 entries under one
 start (`NRestarts=0`), including two failed probe logins caused by a
-test-harness quoting error and two subsequent successful logins; no other
+test-harness quoting error and four subsequent successful logins; no other
 error, warning, panic or refusal lines. The worker instance remains
 `v2.1.35-dev.a441d74` and had no journal entries in the interval; this change
 is portal-only. The temporary account is not operator sign-off, and the
@@ -115,6 +116,12 @@ window. The audit row count stayed at 17 and activity at 3,787; task 1
 remained `created`, paused, with no completion timestamp. The running
 process executable matched the deployed artifact SHA-256. The worker
 journal had no entries in the same window.
+
+After the watch, a separate live run inserted four fixtures after the first
+page and navigated without refreshing. Last, Prev, First and Next stayed on
+the original 105-row boundary; Refresh then adopted rows 106–109. Every run
+removed its fixtures and the probe account, and the final audit table holds
+19 rows.
 
 ## Worker images
 
