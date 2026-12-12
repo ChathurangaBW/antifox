@@ -30,6 +30,27 @@ Updated: 2026-12-13.
   and an unassigned profile. The reported live installation issue remains:
   the UI now names the executable, but absent tools are not provisioned.
 
+### Tool inventory diagnostic — 2026-12-13
+
+Checked all 42 declared catalog binaries with `command -v` inside each
+container (the same PATH the app uses), then searched the standard
+directories and the whole portal filesystem for any missing one.
+
+| Containers | Image | Resolved | Missing |
+| --- | --- | ---: | ---: |
+| portal, web, recon, reporting | `antifox-worker-web:tools-net` | 31 | 11 |
+| windows | `antifox-worker-windows:net` | 13 | 29 |
+| re | `antifox-worker-re:net` | 19 | 23 |
+
+No missing binary exists elsewhere on the portal filesystem, so this is
+**not a PATH or lookup bug**: the files are absent from those images. The 11
+absent from the web image are `binwalk certipy file gdb ltrace msfconsole nxc
+objdump r2 strace upx`, all planned for the `windows` or `re` profiles.
+`binutils`/`objdump` is genuinely absent from the portal and four workers and
+present at `/usr/bin/objdump` only in the `re` worker. The registry is global
+while each image contains one profile, and the portal has no profile. Adding
+tools to other images is a provisioning decision, not done here.
+
 ### Local verification — 2026-12-13
 
 Working tree based on `ad8dd41`, after the redaction and search preference
