@@ -241,10 +241,14 @@ deployed in `v2.1.35-dev.a441d74`; it does not change which binaries exist.
 The `:8788` container is a separate AntiFox instance, not the in-app worker
 that `get_worker_output` refers to.
 
-Portal execution environment (2026-12-12 05:31 UTC+04): the bwrap sandbox now
-read-only binds `/usr` (bash, nmap, curl, python3) and `/tools-bin`
-(httpx, naabu, subfinder, dnsx, ffuf, nuclei, katana, gobuster, feroxbuster,
-dalfox copied from the local worker images), with
-`PATH=/tools-bin:/usr/bin:/bin:/usr/sbin:/sbin`. Only a subset of paths was
-checked in the live process. Local execution in the portal departs from the
-portal-only design and provides no evidence of execution on the separate worker.
+Portal execution environment (2026-12-12): the bwrap sandbox read-only binds
+`/usr` (bash, nmap, curl, python3, perl), `/tools-bin` (httpx, naabu, subfinder,
+dnsx, ffuf, nuclei, katana, gobuster, feroxbuster, dalfox, sslscan, arjun,
+jwt_tool, wafw00f, nikto, sqlmap) and their support trees (`/opt/tools-share/sqlmap`,
+`/var/lib/nikto`, `/opt/pipx`, `/opt/git`, `/opt/tools-py`, `/opt/tools-perl5`,
+`/etc/nikto.conf`), with
+`PATH=/tools-bin:/usr/bin:/bin:/usr/sbin:/sbin`. Verified by running each in the
+same sandbox layout: sqlmap 1.10.12#stable, Nikto 2.6.1, wafw00f, arjun and
+jwt_tool. `whatweb` is not bundled because it needs Ruby, which the host does
+not provide. Local execution in the portal departs from the portal-only design
+and provides no evidence of execution on the separate worker.
