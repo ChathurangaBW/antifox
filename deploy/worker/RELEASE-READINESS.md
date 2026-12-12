@@ -198,9 +198,12 @@ therefore duplicate scheduling rather than hand off work, and no
 portal→worker API or registration exists. A shared execution path would need
 an architecture decision and code change, not a deployment tweak.
 
-Live recheck 05:36:44 UAE: task 1 running, 2,709 events. Since the sandbox
-fix, `Bash` had 75 successes and 4 failures (all hook policy blocks, none
+Live rechecks UAE: 05:36:44 task 1 running, 2,709 events; 05:37:24,
+05:38:24 and 05:40:39 sweeps showed 2,731 / 2,743 / 2,823 events with no new
+error categories and no journal warnings or errors. Since the sandbox fix,
+`Bash` has 99 successes and 4 failures (all hook policy blocks, none
 environmental); `WebFetch` refusals are closed ports or static-asset guards.
+The task had not ended at 05:40:39.
 
 Custom Tools is a database registry, not a runtime inventory. The portal and
 worker each list 42 built-in and 22 shell tools, yet the live task shows
