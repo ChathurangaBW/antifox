@@ -22,7 +22,7 @@ evidence of what a new installation provides.
 | Portal (`portal-tools-after.json`) | 64 | 42 | 22 | 64 |
 | Worker (`worker-tools.json`) | 64 | 42 | 22 | 64 |
 
-The two sets of registry keys matched exactly, with no duplicates. The 37
+The two sets of registry keys matched exactly, with no duplicates. The 46
 entries in the cross-profile plan are a separate count. Neither the 64 flags
 nor the matching keys establish execution success: system records and
 records without a declared executable can return `true` without a lookup.

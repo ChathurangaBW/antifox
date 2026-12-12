@@ -18,6 +18,7 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Verified:** an isolated fresh deployment at `e99555c` from a derived worker image (repository bundle plus nmap baked in) reported 64/64 executable-found with no manual staging, and 16/22 custom entries in the `web` profile. The local portal and worker now use that image. These checks do not establish execution success for every tool.
 - **Docs:** [`docs/inventory-display.md`](docs/inventory-display.md) records the fresh-deployment counts and their limits.
 - **Known gap:** portal-to-worker task handoff and result delivery remain unimplemented. The portal declares no profile and therefore lists all registered tools.
+- **Added:** a shared network-utilities group to `tools.map` and the web, recon, windows and re profiles: `snmpwalk`, `snmpget`, `onesixtyone`, `rpcinfo`, `ntpdate`, `tftp`, `nc`, `nslookup`, `dig`. The worker images were rebuilt and every utility resolves in all deployed nodes.
 
 ## v2.1.34 "Steppe Fox" — runtime tool installs gated and audited
 

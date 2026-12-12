@@ -35,7 +35,7 @@ setup tokens or passwords.
 
 - The portal and worker are separate AntiFox instances with separate databases.
   There is **no portal→worker task handoff or result delivery**.
-- `deploy/worker/tools.map` is the cross-profile provisioning plan (37 entries).
+- `deploy/worker/tools.map` is the cross-profile provisioning plan (46 entries).
   `profiles/<name>.txt` selects tools per node. `skill-tool.map` has 7 explicit
   skill→tool associations.
 - `available` is an `exec.LookPath` check in that instance's own environment. It

@@ -71,3 +71,12 @@ pwntools|pipx|pwntools|pyx:pwntools:pwn|-
 
 # --- Data bundles -------------------------------------------------------------
 nuclei-templates|templates|nuclei-templates|dir:/opt/nuclei-templates|-
+snmpwalk|apt|snmp|bin:snmpwalk|-
+snmpget|apt|snmp|bin:snmpget|-
+onesixtyone|apt|onesixtyone|bin:onesixtyone|-
+rpcinfo|apt|rpcbind|bin:rpcinfo|-
+ntpdate|apt|ntpsec-ntpdate|bin:ntpdate|-
+tftp|apt|tftp-hpa|bin:tftp|-
+nc|apt|netcat-openbsd|bin:nc|-
+nslookup|apt|bind9-dnsutils|bin:nslookup|-
+dig|apt|bind9-dnsutils|bin:dig|-

@@ -11,3 +11,12 @@ file
 upx
 pwntools
 seclists
+snmpwalk
+snmpget
+onesixtyone
+rpcinfo
+ntpdate
+tftp
+nc
+nslookup
+dig
