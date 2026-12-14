@@ -2,8 +2,9 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
-## Unreleased
+## v2.1.37
 
+- **Security:** each node uses its own non-superuser PostgreSQL role and owns only its database. `PUBLIC` CONNECT is revoked per database and local authentication is `scram-sha-256`, so a compromised worker cannot connect to another node's database. Credentials are kept outside the repository.
 - **Integrity:** added `scripts/sign-release.sh`, `scripts/verify-release.sh` and an offline fixture test. Release manifests can be signed by the release-authority key; the public key and fingerprint are in `deploy/release-signing-public.pem` and `docs/activity-privacy.md`. The private key stays outside the repository.
 
 ## v2.1.36
