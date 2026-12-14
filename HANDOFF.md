@@ -48,6 +48,23 @@ Updated: 2026-12-13.
   and an unassigned profile. The reported live installation issue remains:
   the UI now names the executable, but absent tools are not provisioned.
 
+### Database least privilege and exposure — 2026-12-14
+
+- Six non-superuser login roles (`antifox_portal`, `antifox_web`,
+  `antifox_recon`, `antifox_windows`, `antifox_re`, `antifox_reporting`) own
+  their own database and objects. `PUBLIC` CONNECT was revoked per database, so
+  a worker cannot reach another node's database.
+- Local authentication is `scram-sha-256`. The maintenance superuser is
+  `sniffer`. Passwords are in `~/.config/antifox/pg-credentials.env` (mode 600);
+  the pre-change cluster dump is in
+  `~/.local/share/antifox-local/backups/pre-scram-20261214-173508`.
+- Verified: a wrong password is rejected; `antifox_web` connects to its own
+  database and gets "permission denied for database postgres"; all six nodes
+  return HTTP 200.
+- SearXNG listens on all host interfaces (`:8080`, no auth): binding it to
+  loopback breaks worker access through pasta (verified). The six AntiFox nodes
+  remain loopback-only.
+
 ### Decisions needed from the operator
 
 - **Release signature:** provide a signed provenance record for the exact
