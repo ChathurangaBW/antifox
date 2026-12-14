@@ -1,6 +1,6 @@
 # Handoff / resume development
 
-Updated: 2026-12-13.
+Updated: 2026-12-14.
 
 ## Current state
 
@@ -20,10 +20,11 @@ Updated: 2026-12-13.
 - [x] Offline regression: `TestDuckDuckGoHTTP202IsNotSearchSuccess` requires
   a rate-limit error and zero results even when the 202 body resembles a hit.
 - [x] All six nodes run `localhost/antifox-worker-web:tools-net-universal`
-  (the full tool set plus pwntools; impacket and seclists are present). All 42
-  declared catalog binaries resolve inside each container (`missing=0`).
-  Recipes: `deploy/worker/Dockerfile.fulltools` and
-  `Dockerfile.universal`; both are local derived images.
+  (the full tool set plus pwntools; impacket and seclists are present). All 46
+  declared catalog checks (`bin:`, `dir:`, `pyx:`) resolve inside each
+  container after the 2026-12-14 redeploy. Recipes:
+  `deploy/worker/Dockerfile.fulltools` and `Dockerfile.universal`; both are
+  local derived images.
 - [ ] Direct UI verification still needs an administrator: the fresh
   database has not completed `/setup`.
 - [x] Local SearXNG service is running; it was wired at `434fa18`. Workers reach it
@@ -48,19 +49,37 @@ Updated: 2026-12-13.
   and an unassigned profile. The reported live installation issue remains:
   the UI now names the executable, but absent tools are not provisioned.
 
-### Database least privilege and exposure — 2026-12-14
+### Clean redeploy from the released repository — 2026-12-14
 
+- GitHub release `v2.1.37` was published from `b03dee2` (release workflow
+  `49304549624`, success). `SHA256SUMS` is signed with the release-authority key;
+  `scripts/verify-release.sh` verifies the signature and all five package
+  checksums. The release has 12 assets. Releases kept: `v2.1.37`, `v2.1.36`,
+  `v2.1.35`, `v2.1.33`, `v2.1.32`; the `v2.1.31` release was retired and its Git
+  tag preserved.
+- The local runtime, portal state, PostgreSQL cluster, containers, named
+  volumes, credentials and SearXNG state were wiped, then rebuilt from the clean
+  `b03dee2` tree. Live portal binary `portal-b03dee2`, SHA-256
+  `2c1f7e2aa499da41420441e9051ab9b2bc8772adea9eb59f93005cb960e6c2d6`,
+  `vcs.modified=false`.
 - Six non-superuser login roles (`antifox_portal`, `antifox_web`,
-  `antifox_recon`, `antifox_windows`, `antifox_re`, `antifox_reporting`) own
-  their own database and objects. `PUBLIC` CONNECT was revoked per database, so
-  a worker cannot reach another node's database.
-- Local authentication is `scram-sha-256`. The maintenance superuser is
-  `sniffer`. Passwords are in `~/.config/antifox/pg-credentials.env` (mode 600);
-  the pre-change cluster dump is in
-  `~/.local/share/antifox-local/backups/pre-scram-20261214-173508`.
-- Verified: a wrong password is rejected; `antifox_web` connects to its own
-  database and gets "permission denied for database postgres"; all six nodes
-  return HTTP 200.
+  `antifox_recon`, `antifox_windows`, `antifox_re`, `antifox_reporting`) were
+  recreated with fresh passwords; each owns its database and objects. `PUBLIC`
+  CONNECT is revoked per database and local auth is `scram-sha-256`. A wrong
+  password is rejected, and from inside every container only its own database is
+  connectable. The maintenance superuser is `sniffer`. Passwords are in
+  `~/.config/antifox/pg-credentials.env` (mode 600).
+- Verified after redeploy: all six nodes return HTTP 200; all 46 declared
+  catalog checks resolve in all six containers; egress nftables rules are
+  present in all five workers; a worker query to SearXNG returned 24 real
+  results; containers run as UID 10001 with a read-only root filesystem,
+  `no-new-privileges` and only `CAP_NET_ADMIN` added on workers.
+- The pre-wipe backup (cluster dump, container and volume configs, systemd
+  units, credentials, release-signing key copy, SearXNG settings) is
+  `~/.local/share/antifox-backups/final-pre-wipe-20261214-180646/` with a
+  verified `SHA256SUMS`. No other backup of the wiped runtime is retained.
+- `/setup` has not been completed on the fresh databases; no administrator
+  exists yet.
 - SearXNG listens on all host interfaces (`:8080`, no auth): binding it to
   loopback breaks worker access through pasta (verified). The six AntiFox nodes
   remain loopback-only.
