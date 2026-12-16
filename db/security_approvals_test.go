@@ -57,26 +57,16 @@ func TestSecurityApprovalsAreDistinctAndAtomic(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = pg.DeleteRBACUser(u.ID) })
 		return u
 	}
 	author := makeUser("author", RBACRoleSecurityAdmin)
 	admin := makeUser("admin", RBACRoleAdmin)
 	approver := makeUser("approver", RBACRoleApprover)
 	subjectID := time.Now().UnixNano()
-	t.Cleanup(func() {
-		_, _ = pg.Exec(`DELETE FROM security_approval_votes
-			WHERE subject_kind IN ('proposal','validation_plan')
-			AND subject_id BETWEEN $1 AND $2`, subjectID, subjectID+6)
-		_, _ = pg.Exec(`DELETE FROM audit_logs
-			WHERE category='security' AND action='approval_vote'
-			AND (detail->>'subject_id')::bigint BETWEEN $1 AND $2`, subjectID, subjectID+6)
-	})
 	key := "approval-fixture-" + suffix
 	if err := pg.SetSetting(key, "draft"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM settings WHERE key=$1`, key) })
 	transition := func(tx *sql.Tx, result SecurityApprovalResult) error {
 		out, err := tx.Exec(`UPDATE settings SET value=$1 WHERE key=$2
 			AND value IN ('draft','pending_approval')`, result.Status, key)
