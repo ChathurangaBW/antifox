@@ -52,6 +52,7 @@ var RBACPermissions = map[string]string{
 	"tool:write":       "Management tools / Custom Tools",
 	"intercept:read":   "Check the intercept rules. / Approval",
 	"intercept:write":  "Regulation of interception rules / Processing and clearance",
+	"intercept:policy": "Edit interception rules and tool interception configuration",
 	"log:read":         "View Backend Log / Audit",
 	"config:read":      "View System Configuration",
 	"config:write":     "Modify System Configuration",
@@ -209,6 +210,17 @@ func (d *DB) BootstrapRBAC(adminHash string) error {
 				roles = []string{RBACRoleSecurityAdmin, RBACRoleAuditor}
 			}
 			for _, rid := range roles {
+				if _, err := tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if key == "intercept:policy" {
+			// Preserve the baseline administrator/operator editing workflow.
+			// The already-designated security admin/operator roles also retain
+			// their policy-editing ability; custom roles never receive it by default.
+			for _, rid := range []string{RBACRoleOperator, RBACRoleSecurityAdmin, RBACRoleSecurityOperator} {
 				if _, err := tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key); err != nil {
 					return err
 				}

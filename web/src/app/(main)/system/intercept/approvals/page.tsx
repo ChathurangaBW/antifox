@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { CheckIcon, ClipboardListIcon, RefreshCwIcon, ShieldAlertIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { usePermissions } from "@/hooks/use-permissions";
 import type { InterceptApprovalRow } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,8 @@ function InputPreview({ input }: { input: Record<string, unknown> }) {
 
 export default function ApprovalsPage() {
   const { t } = useTranslation();
+  const { ready: permissionsReady, has } = usePermissions();
+  const canDecide = permissionsReady && has("intercept:write");
   const [rows, setRows] = React.useState<InterceptApprovalRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [deciding, setDeciding] = React.useState<number | null>(null);
@@ -171,7 +174,7 @@ export default function ApprovalsPage() {
                       <Button
                         size="sm"
                         className="h-7 px-2 text-xs"
-                        disabled={deciding === row.id}
+                        disabled={!canDecide || deciding === row.id}
                         onClick={() => decide(row.id, "allowed")}
                       >
                         <CheckIcon className="mr-1 h-3 w-3" />
@@ -181,7 +184,7 @@ export default function ApprovalsPage() {
                         size="sm"
                         variant="destructive"
                         className="h-7 px-2 text-xs"
-                        disabled={deciding === row.id}
+                        disabled={!canDecide || deciding === row.id}
                         onClick={() => decide(row.id, "denied")}
                       >
                         <XIcon className="mr-1 h-3 w-3" />

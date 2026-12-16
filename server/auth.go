@@ -183,7 +183,9 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 				// Security APIs remain permission-gated even when legacy RBAC
 				// enforcement has been disabled for compatibility.
 				perm := permissionForRequest(r.Method, r.URL.Path)
-				if securityRoute(r.URL.Path) || perm == "security:write" || s.m.pg.GetBool("rbac.enforce", true) {
+				if securityRoute(r.URL.Path) || perm == "intercept:policy" ||
+					(strings.HasPrefix(r.URL.Path, "/api/intercept/") && perm == "intercept:write") ||
+					s.m.pg.GetBool("rbac.enforce", true) {
 					if securityRoute(r.URL.Path) && perm == "" {
 						writeErr(w, 403, "Security permission unavailable")
 						return

@@ -23,8 +23,8 @@ func TestSecurityRoutePermissions(t *testing.T) {
 		{http.MethodGet, "/api/v1/security/users", "security:admin"},
 		{http.MethodPost, "/api/v1/security/users", "security:admin"},
 		{http.MethodPost, "/api/v1/security/runtime/emergency-stop", "security:admin"},
-		{http.MethodPost, "/api/intercept/rules", "security:write"},
-		{http.MethodPut, "/api/intercept/tool-config", "security:write"},
+		{http.MethodPost, "/api/intercept/rules", "intercept:policy"},
+		{http.MethodPut, "/api/intercept/tool-config", "intercept:policy"},
 		{http.MethodPost, "/api/intercept/pending/3/decide", "intercept:write"},
 	}
 	for _, tc := range tests {
@@ -78,6 +78,7 @@ func TestSecurityPermissionsCannotBeDisabled(t *testing.T) {
 		{http.MethodGet, "/api/v1/security/users", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/security/audit/export", http.StatusForbidden},
 		{http.MethodPost, "/api/intercept/rules", http.StatusForbidden},
+		{http.MethodPost, "/api/intercept/pending/3/decide", http.StatusForbidden},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, tc.path, nil)

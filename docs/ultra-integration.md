@@ -71,6 +71,21 @@ and documentation are reviewed rather than blindly imported.
 
 ## Local evidence (unreleased branch)
 
+- R2 committee decision (Option A): `intercept:policy` is seeded for `admin`
+  and `operator` and gates interception-rule and tool-config edits. The
+  existing security admin/operator roles also retain their branch's
+  policy-editing ability; they are not legacy or unreviewed custom roles.
+  `intercept:write` independently gates individual pending decisions. Neither
+  permission is automatically granted to custom roles. The UI disables
+  actions without the matching permission. A disposable-DB integration test
+  exercises actual handlers with `rbac.enforce=false` (positive and negative
+  cases). The five locally accessible worker databases were inventoried
+  read-only: each contained the baseline four system roles, no custom roles or
+  assignments, and only admin/operator had `intercept:write`; none had
+  `security:write` before this integration. Migration and handler tests passed
+  independently on disposable schema/RBAC-data clones of all five worker
+  databases. The portal database was not available for inventory. **No live
+  database was migrated.**
 - Item 12, partial: `TestWithEnvExcludesControllerCredentials`,
   `TestExecPythonDoesNotInheritControllerCredentials`, and
   `TestStdioEnvironmentDoesNotInheritCredentials` use synthetic inherited

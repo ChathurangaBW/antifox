@@ -18,11 +18,11 @@ func TestSevenSecurityRolesPermissions(t *testing.T) {
 		}
 	}
 	want := map[string]map[string]bool{
-		RBACRoleAdmin:            {"security:read": true, "security:write": true, "security:approve": true, "security:export": true, "security:admin": true, "rbac:write": true, "task:write": true},
-		RBACRoleSecurityAdmin:    {"security:read": true, "security:write": true, "security:approve": true, "security:export": true, "task:write": true, "intercept:write": true},
-		RBACRoleSecurityOperator: {"security:read": true, "security:write": true, "task:write": true, "intercept:write": true},
+		RBACRoleAdmin:            {"security:read": true, "security:write": true, "security:approve": true, "security:export": true, "security:admin": true, "rbac:write": true, "task:write": true, "intercept:policy": true, "intercept:write": true},
+		RBACRoleSecurityAdmin:    {"security:read": true, "security:write": true, "security:approve": true, "security:export": true, "task:write": true, "intercept:write": true, "intercept:policy": true},
+		RBACRoleSecurityOperator: {"security:read": true, "security:write": true, "task:write": true, "intercept:write": true, "intercept:policy": true},
 		RBACRoleApprover:         {"security:read": true, "security:approve": true},
-		RBACRoleOperator:         {"security:read": true, "task:write": true, "intercept:write": true},
+		RBACRoleOperator:         {"security:read": true, "task:write": true, "intercept:write": true, "intercept:policy": true},
 		RBACRoleAuditor:          {"security:read": true, "security:export": true},
 		RBACRoleViewer:           {"security:read": true},
 	}
@@ -54,7 +54,7 @@ func TestSevenSecurityRolesPermissions(t *testing.T) {
 				t.Errorf("%s lacks %s", role, key)
 			}
 		}
-		for _, key := range []string{"security:write", "security:approve", "security:export", "security:admin", "rbac:write", "task:write"} {
+		for _, key := range []string{"security:write", "security:approve", "security:export", "security:admin", "rbac:write", "task:write", "intercept:write", "intercept:policy"} {
 			if actual[key] && !allowed[key] {
 				t.Errorf("%s unexpectedly has %s", role, key)
 			}

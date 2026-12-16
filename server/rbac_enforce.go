@@ -123,9 +123,9 @@ func permissionForRequest(method, fullPath string) string {
 		if strings.HasPrefix(p, "/intercept/pending/") && strings.HasSuffix(p, "/decide") {
 			return "intercept:write"
 		}
-		// Editing interception rules changes security policy. Deciding one
-		// pending tool call remains an operator action.
-		return "security:write"
+		// Policy edits are distinct from decisions about individual pending
+		// requests and from the broader security-content permission.
+		return "intercept:policy"
 	case strings.HasPrefix(p, "/knowledge"):
 		// search/categories/logs are read actions even though search is POST.
 		if p == "/knowledge/search" || p == "/knowledge/categories" || p == "/knowledge/logs" {

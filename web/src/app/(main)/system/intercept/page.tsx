@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { usePermissions } from "@/hooks/use-permissions";
 import type { InterceptRule, InterceptAction, Tool } from "@/lib/types";
 
 // ---- tool scope ----
@@ -137,6 +138,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export default function InterceptPage() {
   const { t: tr } = useTranslation();
+  const { ready: permissionsReady, has } = usePermissions();
+  const canEditPolicy = permissionsReady && has("intercept:policy");
   const [rules, setRules]     = React.useState<InterceptRule[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen]       = React.useState(false);
@@ -307,7 +310,7 @@ export default function InterceptPage() {
             <ListFilterIcon className="h-4 w-4" />
             {tr("intercept.scope")}
           </Button>
-          <Button onClick={openNew} size="sm">
+          <Button onClick={openNew} size="sm" disabled={!canEditPolicy}>
             <PlusIcon className="h-4 w-4" />
             {tr("intercept.newRule")}
           </Button>
@@ -323,7 +326,7 @@ export default function InterceptPage() {
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <ShieldAlertIcon className="h-8 w-8 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">{tr("intercept.empty")}</p>
-              <Button size="sm" variant="outline" onClick={openNew}>
+              <Button size="sm" variant="outline" onClick={openNew} disabled={!canEditPolicy}>
                 <PlusIcon className="h-4 w-4" />
                 {tr("intercept.createFirst")}
               </Button>
@@ -370,6 +373,7 @@ export default function InterceptPage() {
                     <TableCell className="text-center">
                       <Switch
                         checked={rule.enabled}
+                        disabled={!canEditPolicy}
                         onCheckedChange={() => handleToggle(rule)}
                       />
                     </TableCell>
@@ -377,12 +381,14 @@ export default function InterceptPage() {
                       <div className="flex items-center justify-end gap-0.5">
                         <Button
                           size="icon" variant="ghost" className="h-7 w-7"
+                          disabled={!canEditPolicy}
                           onClick={() => openEdit(rule)}
                         >
                           <PencilIcon className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           size="icon" variant="ghost"
+                          disabled={!canEditPolicy}
                           className="h-7 w-7 text-destructive hover:text-destructive"
                           onClick={() => handleDelete(rule.id)}
                         >
@@ -554,7 +560,7 @@ export default function InterceptPage() {
 
           <SheetFooter className="border-t px-6 py-4 flex-row justify-end gap-2">
             <Button variant="outline" onClick={() => setOpen(false)}>{tr("common.cancel")}</Button>
-            <Button onClick={handleSave} disabled={saving || !!regexErr}>
+            <Button onClick={handleSave} disabled={!canEditPolicy || saving || !!regexErr}>
               {saving ? tr("common.saving") : tr("common.save")}
             </Button>
           </SheetFooter>
@@ -588,6 +594,7 @@ export default function InterceptPage() {
                     {group.tools.map((t) => (
                       <div key={t.key} className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted/50">
                         <Switch
+                          disabled={!canEditPolicy}
                           id={`scope-${t.key}`}
                           checked={enabledTools.has(t.key)}
                           onCheckedChange={(v) => toggleTool(t.key, v)}
@@ -613,7 +620,7 @@ export default function InterceptPage() {
 
           <div className="shrink-0 border-t px-6 py-3 flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setScopeOpen(false)}>{tr("common.cancel")}</Button>
-            <Button size="sm" onClick={saveScope} disabled={scopeSaving || scopeLoading}>
+            <Button size="sm" onClick={saveScope} disabled={!canEditPolicy || scopeSaving || scopeLoading}>
               {scopeSaving ? tr("common.saving") : tr("common.save")}
             </Button>
           </div>

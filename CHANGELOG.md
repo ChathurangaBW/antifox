@@ -7,8 +7,10 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 - **Security integration (in progress):** seed seven RBAC system roles using
   AntiFox's existing accounts; reserve `/api/v1/security` for mandatory
   permission checks, even when legacy RBAC enforcement is switched off.
-  Existing interception-rule edits now require security write permission;
-  deciding an individual pending tool call remains an operator action.
+  Existing admin/operator interception-policy editing is preserved with the
+  narrow `intercept:policy` permission; deciding an individual pending tool
+  call uses the separate `intercept:write` permission. Neither is bypassed by
+  disabling legacy RBAC enforcement. Custom roles receive neither by default.
   A transactional approval-vote ledger records distinct votes and an explicit
   single-admin fallback, but no proposal or validation transition uses it yet.
   Brave/Tavily search credentials are now AES-256-GCM sealed before database
