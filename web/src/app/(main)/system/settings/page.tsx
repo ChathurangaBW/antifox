@@ -22,8 +22,10 @@ export default function SystemSettingsPage() {
   const [webSearch, setWebSearch] = React.useState(false);
   const [backend, setBackend] = React.useState("ddgs");
   const [braveKeySet, setBraveKeySet] = React.useState(false);
+  const [braveKeyUnreadable, setBraveKeyUnreadable] = React.useState(false);
   const [braveKeyInput, setBraveKeyInput] = React.useState("");
   const [tavilyKeySet, setTavilyKeySet] = React.useState(false);
+  const [tavilyKeyUnreadable, setTavilyKeyUnreadable] = React.useState(false);
   const [tavilyKeyInput, setTavilyKeyInput] = React.useState("");
   const [savingTavilyKey, setSavingTavilyKey] = React.useState(false);
   const [searxngUrlInput, setSearxngUrlInput] = React.useState("");
@@ -46,7 +48,9 @@ export default function SystemSettingsPage() {
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
     setBraveKeySet(!!s.brave_key_set);
+    setBraveKeyUnreadable(!!s.brave_key_unreadable);
     setTavilyKeySet(!!s.tavily_key_set);
+    setTavilyKeyUnreadable(!!s.tavily_key_unreadable);
     setSearxngUrlInput(s.searxng_url || "");
     setProxyInput(s.web_search_proxy || "");
     setGlobalProxy(s.global_proxy || "");
@@ -314,7 +318,7 @@ export default function SystemSettingsPage() {
             />
           </div>
 
-          {webSearch && (
+          {(webSearch || braveKeyUnreadable || tavilyKeyUnreadable) && (
             <div className="flex items-center justify-between gap-4">
               <Label className="text-sm font-normal text-muted-foreground">{t("settings.webSearch.source")}</Label>
               <Select
@@ -338,7 +342,7 @@ export default function SystemSettingsPage() {
             </div>
           )}
 
-          {webSearch && backend === "brave-free" && (
+          {(webSearch || braveKeyUnreadable) && backend === "brave-free" && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="brave-key" className="text-sm font-normal text-muted-foreground">
                 Brave Search API Key
@@ -362,6 +366,11 @@ export default function SystemSettingsPage() {
                   {t("common.save")}
                 </Button>
               </div>
+              {braveKeyUnreadable && (
+                <p role="alert" className="text-xs text-amber-500">
+                  {t("settings.webSearch.credentialUnreadable")}
+                </p>
+              )}
               {braveNeedsKey && (
                 <p className="text-xs text-amber-500">
                   {t("settings.webSearch.braveNeedsKey")}
@@ -373,7 +382,7 @@ export default function SystemSettingsPage() {
             </div>
           )}
 
-          {webSearch && backend === "tavily" && (
+          {(webSearch || tavilyKeyUnreadable) && backend === "tavily" && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="tavily-key" className="text-sm font-normal text-muted-foreground">
                 Tavily Search API Key
@@ -397,6 +406,11 @@ export default function SystemSettingsPage() {
                   {t("common.save")}
                 </Button>
               </div>
+              {tavilyKeyUnreadable && (
+                <p role="alert" className="text-xs text-amber-500">
+                  {t("settings.webSearch.credentialUnreadable")}
+                </p>
+              )}
               {webSearch && backend === "tavily" && !tavilyKeySet && (
                 <p className="text-xs text-amber-500">
                   {t("settings.webSearch.tavilyNeedsKey")}

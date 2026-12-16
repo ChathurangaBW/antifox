@@ -92,7 +92,13 @@ and documentation are reviewed rather than blindly imported.
   secrets and verify explicit proxy/MCP settings survive. Targeted tests pass
   with `-race`; `go vet` passes for the changed packages. Non-secret AWS region
   and Google project settings remain available; secret credential variables
-  are filtered. Explicit per-process configuration is still required for any
+  are filtered. Document extraction probes/execution, DOCX report
+  probes/renderer, and the update smoke-test child now filter the controller
+  environment; child-process `-race` tests verify their actual inherited
+  environment with synthetic secrets and retained region/smoke flags. **Other
+  launch paths (including tool installation, ripgrep, and Windows taskkill)
+  remain to be audited and tested; filesystem isolation remains unverified.**
+  Explicit per-process configuration is still required for any
   integration relying on controller-only `ANTIFOX_*` variables.
 - `go test ./... -count=1 -timeout 5m` passes using a disposable PostgreSQL
   database and disposable opt-out fixture. This does **not** verify live
@@ -119,6 +125,13 @@ and documentation are reviewed rather than blindly imported.
   manager restart. This does **not** establish behavior after an agent-rebuild
   failure or mixed non-search settings requests; those still need an
   end-to-end activation/recovery contract.
+- A selected provider with an unreadable sealed key now returns a non-secret
+  recovery flag in the existing settings payload. The existing settings UI
+  keeps that provider's password input visible even while search is disabled,
+  explains restoring the matching key or entering a replacement, and requires
+  a subsequent explicit re-enable. A disposable-DB handler test covers status,
+  replacement, and re-enable; frontend typecheck and i18n-key checks do not
+  substitute for a browser-driven recovery test.
 - An older binary cannot understand sealed `enc:v1:` settings. Binary-only
   rollback after sealing a provider key is **not supported**. A safe downgrade
   requires restoring a verified pre-upgrade PostgreSQL snapshot together with

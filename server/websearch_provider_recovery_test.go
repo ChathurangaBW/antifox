@@ -149,3 +149,73 @@ func TestSearchSettingsWriteFailureLeavesPreviousConfiguration(t *testing.T) {
 		t.Fatal("previous provider/key did not survive restart")
 	}
 }
+
+func TestSettingsExposeSelectedProviderRecoveryWithoutDisclosingKey(t *testing.T) {
+	if _, _, err := db.DSN(); err != nil {
+		t.Skipf("database not configured: %v", err)
+	}
+	dir := t.TempDir()
+	m, err := NewManager(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM settings WHERE key IN
+			('web_search_enabled','web_search_backend','brave_search_api_key')`)
+		_ = m.Close()
+	})
+	previous := "synthetic-original"
+	if err := m.SetWebSearch(true, "brave-free", &previous, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	other, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongKeyValue, err := other.secretBox.Seal("synthetic-hidden-credential")
+	_ = other.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.pg.SetSetting(settingBraveKey, wrongKeyValue); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := NewManager(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	s := &Server{m: restarted}
+	payload := s.settingsPayload()
+	if payload["web_search_enabled"] != false || payload["brave_key_unreadable"] != true ||
+		payload["brave_key_set"] != false || payload["web_search_backend"] != "brave-free" {
+		t.Fatalf("selected provider recovery state missing: %v", payload)
+	}
+	for _, value := range payload {
+		if text, ok := value.(string); ok && (strings.Contains(text, wrongKeyValue) ||
+			strings.Contains(text, "synthetic-hidden-credential")) {
+			t.Fatal("settings response disclosed credential material")
+		}
+	}
+	// The existing settings handler can repair the unreadable key while search
+	// remains off; only an explicit subsequent toggle enables the provider.
+	request := httptest.NewRequest(http.MethodPut, "/api/settings",
+		strings.NewReader(`{"brave_search_api_key":"synthetic-replacement"}`))
+	w := httptest.NewRecorder()
+	s.putSettings(w, request)
+	if w.Code != http.StatusOK {
+		t.Fatalf("credential replacement failed: %d %s", w.Code, w.Body.String())
+	}
+	if s.settingsPayload()["brave_key_unreadable"] != false || restarted.WebSearchOpts().Enabled {
+		t.Fatal("repair should clear unreadable status without enabling search")
+	}
+	w = httptest.NewRecorder()
+	s.putSettings(w, httptest.NewRequest(http.MethodPut, "/api/settings",
+		strings.NewReader(`{"web_search_enabled":true}`)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("explicit re-enable failed: %d %s", w.Code, w.Body.String())
+	}
+	if opts := restarted.WebSearchOpts(); !opts.Enabled || opts.BraveKey != "synthetic-replacement" {
+		t.Fatal("provider did not recover with the replacement key")
+	}
+}

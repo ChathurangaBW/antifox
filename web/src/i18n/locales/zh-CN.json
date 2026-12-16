@@ -1240,6 +1240,7 @@
       "keySetPlaceholder": "Configured (leave blank to keep)",
       "braveKeyPlaceholder": "Enter Brave API Key",
       "braveNeedsKey": "Brave selected but no key configured yet —— the search tool will not be enabled until you save a key.",
+      "credentialUnreadable": "无法解密此服务商已保存的密钥。请恢复匹配的密钥备份，或在此保存替换密钥，然后重新启用搜索。",
       "braveHint": "Free tier ~2,000 queries/month. Get a key at https://brave.com/search/api/.",
       "tavilyKeyPlaceholder": "Enter Tavily API Key (tvly-…)",
       "tavilyNeedsKey": "Tavily selected but no key configured yet —— the search tool will not be enabled until you save a key.",

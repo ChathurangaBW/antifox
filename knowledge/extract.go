@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"antifox/security/processenv"
 )
 
 // ExtractText returns the plain text of an uploaded document. Text formats are
@@ -72,6 +74,7 @@ func pythonExtract(path, script, requireMod string, raw []byte) (string, error) 
 		return "", fmt.Errorf("Not found python3(Parsing .docx/.pdf Yes python3 + python-docx / pdfplumber)")
 	}
 	cmd := exec.Command(py, "-c", script, tmp.Name())
+	cmd.Env = processenv.Inherited(os.Environ())
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
 	out, err := cmd.Output()
@@ -95,7 +98,9 @@ func findPythonWith(requireMod string) string {
 		if first == "" {
 			first = py
 		}
-		if exec.Command(py, "-c", "import "+requireMod).Run() == nil {
+		cmd := exec.Command(py, "-c", "import "+requireMod)
+		cmd.Env = processenv.Inherited(os.Environ())
+		if cmd.Run() == nil {
 			return py
 		}
 	}

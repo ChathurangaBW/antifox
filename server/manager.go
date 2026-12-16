@@ -276,6 +276,14 @@ func (m *Manager) WebSearch() (on bool, backend, braveKey, tavilyKey, proxy, sea
 	return on, backend, m.braveKey, m.tavilyKey, m.webSearchProxy, m.searxngURL
 }
 
+// WebSearchCredentialStatus reports recovery state without exposing stored
+// ciphertext or credential material to the settings UI.
+func (m *Manager) WebSearchCredentialStatus() (braveUnreadable, tavilyUnreadable bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.braveKeyUnusable, m.tavilyKeyUnusable
+}
+
 // WebSearchOpts returns the config as the agent-package struct the server pushes
 // into each agent. Disabled when off, or when a keyed backend is selected without
 // its key (so a half-configured backend never silently drops the tool at session build).

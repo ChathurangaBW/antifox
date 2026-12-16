@@ -457,6 +457,8 @@ export interface Settings {
   searxng_url?: string; // SearXNG base URL (not a secret)
   brave_key_set: boolean;
   tavily_key_set: boolean;
+  brave_key_unreadable?: boolean;
+  tavily_key_unreadable?: boolean;
   // write-only: only sent on PUT to store/clear the key.
   brave_search_api_key?: string;
   tavily_search_api_key?: string;

@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"antifox/security/processenv"
 )
 
 // Action is what Bootstrap tells main to do.
@@ -318,7 +320,7 @@ func smokeTest(bin string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "-h")
-	cmd.Env = append(os.Environ(), smokeEnv+"=1")
+	cmd.Env = append(processenv.Inherited(os.Environ()), smokeEnv+"=1")
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		return errors.New("smoke test timed out (new binary unresponsive)")

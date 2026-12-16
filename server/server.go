@@ -1928,18 +1928,21 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) settingsPayload() map[string]any {
 	on, backend, braveKey, tavilyKey, proxy, searxngURL := s.m.WebSearch()
+	braveUnreadable, tavilyUnreadable := s.m.WebSearchCredentialStatus()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
 	return map[string]any{
-		"traffic_capture":    s.m.TrafficEnabled(),
-		"web_search_enabled": on,
-		"web_search_backend": backend,
-		"brave_key_set":      strings.TrimSpace(braveKey) != "",
-		"tavily_key_set":     strings.TrimSpace(tavilyKey) != "",
-		"web_search_proxy":   proxy,                       // Independent export agent(http/https/socks5),Empty=Straight Company
-		"searxng_url":        searxngURL,                  // SearXNG base URL when that backend is selected
-		"global_proxy":       s.m.GlobalProxy(),           // Global export agents:agent Target traffic goes through it.(Do it. MITM Upstream),Empty=Straight Company
-		"python_interpreter": strings.TrimSpace(pyStored), // User/Automatically set values(Empty=Use run-time detection)
-		"workers":            s.m.Workers(),               // Co-work. agent Number(Default3);Entry into force for subsequent missions
+		"traffic_capture":       s.m.TrafficEnabled(),
+		"web_search_enabled":    on,
+		"web_search_backend":    backend,
+		"brave_key_set":         strings.TrimSpace(braveKey) != "",
+		"tavily_key_set":        strings.TrimSpace(tavilyKey) != "",
+		"brave_key_unreadable":  braveUnreadable,
+		"tavily_key_unreadable": tavilyUnreadable,
+		"web_search_proxy":      proxy,                       // Independent export agent(http/https/socks5),Empty=Straight Company
+		"searxng_url":           searxngURL,                  // SearXNG base URL when that backend is selected
+		"global_proxy":          s.m.GlobalProxy(),           // Global export agents:agent Target traffic goes through it.(Do it. MITM Upstream),Empty=Straight Company
+		"python_interpreter":    strings.TrimSpace(pyStored), // User/Automatically set values(Empty=Use run-time detection)
+		"workers":               s.m.Workers(),               // Co-work. agent Number(Default3);Entry into force for subsequent missions
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"antifox/db"
+	"antifox/security/processenv"
 )
 
 //go:embed pybuilder/report_builder.py
@@ -56,6 +57,7 @@ func GenerateDocx(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID 
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, py, builderPath, inPath, outPath)
+	cmd.Env = processenv.Inherited(os.Environ())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("python Rendering failed: %v: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -118,7 +120,9 @@ func findPython() string {
 		if first == "" {
 			first = p
 		}
-		if exec.Command(p, "-c", "import docx").Run() == nil {
+		cmd := exec.Command(p, "-c", "import docx")
+		cmd.Env = processenv.Inherited(os.Environ())
+		if cmd.Run() == nil {
 			return p
 		}
 	}
@@ -133,7 +137,9 @@ func PythonAvailable() bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return exec.CommandContext(ctx, py, "-c", "import docx").Run() == nil
+	cmd := exec.CommandContext(ctx, py, "-c", "import docx")
+	cmd.Env = processenv.Inherited(os.Environ())
+	return cmd.Run() == nil
 }
 
 func safeName(s string) string {
