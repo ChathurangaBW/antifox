@@ -24,6 +24,7 @@ import (
 
 	"antifox/db"
 	actool "antifox/engine/tool"
+	"antifox/security/processenv"
 )
 
 // KaliToolSpec describes one entry in the built-in Kali & ProjectDiscovery CLI
@@ -1457,7 +1458,9 @@ func CheckKaliToolStatus(ctx context.Context, sp KaliToolSpec, probeVersion bool
 	if probeVersion && len(sp.VersionArgs) > 0 {
 		vctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		defer cancel()
-		out, _ := exec.CommandContext(vctx, p, sp.VersionArgs...).CombinedOutput()
+		cmd := exec.CommandContext(vctx, p, sp.VersionArgs...)
+		cmd.Env = processenv.Inherited(os.Environ())
+		out, _ := cmd.CombinedOutput()
 		line := strings.TrimSpace(string(out))
 		if idx := strings.IndexByte(line, '\n'); idx >= 0 {
 			line = strings.TrimSpace(line[:idx])

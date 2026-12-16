@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"antifox/agent"
 	"antifox/db"
 )
 
@@ -217,5 +218,61 @@ func TestSettingsExposeSelectedProviderRecoveryWithoutDisclosingKey(t *testing.T
 	}
 	if opts := restarted.WebSearchOpts(); !opts.Enabled || opts.BraveKey != "synthetic-replacement" {
 		t.Fatal("provider did not recover with the replacement key")
+	}
+}
+
+func TestSearchUpdateRejectsAgentRebuildFailureBeforePersisting(t *testing.T) {
+	if _, _, err := db.DSN(); err != nil {
+		t.Skipf("database not configured: %v", err)
+	}
+	dir := t.TempDir()
+	m, err := NewManager(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM settings WHERE key IN
+			('web_search_enabled','web_search_backend','brave_search_api_key',
+			 'tavily_search_api_key','web_search_proxy')`)
+		_ = m.Close()
+	})
+	brave := "synthetic-existing-brave-key"
+	if err := m.SetWebSearch(true, "brave-free", &brave, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	stored, _, err := m.pg.GetSetting(settingBraveKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{m: m, llmOn: true, llmCfg: agent.Config{Format: "invalid-provider"}}
+	w := httptest.NewRecorder()
+	s.putSettings(w, httptest.NewRequest(http.MethodPut, "/api/settings", strings.NewReader(
+		`{"web_search_enabled":true,"web_search_backend":"tavily","tavily_search_api_key":"synthetic-new","web_search_proxy":"http://127.0.0.1:9090"}`)))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("invalid active provider was accepted: %d %s", w.Code, w.Body.String())
+	}
+	if opts := m.WebSearchOpts(); !opts.Enabled || opts.Backend != "brave-free" ||
+		opts.BraveKey != brave || opts.TavilyKey != "" || opts.Proxy != "" {
+		t.Fatal("failed agent preflight changed the active search configuration")
+	}
+	for key, want := range map[string]string{
+		settingWebSearchBackend: "brave-free", settingBraveKey: stored,
+	} {
+		if got, ok, err := m.pg.GetSetting(key); err != nil || !ok || got != want {
+			t.Fatalf("%s changed after rejected rebuild: %q %v", key, got, err)
+		}
+	}
+	for _, key := range []string{settingTavilyKey, settingWebSearchProxy} {
+		if _, ok, err := m.pg.GetSetting(key); err != nil || ok {
+			t.Fatalf("%s persisted after rejected rebuild: %v %v", key, ok, err)
+		}
+	}
+	restarted, err := NewManager(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	if opts := restarted.WebSearchOpts(); !opts.Enabled || opts.Backend != "brave-free" || opts.BraveKey != brave {
+		t.Fatal("original provider and key were unusable after restart")
 	}
 }

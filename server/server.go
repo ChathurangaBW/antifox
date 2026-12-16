@@ -1987,6 +1987,21 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "Web Search settings unavailable")
 		return
 	}
+	// applyLLM's only error path is constructing the configured provider.
+	// Validate it before persisting search changes, so an invalid active LLM
+	// configuration cannot leave new settings in PostgreSQL while old agents
+	// continue running. The later rebuild still uses the existing path.
+	if searchUpdate {
+		s.cfgMu.Lock()
+		cfg, active := s.llmCfg, s.llmOn
+		s.cfgMu.Unlock()
+		if active {
+			if _, err := cfg.NewProvider(); err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			}
+		}
+	}
 	if req.Workers != nil {
 		if err := s.m.SetWorkers(*req.Workers); err != nil {
 			writeErr(w, 400, err.Error())

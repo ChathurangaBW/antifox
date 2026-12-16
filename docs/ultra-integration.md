@@ -123,8 +123,11 @@ and documentation are reviewed rather than blindly imported.
   exercises the settings handler against a disposable PostgreSQL database:
   a rejected provider/key/proxy update returns 500, retains the active Brave
   provider and its sealed key, and preserves that usable configuration across
-  manager restart. This does **not** establish behavior after an agent-rebuild
-  failure or mixed non-search settings requests; those still need an
+  manager restart. A second disposable-DB handler test rejects an invalid
+  active LLM provider **before** persisting a search update; the prior provider
+  and sealed key survive restart. This preflight covers the known
+  `applyLLM` provider-construction error, not concurrency with other settings
+  writers or mixed non-search settings requests; those still need an
   end-to-end activation/recovery contract.
 - A selected provider with an unreadable sealed key now returns a non-secret
   recovery flag in the existing settings payload. The existing settings UI
@@ -133,6 +136,9 @@ and documentation are reviewed rather than blindly imported.
   a subsequent explicit re-enable. A disposable-DB handler test covers status,
   replacement, and re-enable; frontend typecheck and i18n-key checks do not
   substitute for a browser-driven recovery test.
+- The harmless tool-version probe also filters inherited controller secrets;
+  `TestToolVersionProbeDoesNotInheritControllerCredentials` checks its real
+  child process with `-race`. This does not qualify installation subprocesses.
 - An older binary cannot understand sealed `enc:v1:` settings. Binary-only
   rollback after sealing a provider key is **not supported**. A safe downgrade
   requires restoring a verified pre-upgrade PostgreSQL snapshot together with
