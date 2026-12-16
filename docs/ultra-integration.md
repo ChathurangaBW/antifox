@@ -90,7 +90,42 @@ and documentation are reviewed rather than blindly imported.
   `TestExecPythonDoesNotInheritControllerCredentials`, and
   `TestStdioEnvironmentDoesNotInheritCredentials` use synthetic inherited
   secrets and verify explicit proxy/MCP settings survive. Targeted tests pass
-  with `-race`; `go vet` passes for the changed packages.
+  with `-race`; `go vet` passes for the changed packages. Non-secret AWS region
+  and Google project settings remain available; secret credential variables
+  are filtered. Explicit per-process configuration is still required for any
+  integration relying on controller-only `ANTIFOX_*` variables.
 - `go test ./... -count=1 -timeout 5m` passes using a disposable PostgreSQL
   database and disposable opt-out fixture. This does **not** verify live
   six-node behavior, filesystem credential isolation, or complete parity.
+
+### Search restoration guardrails
+
+- The existing DDGS/Brave/Tavily/SearXNG search routes, agent opt-outs and
+  provider preferences remain in place. `TestSearchPreferencePrivacy` still
+  blocks all search on a database settings-read error. A **decryption** failure
+  for an unused provider now disables only that provider. Switching to the
+  affected provider requires replacing its credential; the authorized settings
+  operation can repair it, followed by a normal restart check. Related search
+  settings now commit atomically with in-memory state updated only after a
+  successful commit; a failing later field is verified to roll back earlier
+  fields. Mixed settings requests and agent-rebuild failure still need an
+  end-to-end activation/recovery contract.
+- An older binary cannot understand sealed `enc:v1:` settings. Binary-only
+  rollback after sealing a provider key is **not supported**. A safe downgrade
+  requires restoring a verified pre-upgrade PostgreSQL snapshot together with
+  the pre-upgrade application version, explicitly accepting any data written
+  after the snapshot; independently back up each node's encryption key for
+  forward recovery. On disposable PostgreSQL, a dump taken before a synthetic
+  credential was replaced by ciphertext restored that original plaintext and
+  omitted post-snapshot writes. This establishes database snapshot semantics,
+  **not** actual old-binary or production recovery. Before any deployment:
+  (1) stop writes; (2) record and approve the post-snapshot data-loss boundary;
+  (3) verify the pre-upgrade dump, key backup and artifact signatures;
+  (4) restore each node into a separate disposable database; (5) start the
+  baseline binary only against that restored copy and verify search/account
+  behavior; (6) rehearse the same sequence for each node before promotion.
+  Never point a baseline binary at a database containing `enc:v1:` values.
+- An existing invalid key prevents startup rather than being silently
+  replaced, even if search is not selected. Provision writable per-instance
+  private key storage in each deployment and test packaged startup on every
+  supported platform; the local test does not establish platform coverage.

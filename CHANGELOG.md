@@ -15,7 +15,10 @@ This project's version update summary. The format follows [Keep a Changelog](htt
   single-admin fallback, but no proposal or validation transition uses it yet.
   Brave/Tavily search credentials are now AES-256-GCM sealed before database
   persistence, using a per-instance key outside PostgreSQL; the missing/wrong
-  key disables search rather than returning ciphertext as a credential.
+  key disables the affected provider rather than returning ciphertext as a
+  credential. An unreadable *unused* provider no longer disables another
+  selected backend; an authorized credential replacement repairs it. Search
+  settings persist together or roll back together on database failure.
   Tool shell, custom Python and stdio MCP subprocesses no longer inherit
   controller database/provider credentials; other child-process paths and
   filesystem isolation remain open work.

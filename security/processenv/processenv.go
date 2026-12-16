@@ -35,12 +35,18 @@ func Sensitive(key string) bool {
 	}
 	for _, prefix := range []string{"AWS_", "AZURE_", "GOOGLE_", "GCP_"} {
 		if strings.HasPrefix(k, prefix) {
-			return true
+			// Keep non-secret deployment hints (for example AWS_REGION and
+			// GOOGLE_CLOUD_PROJECT) while excluding authentication material.
+			for _, marker := range []string{"SECRET", "TOKEN", "CREDENTIAL", "ACCESS_KEY", "PRIVATE_KEY", "PASSWORD"} {
+				if strings.Contains(k, marker) {
+					return true
+				}
+			}
 		}
 	}
 	for _, suffix := range []string{
 		"_API_KEY", "_ACCESS_KEY", "_SECRET_KEY", "_SECRET", "_TOKEN",
-		"_PASSWORD", "_CREDENTIALS", "_CREDENTIALS_FILE",
+		"_PASSWORD", "_CREDENTIALS", "_CREDENTIALS_FILE", "_TOKEN_FILE",
 	} {
 		if strings.HasSuffix(k, suffix) {
 			return true

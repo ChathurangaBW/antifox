@@ -61,6 +61,8 @@ func TestWithEnvExcludesControllerCredentials(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "synthetic-key")
 	t.Setenv("PGPASSWORD", "synthetic-password")
 	t.Setenv("HTTP_PROXY", "http://127.0.0.1:3128")
+	t.Setenv("AWS_REGION", "eu-west-1")
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "fixture-project")
 	env := withEnv([]string{"ANTIFOX_PG_DSN=override", "PGPASSWORD=override",
 		"HTTP_PROXY=http://127.0.0.1:8788", "CUSTOM_TOKEN=explicit-tool-token"})
 	for _, key := range []string{"ANTIFOX_PG_DSN", "OPENAI_API_KEY", "PGPASSWORD"} {
@@ -69,7 +71,9 @@ func TestWithEnvExcludesControllerCredentials(t *testing.T) {
 		}
 	}
 	if envValue(env, "HTTP_PROXY") != "http://127.0.0.1:8788" ||
-		envValue(env, "CUSTOM_TOKEN") != "explicit-tool-token" {
+		envValue(env, "CUSTOM_TOKEN") != "explicit-tool-token" ||
+		envValue(env, "AWS_REGION") != "eu-west-1" ||
+		envValue(env, "GOOGLE_CLOUD_PROJECT") != "fixture-project" {
 		t.Fatal("explicit tool settings were lost")
 	}
 }

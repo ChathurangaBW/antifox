@@ -28,6 +28,23 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, key
 	return err
 }
 
+// SetSettingsAtomic persists a related group of settings together. On error
+// none of the values are visible to other transactions.
+func (d *DB) SetSettingsAtomic(values map[string]string) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for key, value := range values {
+		if _, err := tx.Exec(`INSERT INTO settings(key,value) VALUES ($1,$2)
+			ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, key, value); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // GetBool returns the boolean setting, or def when unset/unparseable.
 func (d *DB) GetBool(key string, def bool) bool {
 	v, ok, err := d.GetSetting(key)

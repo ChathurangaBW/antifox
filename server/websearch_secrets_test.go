@@ -79,3 +79,25 @@ func TestWebSearchCredentialsSealedAtRest(t *testing.T) {
 		t.Fatal("legacy value was not sealed on write", err)
 	}
 }
+
+func TestManagerRefusesInvalidExistingCredentialKey(t *testing.T) {
+	if _, _, err := db.DSN(); err != nil {
+		t.Skipf("database not configured: %v", err)
+	}
+	dir := t.TempDir()
+	secrets := filepath.Join(dir, "secrets")
+	if err := os.Mkdir(secrets, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(secrets, "secret.key")
+	if err := os.WriteFile(path, []byte("invalid-key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := NewManager(dir, ""); err == nil {
+		_ = m.Close()
+		t.Fatal("startup accepted a damaged credential key")
+	}
+	if raw, err := os.ReadFile(path); err != nil || string(raw) != "invalid-key" {
+		t.Fatal("startup silently replaced the existing key", err)
+	}
+}

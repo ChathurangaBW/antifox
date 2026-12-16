@@ -73,6 +73,8 @@ type Manager struct {
 	// webSearchProxy It's an independent export agent.(http/https/socks5),With the traffic recorded MITM Proxy is irrelevant.
 	webSearchOn              bool
 	searchSettingsUnreadable bool // immutable after startup
+	braveKeyUnusable         bool // decryption failure, scoped to this provider
+	tavilyKeyUnusable        bool
 	webSearchBackend         string
 	braveKey                 string
 	tavilyKey                string
@@ -240,18 +242,18 @@ func (m *Manager) loadSearchPreferences(get func(string) (string, bool, error)) 
 	on := read(settingWebSearchOn, "true")
 	m.webSearchBackend = read(settingWebSearchBackend, defaultWebSearchBackend)
 	m.webSearchProxy = read(settingWebSearchProxy, "")
-	readSecret := func(key string) string {
+	readSecret := func(key string, unusable *bool) string {
 		stored := read(key, "")
 		plain, err := m.secretBox.Open(stored)
 		if err != nil {
-			m.searchSettingsUnreadable = true
-			log.Printf("Web Search disabled: cannot decrypt %s; restore the original secret key", key)
+			*unusable = true
+			log.Printf("Web Search provider %s unavailable: restore the original secret key or replace this credential", key)
 			return ""
 		}
 		return plain
 	}
-	m.braveKey = readSecret(settingBraveKey)
-	m.tavilyKey = readSecret(settingTavilyKey)
+	m.braveKey = readSecret(settingBraveKey, &m.braveKeyUnusable)
+	m.tavilyKey = readSecret(settingTavilyKey, &m.tavilyKeyUnusable)
 	m.searxngURL = read(settingSearxngURL, "")
 	m.webSearchOn = !m.searchSettingsUnreadable && (on == "true" || on == "1")
 }
@@ -267,7 +269,11 @@ func (m *Manager) WebSearch() (on bool, backend, braveKey, tavilyKey, proxy, sea
 	if backend == "" {
 		backend = defaultWebSearchBackend
 	}
-	return m.webSearchOn && !m.searchSettingsUnreadable, backend, m.braveKey, m.tavilyKey, m.webSearchProxy, m.searxngURL
+	on = m.webSearchOn && !m.searchSettingsUnreadable
+	if (backend == "brave-free" && m.braveKeyUnusable) || (backend == "tavily" && m.tavilyKeyUnusable) {
+		on = false
+	}
+	return on, backend, m.braveKey, m.tavilyKey, m.webSearchProxy, m.searxngURL
 }
 
 // WebSearchOpts returns the config as the agent-package struct the server pushes
@@ -312,55 +318,54 @@ func (m *Manager) SetWebSearch(on bool, backend string, braveKey, tavilyKey, pro
 	if backend == "" {
 		backend = defaultWebSearchBackend
 	}
-	if err := m.pg.SetBool(settingWebSearchOn, on); err != nil {
-		return err
-	}
-	if err := m.pg.SetSetting(settingWebSearchBackend, backend); err != nil {
-		return err
-	}
-	m.mu.Lock()
-	m.webSearchOn = on
-	m.webSearchBackend = backend
-	m.mu.Unlock()
+	settings := map[string]string{settingWebSearchOn: strconv.FormatBool(on), settingWebSearchBackend: backend}
 	if braveKey != nil {
-		if err := m.pg.SetSetting(settingBraveKey, sealedBrave); err != nil {
-			return err
-		}
-		m.mu.Lock()
-		m.braveKey = *braveKey
-		m.mu.Unlock()
+		settings[settingBraveKey] = sealedBrave
 	}
 	if tavilyKey != nil {
-		if err := m.pg.SetSetting(settingTavilyKey, sealedTavily); err != nil {
-			return err
-		}
-		m.mu.Lock()
-		m.tavilyKey = *tavilyKey
-		m.mu.Unlock()
+		settings[settingTavilyKey] = sealedTavily
 	}
+	var cleanedProxy, cleanedURL string
 	if proxy != nil {
-		p := strings.TrimSpace(*proxy)
-		if err := m.pg.SetSetting(settingWebSearchProxy, p); err != nil {
-			return err
-		}
-		m.mu.Lock()
-		m.webSearchProxy = p
-		m.mu.Unlock()
+		cleanedProxy = strings.TrimSpace(*proxy)
+		settings[settingWebSearchProxy] = cleanedProxy
 	}
 	if searxngURL != nil {
-		u := strings.TrimSpace(*searxngURL)
-		if u != "" {
-			parsed, err := url.Parse(u)
+		cleanedURL = strings.TrimSpace(*searxngURL)
+		if cleanedURL != "" {
+			parsed, err := url.Parse(cleanedURL)
 			if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 				return fmt.Errorf("SearXNG URL must be an http(s) URL")
 			}
 		}
-		if err := m.pg.SetSetting(settingSearxngURL, u); err != nil {
-			return err
-		}
-		m.mu.Lock()
-		m.searxngURL = u
-		m.mu.Unlock()
+		settings[settingSearxngURL] = cleanedURL
+	}
+	// Keep the persisted and in-memory configuration on the same side of the
+	// transaction. Serialize concurrent settings updates on this manager.
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if on && ((backend == "brave-free" && m.braveKeyUnusable && (braveKey == nil || *braveKey == "")) ||
+		(backend == "tavily" && m.tavilyKeyUnusable && (tavilyKey == nil || *tavilyKey == ""))) {
+		return fmt.Errorf("selected web-search provider credential is unreadable; replace it or disable that provider")
+	}
+	if err := m.pg.SetSettingsAtomic(settings); err != nil {
+		return err
+	}
+	m.webSearchOn = on
+	m.webSearchBackend = backend
+	if braveKey != nil {
+		m.braveKey = *braveKey
+		m.braveKeyUnusable = false
+	}
+	if tavilyKey != nil {
+		m.tavilyKey = *tavilyKey
+		m.tavilyKeyUnusable = false
+	}
+	if proxy != nil {
+		m.webSearchProxy = cleanedProxy
+	}
+	if searxngURL != nil {
+		m.searxngURL = cleanedURL
 	}
 	return nil
 }
