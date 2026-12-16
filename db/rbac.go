@@ -12,10 +12,13 @@ import (
 // Multiple Users RBAC Data LayerAntiFox Platform Permissions, based on PostgreSQL + Modular design).
 
 const (
-	RBACRoleAdmin    = "admin"
-	RBACRoleOperator = "operator"
-	RBACRoleAuditor  = "auditor"
-	RBACRoleViewer   = "viewer"
+	RBACRoleAdmin            = "admin"
+	RBACRoleSecurityAdmin    = "security_admin"
+	RBACRoleSecurityOperator = "security_operator"
+	RBACRoleApprover         = "approver"
+	RBACRoleOperator         = "operator"
+	RBACRoleAuditor          = "auditor"
+	RBACRoleViewer           = "viewer"
 
 	RBACScopeAll      = "all"
 	RBACScopeAssigned = "assigned"
@@ -60,6 +63,11 @@ var RBACPermissions = map[string]string{
 	"report:delete":    "Delete Report / Template",
 	"rbac:read":        "View Users / Role / Permissions",
 	"rbac:write":       "Manage Users / Role / Permissions",
+	"security:read":    "View security policy, intelligence and decisions",
+	"security:write":   "Manage security content and validation plans",
+	"security:approve": "Approve security changes and releases",
+	"security:export":  "Export security audit records",
+	"security:admin":   "Manage security accounts and emergency stop",
 }
 
 // RBACUser Platform account.
@@ -119,7 +127,7 @@ func (d *DB) RBACNeedsBootstrap() (bool, error) {
 	return n == 0, nil
 }
 
-// BootstrapRBAC List of permissions to sow in places like this + 4 System role + Authorization;
+// BootstrapRBAC seeds the seven system roles and their permissions.
 // If no user and upload adminHash,Use it to build the interior. admin Account number (transfer from old single user password).
 func (d *DB) BootstrapRBAC(adminHash string) error {
 	now := time.Now()
@@ -160,6 +168,9 @@ func (d *DB) BootstrapRBAC(adminHash string) error {
 	// System Role
 	sysRoles := []RBACRole{
 		{ID: RBACRoleAdmin, Name: "Administrator", Description: "Global Management Permissions", Scope: RBACScopeAll, IsSystem: true},
+		{ID: RBACRoleSecurityAdmin, Name: "Security Administrator", Description: "Manage and approve security policy and validation", Scope: RBACScopeAll, IsSystem: true},
+		{ID: RBACRoleSecurityOperator, Name: "Security Operator", Description: "Manage security content without approval rights", Scope: RBACScopeAssigned, IsSystem: true},
+		{ID: RBACRoleApprover, Name: "Approver", Description: "Review and approve security changes without editing them", Scope: RBACScopeAssigned, IsSystem: true},
 		{ID: RBACRoleOperator, Name: "Operator", Description: "The day-to-day secure workflow is performed and accounts and core configuration cannot be managed", Scope: RBACScopeAssigned, IsSystem: true},
 		{ID: RBACRoleAuditor, Name: "Auditor", Description: "Read-only audit, monitoring and assets", Scope: RBACScopeAll, IsSystem: true},
 		{ID: RBACRoleViewer, Name: "Read-only users", Description: "Read-only view of authorized resources", Scope: RBACScopeAssigned, IsSystem: true},
@@ -174,8 +185,9 @@ func (d *DB) BootstrapRBAC(adminHash string) error {
 	}
 
 	// System role authorization: definitive reconstruction
-	if _, err := tx.Exec(`DELETE FROM rbac_role_permissions WHERE role_id IN ($1,$2,$3,$4)`,
-		RBACRoleAdmin, RBACRoleOperator, RBACRoleAuditor, RBACRoleViewer); err != nil {
+	if _, err := tx.Exec(`DELETE FROM rbac_role_permissions WHERE role_id IN ($1,$2,$3,$4,$5,$6,$7)`,
+		RBACRoleAdmin, RBACRoleSecurityAdmin, RBACRoleSecurityOperator, RBACRoleApprover,
+		RBACRoleOperator, RBACRoleAuditor, RBACRoleViewer); err != nil {
 		return err
 	}
 	for key := range RBACPermissions {
@@ -183,25 +195,53 @@ func (d *DB) BootstrapRBAC(adminHash string) error {
 		if _, err := tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, RBACRoleAdmin, key); err != nil {
 			return err
 		}
+		if strings.HasPrefix(key, "security:") {
+			var roles []string
+			switch key {
+			case "security:read":
+				roles = []string{RBACRoleSecurityAdmin, RBACRoleSecurityOperator, RBACRoleApprover,
+					RBACRoleOperator, RBACRoleAuditor, RBACRoleViewer}
+			case "security:write":
+				roles = []string{RBACRoleSecurityAdmin, RBACRoleSecurityOperator}
+			case "security:approve":
+				roles = []string{RBACRoleSecurityAdmin, RBACRoleApprover}
+			case "security:export":
+				roles = []string{RBACRoleSecurityAdmin, RBACRoleAuditor}
+			}
+			for _, rid := range roles {
+				if _, err := tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		isRead := strings.HasSuffix(key, ":read")
 		switch {
 		case key == "auth:self":
-			for _, rid := range []string{RBACRoleOperator, RBACRoleAuditor, RBACRoleViewer} {
-				tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key) //nolint:errcheck
+			for _, rid := range []string{RBACRoleSecurityAdmin, RBACRoleSecurityOperator, RBACRoleApprover,
+				RBACRoleOperator, RBACRoleAuditor, RBACRoleViewer} {
+				if _, err := tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key); err != nil {
+					return err
+				}
 			}
 		case isRead:
-			// All :read Here. operator/auditor/viewer —— Read-only/Operator Role [See] All Pages
-			// (Include reporting management / Log·Audit / System Configuration / User Management / LLM),Just can't operate.
-			// (Here. case Down there. rbac/config/llm Before, so those modules... read Here too.
-			for _, rid := range []string{RBACRoleOperator, RBACRoleAuditor, RBACRoleViewer} {
-				tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key) //nolint:errcheck
+			// All system roles can read existing modules; mutations are assigned below.
+			for _, rid := range []string{RBACRoleSecurityAdmin, RBACRoleSecurityOperator, RBACRoleApprover,
+				RBACRoleOperator, RBACRoleAuditor, RBACRoleViewer} {
+				if _, err := tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key); err != nil {
+					return err
+				}
 			}
 		case strings.HasPrefix(key, "rbac:"), strings.HasPrefix(key, "config:"), strings.HasPrefix(key, "llm:"):
-			// Platform management categoryrbac/config/llm)Writing/Delete: Only admin(This post is part of our special coverage Syria Protests 2011.operator I don't think so.
-			// Manage Account / Core Configuration / LLM. Here. read It's already up there. isRead It's a hit. It's only written here./Delete → I don't give anything. admin Role.
+			// Account and core configuration management remain admin-only.
 		default:
-			// Functional Case/Delete: Here operator(+ admin)
-			tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, RBACRoleOperator, key) //nolint:errcheck
+			// Security admins/operators may perform normal operations, but an
+			// approver may only vote on security changes, never create them.
+			for _, rid := range []string{RBACRoleOperator, RBACRoleSecurityAdmin, RBACRoleSecurityOperator} {
+				if _, err := tx.Exec(`INSERT INTO rbac_role_permissions(role_id,permission_key) VALUES ($1,$2) ON CONFLICT DO NOTHING`, rid, key); err != nil {
+					return err
+				}
+			}
 		}
 	}
 

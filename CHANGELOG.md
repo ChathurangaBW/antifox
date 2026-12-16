@@ -2,6 +2,19 @@
 
 This project's version update summary. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [SemVer](https://semver.org/).
 
+## Unreleased
+
+- **Security integration (in progress):** seed seven RBAC system roles using
+  AntiFox's existing accounts; reserve `/api/v1/security` for mandatory
+  permission checks, even when legacy RBAC enforcement is switched off.
+  Existing interception-rule edits now require security write permission;
+  deciding an individual pending tool call remains an operator action.
+  Brave/Tavily search credentials are now AES-256-GCM sealed before database
+  persistence, using a per-instance key outside PostgreSQL; the missing/wrong
+  key disables search rather than returning ciphertext as a credential.
+  Two-person approvals and the other ARTEX-Ultra capabilities are not yet
+  implemented. See `docs/ultra-integration.md` for the 30-point ledger.
+
 ## v2.1.37
 
 - **Security:** each node uses its own non-superuser PostgreSQL role and owns only its database. `PUBLIC` CONNECT is revoked per database and local authentication is `scram-sha-256`, so a compromised worker cannot connect to another node's database. Credentials are kept outside the repository.

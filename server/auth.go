@@ -180,9 +180,15 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 					}
 				}
 				r = r.WithContext(context.WithValue(r.Context(), accessCtxKey, acc))
-				// Permission to enforce interception. Safety valves: unmagnified routers released;admin(Full powers)Never stop; switch rbac.enforce Default true.
-				if s.m.pg.GetBool("rbac.enforce", true) {
-					if perm := permissionForRequest(r.Method, r.URL.Path); perm != "" && !acc.Permissions[perm] {
+				// Security APIs remain permission-gated even when legacy RBAC
+				// enforcement has been disabled for compatibility.
+				perm := permissionForRequest(r.Method, r.URL.Path)
+				if securityRoute(r.URL.Path) || perm == "security:write" || s.m.pg.GetBool("rbac.enforce", true) {
+					if securityRoute(r.URL.Path) && perm == "" {
+						writeErr(w, 403, "Security permission unavailable")
+						return
+					}
+					if perm != "" && !acc.Permissions[perm] {
 						writeErr(w, 403, "Insufficient permission:"+perm)
 						return
 					}

@@ -19,6 +19,7 @@ import (
 	"antifox/enrich"
 	"antifox/guard"
 	"antifox/intercept"
+	"antifox/security/secretbox"
 	"antifox/traffic"
 )
 
@@ -62,6 +63,7 @@ type Manager struct {
 	traffic     *traffic.Traffic       // process-wide recording proxy (may be nil)
 	enrich      *enrich.Engine         // engine-side asset auto-completion (DNS/HTTP)
 	interceptor *intercept.Interceptor // user-configured tool-call interception rules
+	secretBox   *secretbox.Box         // per-instance key; never stored in PostgreSQL
 
 	mu        sync.RWMutex
 	tasks     map[string]*Task
@@ -145,7 +147,12 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg)}
+	box, err := secretbox.LoadOrCreate(filepath.Join(dir, "secrets"))
+	if err != nil {
+		_ = pg.Close()
+		return nil, fmt.Errorf("load credential key: %w", err)
+	}
+	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg), secretBox: box}
 	if proxyAddr != "" {
 		tr, err := traffic.Open(filepath.Join(dir, "traffic"), proxyAddr)
 		if err != nil {
@@ -233,8 +240,18 @@ func (m *Manager) loadSearchPreferences(get func(string) (string, bool, error)) 
 	on := read(settingWebSearchOn, "true")
 	m.webSearchBackend = read(settingWebSearchBackend, defaultWebSearchBackend)
 	m.webSearchProxy = read(settingWebSearchProxy, "")
-	m.braveKey = read(settingBraveKey, "")
-	m.tavilyKey = read(settingTavilyKey, "")
+	readSecret := func(key string) string {
+		stored := read(key, "")
+		plain, err := m.secretBox.Open(stored)
+		if err != nil {
+			m.searchSettingsUnreadable = true
+			log.Printf("Web Search disabled: cannot decrypt %s; restore the original secret key", key)
+			return ""
+		}
+		return plain
+	}
+	m.braveKey = readSecret(settingBraveKey)
+	m.tavilyKey = readSecret(settingTavilyKey)
 	m.searxngURL = read(settingSearxngURL, "")
 	m.webSearchOn = !m.searchSettingsUnreadable && (on == "true" || on == "1")
 }
@@ -275,6 +292,22 @@ func (m *Manager) WebSearchOpts() agent.WebSearchOpts {
 // key/proxy; pass a pointer to "" to clear). Callers must rebuild agents (applyLLM)
 // afterwards so the settings take effect.
 func (m *Manager) SetWebSearch(on bool, backend string, braveKey, tavilyKey, proxy, searxngURL *string) error {
+	// Seal before changing any settings or the active configuration. A missing
+	// key must not leave the search provider half-updated.
+	var sealedBrave, sealedTavily string
+	var err error
+	if braveKey != nil {
+		sealedBrave, err = m.secretBox.Seal(*braveKey)
+		if err != nil {
+			return err
+		}
+	}
+	if tavilyKey != nil {
+		sealedTavily, err = m.secretBox.Seal(*tavilyKey)
+		if err != nil {
+			return err
+		}
+	}
 	backend = strings.TrimSpace(backend)
 	if backend == "" {
 		backend = defaultWebSearchBackend
@@ -290,7 +323,7 @@ func (m *Manager) SetWebSearch(on bool, backend string, braveKey, tavilyKey, pro
 	m.webSearchBackend = backend
 	m.mu.Unlock()
 	if braveKey != nil {
-		if err := m.pg.SetSetting(settingBraveKey, *braveKey); err != nil {
+		if err := m.pg.SetSetting(settingBraveKey, sealedBrave); err != nil {
 			return err
 		}
 		m.mu.Lock()
@@ -298,7 +331,7 @@ func (m *Manager) SetWebSearch(on bool, backend string, braveKey, tavilyKey, pro
 		m.mu.Unlock()
 	}
 	if tavilyKey != nil {
-		if err := m.pg.SetSetting(settingTavilyKey, *tavilyKey); err != nil {
+		if err := m.pg.SetSetting(settingTavilyKey, sealedTavily); err != nil {
 			return err
 		}
 		m.mu.Lock()

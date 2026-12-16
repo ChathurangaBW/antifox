@@ -1,0 +1,66 @@
+# ARTEX-Ultra defensive integration ledger
+
+Baseline: AntiFox `dc8acd3` (`v2.1.37` plus deployment documentation) and
+ARTEX-Ultra `e71b3b3cc66435c99a406b46b704ac3c57145401`, specifically the
+30 entries under “What Ultra adds” in that commit's README.
+
+This is a progress ledger, **not a claim of feature parity**. A point is
+complete only after its implementation, negative and positive tests, UI/API
+behavior where applicable, and six-instance deployment verification are
+recorded. The upstream repository has no published Ultra release. Its own
+README reports incomplete aggregate-suite and Docker validation, so source
+and documentation are reviewed rather than blindly imported.
+
+| # | Capability | AntiFox integration | Status |
+|---|---|---|---|
+| 1 | Governed threat-intelligence hub | `db/schema.sql`, new intelligence store and server API | Not started |
+| 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | Not started |
+| 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | Not started |
+| 4 | Indicator tags affect verdicts | Intelligence store and `guard/` | Not started |
+| 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. Wrong/missing key disables search. Feed credentials are not yet present. |
+| 6 | Sigma/YARA/Suricata intake | New parser-only quarantine path | Not started |
+| 7 | STIX 2.1 intake | New object-level quarantine path | Not started |
+| 8 | IOC normalization | New intelligence store | Not started |
+| 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
+| 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
+| 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
+| 12 | Credential isolation | Startup configuration and every child-process path | Not started |
+| 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
+| 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
+| 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
+| 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | Not started |
+| 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
+| 18 | Host-escape signals | Guard risk assessment | Not started |
+| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, approval state transitions | **In progress:** seven system roles and mandatory security-route permissions are implemented and tested on an isolated DB. Two-person proposal/validation approval is **not implemented**; this point is not complete. |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | Not started |
+| 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
+| 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
+| 23 | Honeypot assessment | Asset evidence and guard | Not started |
+| 24 | Local-model gateway presets | `server/llmpool.go`, LLM settings UI | Not started |
+| 25 | Adversarial safety lab | New harmless fixtures against the real guard | Not started |
+| 26 | Approved detection validation | New plans and measured results | Not started |
+| 27 | CSV/JSONL/Syslog connectors and stop conditions | New bounded validation parser | Not started |
+| 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | Not started |
+| 29 | Regression gate and signed version diff | Lab, validation and immutable release payloads | Not started |
+| 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | Not started |
+
+## Acceptance constraints
+
+- Retain AntiFox's existing RBAC accounts, independent six databases,
+  per-node non-superuser credentials, activity redaction, release-signing
+  authority, worker images and skill exclusions; do not add a second account
+  database or reintroduce the removed scanner-evidence importer/UI/API.
+- `security:approve` alone does **not** authorize approval of an author's own
+  proposal or validation plan once a second approver-capable account exists.
+  Approvals must be distinct, transactional, actor-attributed and tested on
+  the actual state transition. The single-admin fallback must be explicit.
+- “Global” emergency stop, signed-policy enforcement and audit evidence must
+  reach all six instances. A portal-only implementation cannot be counted.
+- Strict no-network sandbox mode cannot be represented as working networked
+  worker isolation; unavailable isolation must fail closed, not fall back.
+- Functional execution, successful search, import/approval transitions and
+  actual cross-node propagation require their own evidence. Registration,
+  binary resolution and HTTP 200 alone do not establish these outcomes.
+- No upgrade is released or deployed until all 30 rows are complete and the
+  isolated full test suite, migrations/rollback, privacy, UI, six-node
+  acceptance and signature verification pass.

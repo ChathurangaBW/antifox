@@ -56,10 +56,34 @@ func crudPerm(method, module string) string {
 	}
 }
 
-// permissionForRequest Permission to return the request; return "" indicates that the map is unmapped.
+// securityRoute identifies the reserved API namespace. It must never inherit
+// the legacy "unmapped route is allowed" or optional-RBAC behavior.
+func securityRoute(fullPath string) bool {
+	return fullPath == "/api/v1/security" || strings.HasPrefix(fullPath, "/api/v1/security/")
+}
+
+// permissionForRequest returns the required permission. Empty means that the
+// legacy route is unmapped; security routes are always explicitly mapped.
 func permissionForRequest(method, fullPath string) string {
 	p := strings.TrimPrefix(fullPath, "/api")
 	switch {
+	case securityRoute(fullPath):
+		route := strings.TrimPrefix(fullPath, "/api/v1/security")
+		switch {
+		case route == "/users" || strings.HasPrefix(route, "/users/"),
+			strings.HasSuffix(route, "/emergency-stop"):
+			return "security:admin"
+		case route == "/audit/export":
+			return "security:export"
+		case method == http.MethodGet || method == http.MethodHead:
+			return "security:read"
+		case strings.HasSuffix(route, "/approve"), strings.HasSuffix(route, "/reject"),
+			strings.Contains(route, "/releases"), strings.Contains(route, "/release-key"),
+			strings.HasSuffix(route, "/gate"):
+			return "security:approve"
+		default:
+			return "security:write"
+		}
 	case p == "/rbac/me":
 		return "auth:self"
 	case strings.HasPrefix(p, "/rbac"):
@@ -93,7 +117,15 @@ func permissionForRequest(method, fullPath string) string {
 	case strings.HasPrefix(p, "/tools"):
 		return crudPerm(method, "tool")
 	case strings.HasPrefix(p, "/intercept"):
-		return crudPerm(method, "intercept")
+		if method == http.MethodGet || method == http.MethodHead {
+			return "intercept:read"
+		}
+		if strings.HasPrefix(p, "/intercept/pending/") && strings.HasSuffix(p, "/decide") {
+			return "intercept:write"
+		}
+		// Editing interception rules changes security policy. Deciding one
+		// pending tool call remains an operator action.
+		return "security:write"
 	case strings.HasPrefix(p, "/knowledge"):
 		// search/categories/logs are read actions even though search is POST.
 		if p == "/knowledge/search" || p == "/knowledge/categories" || p == "/knowledge/logs" {
