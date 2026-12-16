@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"antifox/security/processenv"
 )
 
 // Background task execution.
@@ -150,9 +152,10 @@ var nonInteractiveEnv = []string{
 
 // withEnv builds the child environment, in precedence order:
 //
-//	process environment  <  nonInteractiveEnv defaults  <  the host's extra vars
+//	filtered process environment  <  nonInteractiveEnv defaults  <  tool extras
 //
-// Each layer is applied by DROPPING the earlier entry for that key rather than
+// Controller credentials are omitted even if included in extras. Each layer
+// is applied by DROPPING the earlier entry for that key rather than
 // appending a duplicate, so the slice is correct on its own terms wherever it is
 // inspected, not only after os/exec's last-wins dedup.
 //
@@ -173,7 +176,7 @@ func withEnv(extra []string) []string {
 			drop[k] = true
 		}
 	}
-	base := os.Environ()
+	base := processenv.Inherited(os.Environ())
 	out := make([]string, 0, len(base)+len(nonInteractiveEnv)+len(extra))
 	for _, kv := range base {
 		if k := envKey(kv); k != "" && drop[k] {
@@ -187,7 +190,12 @@ func withEnv(extra []string) []string {
 		}
 		out = append(out, kv)
 	}
-	return append(out, extra...)
+	for _, kv := range extra {
+		if k := envKey(kv); k != "" && !processenv.ControllerSecret(k) {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // envKey extracts the KEY of a "KEY=value" entry ("" when malformed).

@@ -24,7 +24,7 @@ and documentation are reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
-| 12 | Credential isolation | Startup configuration and every child-process path | Not started |
+| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python and stdio MCP environments; explicit tool/MCP settings remain available. Other subprocess launch paths and filesystem access to controller secrets have not been isolated or verified, so this point is not complete. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
@@ -68,3 +68,14 @@ and documentation are reviewed rather than blindly imported.
 - No upgrade is released or deployed until all 30 rows are complete and the
   isolated full test suite, migrations/rollback, privacy, UI, six-node
   acceptance and signature verification pass.
+
+## Local evidence (unreleased branch)
+
+- Item 12, partial: `TestWithEnvExcludesControllerCredentials`,
+  `TestExecPythonDoesNotInheritControllerCredentials`, and
+  `TestStdioEnvironmentDoesNotInheritCredentials` use synthetic inherited
+  secrets and verify explicit proxy/MCP settings survive. Targeted tests pass
+  with `-race`; `go vet` passes for the changed packages.
+- `go test ./... -count=1 -timeout 5m` passes using a disposable PostgreSQL
+  database and disposable opt-out fixture. This does **not** verify live
+  six-node behavior, filesystem credential isolation, or complete parity.

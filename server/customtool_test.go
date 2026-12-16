@@ -107,6 +107,29 @@ print("port=" + str(a["port"]))
 	}
 }
 
+func TestExecPythonDoesNotInheritControllerCredentials(t *testing.T) {
+	interp, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 unavailable")
+	}
+	t.Setenv("ANTIFOX_PG_DSN", "synthetic-dsn")
+	t.Setenv("OPENAI_API_KEY", "synthetic-key")
+	t.Setenv("PGPASSWORD", "synthetic-password")
+	code := `import os
+assert all(k not in os.environ for k in ("ANTIFOX_PG_DSN","OPENAI_API_KEY","PGPASSWORD"))
+assert os.getenv("HTTP_PROXY")=="http://127.0.0.1:8788"
+assert os.getenv("TOOL_MESSAGE")=="fixture"
+print("isolated")
+`
+	out, err := execPython(context.Background(), interp, "private", code,
+		map[string]any{"message": "fixture"}, t.TempDir(),
+		[]string{"ANTIFOX_PG_DSN=override", "HTTP_PROXY=http://127.0.0.1:8788"},
+		10*time.Second)
+	if err != nil || strings.TrimSpace(out) != "isolated" {
+		t.Fatalf("controller credentials leaked or tool config lost: %q, %v", out, err)
+	}
+}
+
 // TestRunHTTPTool functionally exercises the http executor against a local server:
 // method/url/header/body templates are rendered from params, the request is sent,
 // and the response status+body are returned. No recording proxy → s.m untouched.

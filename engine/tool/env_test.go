@@ -55,3 +55,21 @@ func TestWithEnvNonInteractiveDefaults(t *testing.T) {
 		t.Fatalf("duplicate PAGER entries: %d", n)
 	}
 }
+
+func TestWithEnvExcludesControllerCredentials(t *testing.T) {
+	t.Setenv("ANTIFOX_PG_DSN", "synthetic-dsn")
+	t.Setenv("OPENAI_API_KEY", "synthetic-key")
+	t.Setenv("PGPASSWORD", "synthetic-password")
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:3128")
+	env := withEnv([]string{"ANTIFOX_PG_DSN=override", "PGPASSWORD=override",
+		"HTTP_PROXY=http://127.0.0.1:8788", "CUSTOM_TOKEN=explicit-tool-token"})
+	for _, key := range []string{"ANTIFOX_PG_DSN", "OPENAI_API_KEY", "PGPASSWORD"} {
+		if countKey(env, key) != 0 {
+			t.Errorf("%s leaked to tool environment", key)
+		}
+	}
+	if envValue(env, "HTTP_PROXY") != "http://127.0.0.1:8788" ||
+		envValue(env, "CUSTOM_TOKEN") != "explicit-tool-token" {
+		t.Fatal("explicit tool settings were lost")
+	}
+}

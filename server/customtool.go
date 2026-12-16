@@ -20,6 +20,7 @@ import (
 	"antifox/db"
 	"antifox/engine/permission"
 	actool "antifox/engine/tool"
+	"antifox/security/processenv"
 )
 
 // This document implements a custom tool (docs/Custom Tool Design.md). system=false marks the tools row
@@ -417,7 +418,15 @@ func execPython(ctx context.Context, interp, key, code string, params map[string
 	defer cancel()
 	c := exec.CommandContext(runCtx, interp, tmp)
 	c.Dir = workDir
-	c.Env = append(os.Environ(), sessionEnv...) // Session Proxy env
+	// Do not expose the controller's database/provider credentials to
+	// user-defined Python; keep explicitly provided session proxy settings.
+	c.Env = processenv.Inherited(os.Environ())
+	for _, entry := range sessionEnv {
+		name, _, ok := strings.Cut(entry, "=")
+		if ok && name != "" && !processenv.ControllerSecret(name) {
+			c.Env = append(c.Env, entry)
+		}
+	}
 	var parameterEnv []string
 	for k, v := range params { // Sample parameter mirroring TOOL_<NAME>
 		if sv, ok := scalarStr(v); ok {

@@ -14,6 +14,9 @@ This project's version update summary. The format follows [Keep a Changelog](htt
   Brave/Tavily search credentials are now AES-256-GCM sealed before database
   persistence, using a per-instance key outside PostgreSQL; the missing/wrong
   key disables search rather than returning ciphertext as a credential.
+  Tool shell, custom Python and stdio MCP subprocesses no longer inherit
+  controller database/provider credentials; other child-process paths and
+  filesystem isolation remain open work.
   Two-person approvals and the other ARTEX-Ultra capabilities are not yet
   implemented. See `docs/ultra-integration.md` for the 30-point ledger.
 

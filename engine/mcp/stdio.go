@@ -5,8 +5,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 
 	"antifox/engine/tool"
+	"antifox/security/processenv"
 )
 
 // stdioCloser shuts down a spawned MCP server process and its pipes.
@@ -29,13 +31,14 @@ func (s *stdioCloser) Close() error {
 // NewStdioClient spawns an MCP server as a subprocess, performs the handshake,
 // and returns a connected Client (FR-10.1). Call Close to terminate it.
 //
-// env holds extra environment variables (e.g. API tokens an MCP server needs)
-// applied on top of the parent process environment; pass nil for none.
+// env holds explicit per-server variables (e.g. an MCP-specific token). The
+// inherited parent environment is filtered; controller-only credentials are
+// never forwarded, even when present in env. Pass nil for no extras.
 func NewStdioClient(ctx context.Context, server, command string, env map[string]string, args ...string) (*Client, error) {
 	cmd := exec.Command(command, args...)
-	if len(env) > 0 {
-		cmd.Env = os.Environ()
-		for k, v := range env {
+	cmd.Env = processenv.Inherited(os.Environ())
+	for k, v := range env {
+		if k != "" && !processenv.ControllerSecret(k) && !strings.ContainsAny(k, "=\x00") && !strings.ContainsRune(v, 0) {
 			cmd.Env = append(cmd.Env, k+"="+v)
 		}
 	}
