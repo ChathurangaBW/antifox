@@ -658,6 +658,22 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_id ON audit_logs(id DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_cat ON audit_logs(category, action);
 
+-- Security approvals share one vote ledger across validation plans and
+-- evolution proposals. Subject state transitions must use this ledger in the
+-- same transaction; an approval vote alone never activates a rule or release.
+CREATE TABLE IF NOT EXISTS security_approval_votes (
+    subject_kind TEXT NOT NULL CHECK (subject_kind IN ('proposal', 'validation_plan')),
+    subject_id BIGINT NOT NULL CHECK (subject_id > 0),
+    author_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('approve', 'reject')),
+    approval_mode TEXT NOT NULL CHECK (approval_mode IN ('single_admin', 'two_person')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (subject_kind, subject_id, actor_id)
+);
+CREATE INDEX IF NOT EXISTS idx_security_approval_subject
+    ON security_approval_votes(subject_kind, subject_id, created_at);
+
 -- §P Finding completion: AI-generated or manually edited structured finding data, covering the payload of the original finding node above (the node itself is not modified).
 -- Here. exploration Nodes id is the norm key; the report is shared with the discovery page.source: ai | manual.
 CREATE TABLE IF NOT EXISTS finding_enrichment (

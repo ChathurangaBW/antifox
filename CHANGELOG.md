@@ -9,6 +9,8 @@ This project's version update summary. The format follows [Keep a Changelog](htt
   permission checks, even when legacy RBAC enforcement is switched off.
   Existing interception-rule edits now require security write permission;
   deciding an individual pending tool call remains an operator action.
+  A transactional approval-vote ledger records distinct votes and an explicit
+  single-admin fallback, but no proposal or validation transition uses it yet.
   Brave/Tavily search credentials are now AES-256-GCM sealed before database
   persistence, using a per-instance key outside PostgreSQL; the missing/wrong
   key disables search rather than returning ciphertext as a credential.

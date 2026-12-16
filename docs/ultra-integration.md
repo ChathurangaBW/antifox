@@ -31,7 +31,7 @@ and documentation are reviewed rather than blindly imported.
 | 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | Not started |
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
-| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, approval state transitions | **In progress:** seven system roles and mandatory security-route permissions are implemented and tested on an isolated DB. Two-person proposal/validation approval is **not implemented**; this point is not complete. |
+| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and mandatory security-route permissions are tested; a transactional, actor-checked vote ledger handles distinct approvers, concurrent votes, rejection and explicit single-admin mode. Proposal/validation endpoints and state transitions are **not implemented**, so this point is not complete. |
 | 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | Not started |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
@@ -50,6 +50,10 @@ and documentation are reviewed rather than blindly imported.
   per-node non-superuser credentials, activity redaction, release-signing
   authority, worker images and skill exclusions; do not add a second account
   database or reintroduce the removed scanner-evidence importer/UI/API.
+- Each instance's `data/secrets/secret.key` is required to decrypt its sealed
+  search keys. Back it up separately with mode 0600; a database restore without
+  its matching key must disable the affected provider, never regenerate usable
+  plaintext or silently fall back to another destination.
 - `security:approve` alone does **not** authorize approval of an author's own
   proposal or validation plan once a second approver-capable account exists.
   Approvals must be distinct, transactional, actor-attributed and tested on

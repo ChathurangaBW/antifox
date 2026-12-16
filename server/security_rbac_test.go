@@ -50,7 +50,7 @@ func TestSecurityPermissionsCannotBeDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer m.Close()
+	t.Cleanup(func() { _ = m.Close() })
 	s := New(context.Background(), m, t.TempDir(), t.TempDir())
 	if err := m.pg.SetBool("rbac.enforce", false); err != nil {
 		t.Fatal(err)
