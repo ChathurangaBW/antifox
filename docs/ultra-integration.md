@@ -94,9 +94,10 @@ and documentation are reviewed rather than blindly imported.
   and Google project settings remain available; secret credential variables
   are filtered. Document extraction probes/execution, DOCX report
   probes/renderer, and the update smoke-test child now filter the controller
-  environment; child-process `-race` tests verify their actual inherited
-  environment with synthetic secrets and retained region/smoke flags. **Other
-  launch paths (including tool installation, ripgrep, and Windows taskkill)
+  environment. The ripgrep search child and both npm resolution/install
+  children also filter inherited secrets. Child-process `-race` tests verify
+  their actual environment with synthetic secrets and retained region/smoke
+  flags. **Other launch paths (including tool installation and Windows taskkill)
   remain to be audited and tested; filesystem isolation remains unverified.**
   Explicit per-process configuration is still required for any
   integration relying on controller-only `ANTIFOX_*` variables.
