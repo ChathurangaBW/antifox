@@ -112,7 +112,12 @@ and documentation are reviewed rather than blindly imported.
   operation can repair it, followed by a normal restart check. Related search
   settings now commit atomically with in-memory state updated only after a
   successful commit; a failing later field is verified to roll back earlier
-  fields. Mixed settings requests and agent-rebuild failure still need an
+  fields. `TestSearchSettingsWriteFailureLeavesPreviousConfiguration` now
+  exercises the settings handler against a disposable PostgreSQL database:
+  a rejected provider/key/proxy update returns 500, retains the active Brave
+  provider and its sealed key, and preserves that usable configuration across
+  manager restart. This does **not** establish behavior after an agent-rebuild
+  failure or mixed non-search settings requests; those still need an
   end-to-end activation/recovery contract.
 - An older binary cannot understand sealed `enc:v1:` settings. Binary-only
   rollback after sealing a provider key is **not supported**. A safe downgrade

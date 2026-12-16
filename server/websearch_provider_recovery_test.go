@@ -1,6 +1,8 @@
 package server
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -79,18 +81,27 @@ func TestSearchSettingsWriteFailureLeavesPreviousConfiguration(t *testing.T) {
 	if _, _, err := db.DSN(); err != nil {
 		t.Skipf("database not configured: %v", err)
 	}
-	m, err := NewManager(t.TempDir(), "")
+	dir := t.TempDir()
+	m, err := NewManager(dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		_, _ = m.pg.Exec(`DELETE FROM public.settings WHERE key IN
-			('web_search_enabled','web_search_backend','searxng_url')`)
+			('web_search_enabled','web_search_backend','brave_search_api_key',
+			 'tavily_search_api_key','searxng_url','web_search_proxy')`)
 		_ = m.Close()
 	})
-	url := "http://127.0.0.1:8080"
-	if err := m.SetWebSearch(false, "searxng", nil, nil, nil, &url); err != nil {
+	brave := "synthetic-existing-brave-key"
+	if err := m.SetWebSearch(true, "brave-free", &brave, nil, nil, nil); err != nil {
 		t.Fatal(err)
+	}
+	before, _, err := m.pg.GetSetting(settingBraveKey)
+	if err != nil || !strings.HasPrefix(before, "enc:v1:") {
+		t.Fatalf("existing key is not sealed: %v", err)
+	}
+	if opts := m.WebSearchOpts(); !opts.Enabled || opts.Backend != "brave-free" || opts.BraveKey != brave {
+		t.Fatal("initial provider is not usable")
 	}
 	// A private temp table shadows settings only on this test connection.
 	// The check constraint simulates a later key failing after earlier writes
@@ -103,19 +114,38 @@ func TestSearchSettingsWriteFailureLeavesPreviousConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	tavily := "synthetic-tavily"
-	if err := m.SetWebSearch(true, "tavily", nil, &tavily, nil, nil); err == nil {
-		t.Fatal("database rejected field but settings operation succeeded")
+	body := `{"web_search_enabled":true,"web_search_backend":"tavily","tavily_search_api_key":"` + tavily + `","web_search_proxy":"http://127.0.0.1:9090"}`
+	w := httptest.NewRecorder()
+	(&Server{m: m}).putSettings(w, httptest.NewRequest(http.MethodPut, "/api/settings", strings.NewReader(body)))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("handler did not report the failed transaction: %d", w.Code)
 	}
-	on, backend, _, gotTavily, _, _ := m.WebSearch()
-	if on || backend != "searxng" || gotTavily != "" {
-		t.Fatal("in-memory configuration changed after failed transaction")
+	if opts := m.WebSearchOpts(); !opts.Enabled || opts.Backend != "brave-free" ||
+		opts.BraveKey != brave || opts.TavilyKey != "" || opts.Proxy != "" {
+		t.Fatal("in-memory search provider/key changed after failed request")
 	}
 	for key, want := range map[string]string{
-		settingWebSearchOn: "false", settingWebSearchBackend: "searxng",
+		settingWebSearchOn: "true", settingWebSearchBackend: "brave-free",
+		settingBraveKey: before,
 	} {
 		got, _, err := m.pg.GetSetting(key)
 		if err != nil || got != want {
 			t.Fatalf("%s changed after rollback: %q, %v", key, got, err)
 		}
+	}
+	for _, key := range []string{settingTavilyKey, settingWebSearchProxy} {
+		if _, ok, err := m.pg.GetSetting(key); err != nil || ok {
+			t.Fatalf("%s was stored after failed request: present=%v err=%v", key, ok, err)
+		}
+	}
+	// A new manager uses a separate connection (without this test-only temp
+	// table), proving the real persisted provider and matching key still work.
+	restarted, err := NewManager(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	if opts := restarted.WebSearchOpts(); !opts.Enabled || opts.Backend != "brave-free" || opts.BraveKey != brave {
+		t.Fatal("previous provider/key did not survive restart")
 	}
 }
