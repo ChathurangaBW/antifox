@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -14,11 +16,37 @@ func TestSecurityApprovalsAreDistinctAndAtomic(t *testing.T) {
 	if err != nil {
 		t.Skipf("database not configured: %v", err)
 	}
-	pg, err := Open(dsn)
+	owner, err := Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = pg.Close() })
+	defer owner.Close()
+	// Other package suites can create accounts concurrently against the same
+	// database. A private schema keeps quorum counts deterministic without
+	// disabling or mutating those unrelated users.
+	schema := "approval_fixture_" + newRBACID()
+	if _, err := owner.Exec(`CREATE SCHEMA ` + schema); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = owner.Exec(`DROP SCHEMA ` + schema + ` CASCADE`) }()
+	scopedDSN := dsn
+	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+		parsed, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		query := parsed.Query()
+		query.Set("search_path", schema+",public")
+		parsed.RawQuery = query.Encode()
+		scopedDSN = parsed.String()
+	} else {
+		scopedDSN += " search_path=" + schema + ",public"
+	}
+	pg, err := Open(scopedDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pg.Close()
 	if err := pg.BootstrapRBAC(""); err != nil {
 		t.Fatal(err)
 	}
@@ -39,10 +67,10 @@ func TestSecurityApprovalsAreDistinctAndAtomic(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = pg.Exec(`DELETE FROM security_approval_votes
 			WHERE subject_kind IN ('proposal','validation_plan')
-			AND subject_id BETWEEN $1 AND $2`, subjectID, subjectID+4)
+			AND subject_id BETWEEN $1 AND $2`, subjectID, subjectID+6)
 		_, _ = pg.Exec(`DELETE FROM audit_logs
 			WHERE category='security' AND action='approval_vote'
-			AND (detail->>'subject_id')::bigint BETWEEN $1 AND $2`, subjectID, subjectID+4)
+			AND (detail->>'subject_id')::bigint BETWEEN $1 AND $2`, subjectID, subjectID+6)
 	})
 	key := "approval-fixture-" + suffix
 	if err := pg.SetSetting(key, "draft"); err != nil {
@@ -133,11 +161,41 @@ func TestSecurityApprovalsAreDistinctAndAtomic(t *testing.T) {
 	if pending != 1 || approved != 1 {
 		t.Fatalf("concurrent votes: %+v", results)
 	}
+	revocable := makeUser("revocable", RBACRoleApprover)
+	if err := pg.SetSetting(key, "draft"); err != nil {
+		t.Fatal(err)
+	}
+	first, err = pg.DecideSecurityChange("proposal", subjectID+5, author.ID, revocable.ID, true, transition)
+	if err != nil || first.Status != "pending_approval" {
+		t.Fatalf("revocable first vote: %+v, %v", first, err)
+	}
 	disabled := false
-	for _, u := range []*RBACUser{author, approver} {
+	if err := pg.UpdateRBACUser(revocable.ID, "", &disabled, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.DecideSecurityChange("proposal", subjectID+5, author.ID, admin.ID, true, transition); err == nil {
+		t.Fatal("disabled prior approver was counted toward approval")
+	}
+	if value, _, err := pg.GetSetting(key); err != nil || value != "pending_approval" {
+		t.Fatalf("revoked vote changed subject status: %q, %v", value, err)
+	}
+	for _, u := range []*RBACUser{approver, revocable} {
 		if err := pg.UpdateRBACUser(u.ID, "", &disabled, nil); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := pg.SetSetting(key, "draft"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.DecideSecurityChange("proposal", subjectID+6, author.ID, admin.ID, true, transition); err == nil {
+		t.Fatal("author plus one other approver created an unfinishable pending proposal")
+	}
+	if err := pg.QueryRow(`SELECT count(*) FROM security_approval_votes
+		WHERE subject_kind='proposal' AND subject_id=$1`, subjectID+6).Scan(&votes); err != nil || votes != 0 {
+		t.Fatalf("unfinishable vote persisted: %d, %v", votes, err)
+	}
+	if err := pg.UpdateRBACUser(author.ID, "", &disabled, nil); err != nil {
+		t.Fatal(err)
 	}
 	if err := pg.SetSetting(key, "draft"); err != nil {
 		t.Fatal(err)

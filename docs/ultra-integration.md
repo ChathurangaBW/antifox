@@ -31,7 +31,7 @@ and documentation are reviewed rather than blindly imported.
 | 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | Not started |
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
-| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and mandatory security-route permissions are tested; a transactional, actor-checked vote ledger handles distinct approvers, concurrent votes, rejection and explicit single-admin mode. Proposal/validation endpoints and state transitions are **not implemented**, so this point is not complete. |
+| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and mandatory security-route permissions are tested; a transactional, actor-checked vote ledger handles distinct approvers, concurrent votes, rejection and explicit single-admin mode. It rejects an unfinishable author-plus-one-approver quorum and refuses to count a disabled prior voter. Proposal/validation endpoints and state transitions are **not implemented**, so this point is not complete. |
 | 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** approval votes write actor-attributed audit rows in their transaction. Intelligence imports, promotions, verdicts and rollback are not implemented or audited yet. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
@@ -97,6 +97,10 @@ and documentation are reviewed rather than blindly imported.
 - `go test ./... -count=1 -timeout 5m` passes using a disposable PostgreSQL
   database and disposable opt-out fixture. This does **not** verify live
   six-node behavior, filesystem credential isolation, or complete parity.
+- The approval test now uses an isolated temporary schema, so concurrent
+  account tests in another Go package cannot change the tested approver
+  quorum. `go test -race ./db ./server ./security/... ./engine/tool ./engine/mcp`
+  passes with independent disposable main and failure-fixture databases.
 
 ### Search restoration guardrails
 

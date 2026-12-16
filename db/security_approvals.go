@@ -52,11 +52,13 @@ func (d *DB) DecideSecurityChange(kind string, id int64, authorID, actorID strin
 	if err != nil {
 		return result, err
 	}
-	var eligible int
-	if err := tx.QueryRow(`SELECT count(DISTINCT u.id) FROM rbac_users u
+	var eligible, nonAuthorEligible int
+	if err := tx.QueryRow(`SELECT count(DISTINCT u.id),
+		count(DISTINCT u.id) FILTER (WHERE u.id<>$1) FROM rbac_users u
 		JOIN rbac_user_roles ur ON ur.user_id=u.id
 		JOIN rbac_role_permissions rp ON rp.role_id=ur.role_id
-		WHERE u.enabled AND rp.permission_key='security:approve'`).Scan(&eligible); err != nil {
+		WHERE u.enabled AND rp.permission_key='security:approve'`,
+		authorID).Scan(&eligible, &nonAuthorEligible); err != nil {
 		return result, err
 	}
 	var prior, rejects int
@@ -69,6 +71,21 @@ func (d *DB) DecideSecurityChange(kind string, id int64, authorID, actorID strin
 	}
 	if prior > 0 && recordedAuthor != authorID {
 		return result, errors.New("approval author changed")
+	}
+	if prior > 0 {
+		var ineligiblePrior int
+		if err := tx.QueryRow(`SELECT count(*) FROM security_approval_votes v
+			WHERE v.subject_kind=$1 AND v.subject_id=$2 AND NOT EXISTS (
+				SELECT 1 FROM rbac_users u
+				JOIN rbac_user_roles ur ON ur.user_id=u.id
+				JOIN rbac_role_permissions rp ON rp.role_id=ur.role_id
+				WHERE u.id=v.actor_id AND u.enabled AND rp.permission_key='security:approve')`,
+			kind, id).Scan(&ineligiblePrior); err != nil {
+			return result, err
+		}
+		if ineligiblePrior != 0 {
+			return result, errors.New("a prior approver is no longer eligible; submit a new revision")
+		}
 	}
 	if prior == 0 {
 		if eligible >= 2 {
@@ -83,6 +100,9 @@ func (d *DB) DecideSecurityChange(kind string, id int64, authorID, actorID strin
 		result.Required = 2
 		if authorID == actorID {
 			return result, errors.New("the author cannot approve their own change")
+		}
+		if approve && nonAuthorEligible < 2 {
+			return result, errors.New("two distinct eligible non-author approvers are required")
 		}
 	} else if !actorAdmin {
 		return result, errors.New("single-approver fallback requires the administrator")
