@@ -502,10 +502,8 @@ func (d *DB) UpsertRBACRole(id, name, description, scope string, permKeys []stri
 	if scope != RBACScopeAll && scope != RBACScopeAssigned && scope != RBACScopeOwn {
 		scope = RBACScopeAssigned
 	}
-	if id == RBACRoleAdmin || id == RBACRoleOperator || id == RBACRoleAuditor || id == RBACRoleViewer {
-		return nil, errors.New("System Role Not Editable")
-	}
-	if strings.TrimSpace(id) == "" {
+	id = strings.TrimSpace(id)
+	if id == "" {
 		id = newRBACID()
 	}
 	now := time.Now()
@@ -514,11 +512,24 @@ func (d *DB) UpsertRBACRole(id, name, description, scope string, permKeys []stri
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`INSERT INTO rbac_roles(id,name,description,scope,is_system,created_at,updated_at)
-		VALUES ($1,$2,$3,$4,false,$5,$5)
-		ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, scope=EXCLUDED.scope, updated_at=EXCLUDED.updated_at`,
-		id, name, strings.TrimSpace(description), scope, now); err != nil {
+	var isSystem bool
+	err = tx.QueryRow(`SELECT is_system FROM rbac_roles WHERE id=$1 FOR UPDATE`, id).Scan(&isSystem)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
+	}
+	if isSystem {
+		return nil, errors.New("System Role Not Editable")
+	}
+	res, err := tx.Exec(`INSERT INTO rbac_roles(id,name,description,scope,is_system,created_at,updated_at)
+		VALUES ($1,$2,$3,$4,false,$5,$5)
+		ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, scope=EXCLUDED.scope, updated_at=EXCLUDED.updated_at
+		WHERE rbac_roles.is_system=false`,
+		id, name, strings.TrimSpace(description), scope, now)
+	if err != nil {
+		return nil, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return nil, errors.New("System Role Not Editable")
 	}
 	if _, err := tx.Exec(`DELETE FROM rbac_role_permissions WHERE role_id=$1`, id); err != nil {
 		return nil, err
@@ -542,9 +553,24 @@ func (d *DB) UpsertRBACRole(id, name, description, scope string, permKeys []stri
 
 func (d *DB) DeleteRBACRole(id string) error {
 	id = strings.TrimSpace(id)
-	if id == RBACRoleAdmin || id == RBACRoleOperator || id == RBACRoleAuditor || id == RBACRoleViewer {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var isSystem bool
+	err = tx.QueryRow(`SELECT is_system FROM rbac_roles WHERE id=$1 FOR UPDATE`, id).Scan(&isSystem)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if isSystem {
 		return errors.New("System roles cannot be deleted")
 	}
-	_, err := d.Exec(`DELETE FROM rbac_roles WHERE id=$1 AND is_system=false`, id)
-	return err
+	if _, err := tx.Exec(`DELETE FROM rbac_roles WHERE id=$1 AND is_system=false`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
