@@ -32,7 +32,7 @@ and documentation are reviewed rather than blindly imported.
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
 | 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and mandatory security-route permissions are tested; a transactional, actor-checked vote ledger handles distinct approvers, concurrent votes, rejection and explicit single-admin mode. Proposal/validation endpoints and state transitions are **not implemented**, so this point is not complete. |
-| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | Not started |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** approval votes write actor-attributed audit rows in their transaction. Intelligence imports, promotions, verdicts and rollback are not implemented or audited yet. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
