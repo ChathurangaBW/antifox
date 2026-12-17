@@ -63,6 +63,11 @@ if [[ -n "$setup_token" ]]; then
     "http://127.0.0.1:$api_port/api/auth/init" >/dev/null
 fi
 
+# A stale Next/Turbopack cache can intermittently fail on next/font; opt in to a
+# clean web build for repeated local runs.
+if [[ ${ANTIFOX_E2E_FRESH_WEB:-0} == 1 ]]; then
+  rm -rf "$web/.next"
+fi
 (cd "$web" && exec env AUTOPENTEST_API="http://127.0.0.1:$api_port" npm run dev -- --port "$web_port" >"$web_log" 2>&1) &
 web_pid=$!
 if ! wait_for "http://127.0.0.1:$web_port/login"; then

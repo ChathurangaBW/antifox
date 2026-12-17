@@ -21,6 +21,7 @@ const check = (condition, message) => {
 
 const browser = await chromium.launch();
 const login = async (page, user) => {
+  page.setDefaultNavigationTimeout(60000);
   await page.goto(`${base}/login`, { waitUntil: "domcontentloaded" });
   await page.fill("#username", user);
   await page.fill("#password", password);
@@ -32,6 +33,7 @@ try {
   const now = Date.now();
   const context = await browser.newContext();
   const page = await context.newPage();
+  page.setDefaultNavigationTimeout(60000);
   page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
   await login(page, username);
 

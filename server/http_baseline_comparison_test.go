@@ -388,10 +388,16 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		fmt.Sprintf(`{"agent_key":%q,"title":"mutation fixture"}`, agentKey), true))
 	conversationID := int64(conversation["id"].(float64))
 	object(call("PATCH", fmt.Sprintf("/api/conversations/%d", conversationID), `{"title":"mutation renamed"}`, true))
+	object(call("PATCH", fmt.Sprintf("/api/conversations/%d/profile", conversationID), `{"llm_profile_id":null}`, true))
+	object(call("PATCH", fmt.Sprintf("/api/conversations/%d/task", conversationID), `{"task_id":null}`, true))
 	object(call("GET", fmt.Sprintf("/api/conversations/%d/messages", conversationID), "", true))
 	object(call("POST", fmt.Sprintf("/api/conversations/%d/stop", conversationID), "", true))
-	object(call("DELETE", fmt.Sprintf("/api/conversations/%d", conversationID), "", true))
-	object(call("DELETE", "/api/companies/"+companyID, "", true))
+	object(call("POST", "/api/llm/profiles/"+mutationProfileID+"/pool", `{"priority":5,"exclude":true}`, true))
+	object(call("POST", "/api/llm/profiles/"+mutationProfileID+"/pool", `{"priority":0,"exclude":false}`, true))
+	skillName := ""
+	if skillList, ok := object(call("GET", "/api/skills", "", true))["skills"].([]any); ok && len(skillList) > 0 {
+		skillName, _ = skillList[0].(map[string]any)["name"].(string)
+	}
 
 	// Role sweep across baseline routes that exist in both trees. Statuses and
 	// shapes are recorded in the signed snapshot for the version-diff gate.
@@ -413,6 +419,16 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		"/api/knowledge/999999", "/api/mcp/999999/tools", "/api/conversations/999999/messages",
 		"/api/intercept/task/999999", "/api/visibility/finding/999999",
 	}
+	sweep = append(sweep,
+		"/api/agents/"+agentKey, "/api/agents/"+agentKey+"/prompts", "/api/agents/"+agentKey+"/triggers",
+		"/api/agents/"+agentKey+"/variables", "/api/agents/"+agentKey+"/visibility",
+		fmt.Sprintf("/api/conversations/%d/messages/1", conversationID),
+		"/api/reports/999999/download", "/api/report-assets/missing-fixture",
+		"/api/exploration/activity/999999",
+	)
+	if skillName != "" {
+		sweep = append(sweep, "/api/skills/"+skillName+"/files", "/api/skills/"+skillName+"/files/missing-fixture")
+	}
 	for _, actor := range []struct{ label, token string }{
 		{"anonymous", ""}, {"admin", token}, {"viewer", extraTokens["viewer"]}, {"operator", extraTokens["operator"]},
 	} {
@@ -431,6 +447,8 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		}
 	}
 	snapshotRole = ""
+	object(call("DELETE", fmt.Sprintf("/api/conversations/%d", conversationID), "", true))
+	object(call("DELETE", "/api/companies/"+companyID, "", true))
 	object(call("DELETE", "/api/rbac/users/"+mutationUserID, "", true))
 	object(call("DELETE", "/api/rbac/roles/"+mutationRoleID, "", true))
 	object(call("DELETE", "/api/llm/profiles/"+mutationProfileID, "", true))

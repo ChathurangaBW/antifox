@@ -151,12 +151,12 @@ Raw local evidence: `/tmp/opencode/http-contracts.kpodc7` (baseline),
 `/tmp/opencode/http-contracts.8lrsZ9` (current). This is broader contract
 coverage, still not full runtime parity across every route, role and mutation.
 
-## Role and mutation sweep: 287-contract signed diff
+## Role and mutation sweep: 334-contract signed diff
 
-The shared fixture sweeps 50 baseline GET routes plus parameterized lookups of absent entities as anonymous, admin, viewer and operator. It also exercises isolated mutation fixtures for RBAC user/role lifecycle, an LLM profile, a real login and password change, company/asset/conversation lifecycle, intercept rule CRUD/toggle/decision, and settings validation. Excluded are SSE streams, traffic routes with no recorder, update checks, report downloads and routes requiring live entity ids. RBAC hex ids and numeric ids are normalized to `{id}`. Both trees passed, and the signed diff over the resulting snapshots reports:
+The shared fixture sweeps 50 baseline GET routes plus parameterized lookups of absent and fixture entities (agents, skills, conversations, reports, exploration sequence) as anonymous, admin, viewer and operator. It also exercises isolated mutation fixtures for RBAC user/role lifecycle, an LLM profile plus pool settings, a real login and password change, company/asset/conversation lifecycle, intercept rule CRUD/toggle/decision, and settings validation. Excluded are SSE streams, traffic routes with no recorder, update checks and routes that would start an agent run. RBAC hex ids and numeric ids are normalized to `{id}`. Both trees passed, and the signed diff over the resulting snapshots reports:
 
 ```text
-baseline=287 current=287 changes=11 regressions=0
+baseline=334 current=334 changes=11 regressions=0
 Verified OK
 schema GET /api/audit/logs|admin       200 -> 200
 schema GET /api/audit/logs|operator    200 -> 200
