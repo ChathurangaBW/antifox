@@ -221,6 +221,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
       <div className="w-36 shrink-0 rounded-lg border bg-card p-1 shadow-sm">
         {TABS.map((t) => (
           <button
+            type="button"
             key={t.key}
             onClick={() => setTab(t.key)}
             className={cn(

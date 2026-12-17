@@ -323,6 +323,7 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
   const { t } = useTranslation();
   return (
     <button
+      type="button"
       onClick={onClick}
       className="hover:border-primary/50 hover:bg-muted/40 focus-visible:ring-ring flex flex-col gap-2 rounded-lg border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
     >

@@ -696,7 +696,7 @@ export default function DashboardPage() {
             </Select>
           </div>
           <Link href="/function/tasks">
-            <button className="flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-opacity hover:opacity-90">
+            <button type="button" className="flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-opacity hover:opacity-90">
               <PlusIcon className="size-3.5" />
               {tr("dashboard.newTask")}
             </button>
@@ -709,6 +709,7 @@ export default function DashboardPage() {
           <FilterIcon className="size-3 text-blue-400" />
           <span>{tr("dashboard.filterScoped", { name: selectedTaskName })}</span>
           <button
+            type="button"
             onClick={() => setSelectedTask("all")}
             className="text-blue-400 hover:underline"
           >
@@ -959,6 +960,7 @@ export default function DashboardPage() {
           {!isTaskScoped && (
           <div className="flex flex-wrap items-center gap-1">
             <button
+              type="button"
               onClick={() => setTokenTab("all")}
               className={cn(
                 "rounded-md px-2.5 py-1 text-[10px] font-medium transition-colors",
@@ -975,6 +977,7 @@ export default function DashboardPage() {
               const resolvedKey = tokenByProfile.has(key) ? key : (p.is_default ? defaultProfileId : key);
               return (
                 <button
+                  type="button"
                   key={p.id}
                   onClick={() => setTokenTab(resolvedKey)}
                   className={cn(
@@ -1090,6 +1093,7 @@ export default function DashboardPage() {
                   { days: 365, label: tr("dashboard.range.y1") },
                 ] as const).map(({ days, label }) => (
                   <button
+                    type="button"
                     key={days}
                     onClick={() => setTokenDays(days)}
                     className={cn(

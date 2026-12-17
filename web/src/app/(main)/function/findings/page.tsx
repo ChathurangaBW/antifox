@@ -204,6 +204,7 @@ export default function FindingsPage() {
           <div className="flex items-center gap-1 rounded-md border p-0.5">
             {(["all", "critical", "high", "medium", "low"] as const).map((val) => (
               <button
+                type="button"
                 key={val}
                 onClick={() => setSeverity(val)}
                 className={cn(
