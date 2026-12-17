@@ -1356,6 +1356,9 @@
       "summary": "{{count}} 條政策 · 簽署者 {{signer}}… · 到期 {{expires}}",
       "trustedKeys": "受信任驗證金鑰",
       "keysUnavailable": "尚未設定驗證金鑰。",
+      "trustCheck": "信任預檢",
+      "trusted": "簽署者受信任且簽章有效",
+      "untrusted": "不受信任",
       "key": "{{algorithm}} · {{fingerprint}}"
     },
     "timeline": {

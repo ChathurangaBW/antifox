@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -201,5 +202,92 @@ func TestPolicyKeyRotation(t *testing.T) {
 	}
 	if rec := submit(makeBundle("rotation-current-"+f.suffix), newKey); rec.Code != http.StatusCreated {
 		t.Fatalf("current key submit: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestPolicyTrustPreflight(t *testing.T) {
+	f := newRBACAuditFixture(t)
+	keyA, pubA := newPolicyTestKey(t)
+	_, pubB := newPolicyTestKey(t)
+	t.Cleanup(func() {
+		_, _ = f.m.pg.Exec(`DELETE FROM security_policy_bundles WHERE policy_id LIKE 'preflight-%'`)
+	})
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEY", string(pubA))
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEYS", "")
+	now := time.Now()
+	raw, err := json.Marshal(map[string]any{
+		"version":    1,
+		"policy_id":  "preflight-" + f.suffix,
+		"issued_at":  now.Add(-time.Hour).UTC().Format(time.RFC3339),
+		"expires_at": now.Add(time.Hour).UTC().Format(time.RFC3339),
+		"policies": []any{
+			map[string]any{"id": "allow-fixture", "action": "allow", "match": "fixture"},
+			map[string]any{"id": "deny-fixture", "action": "deny", "match": "fixture"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(raw)
+	signature, err := ecdsa.SignASN1(rand.Reader, keyA, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(map[string]any{"bundle": string(raw), "signature": base64.StdEncoding.EncodeToString(signature)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := f.send(http.MethodPost, "/api/v1/security/policy-bundles", f.adminT, string(payload))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit: %d %s", rec.Code, rec.Body)
+	}
+	var bundle db.SecurityPolicyBundle
+	if err := json.Unmarshal(rec.Body.Bytes(), &bundle); err != nil {
+		t.Fatal(err)
+	}
+	trustPath := fmt.Sprintf("/api/v1/security/policy-bundles/%d/trust", bundle.ID)
+	readTrust := func() (trusted, signatureValid, signerTrusted, expired bool, allow int, reason string) {
+		t.Helper()
+		rec := f.send(http.MethodGet, trustPath, f.viewT, "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("trust: %d %s", rec.Code, rec.Body)
+		}
+		var report struct {
+			Trusted        bool   `json:"trusted"`
+			SignatureValid bool   `json:"signature_valid"`
+			SignerTrusted  bool   `json:"signer_trusted"`
+			Expired        bool   `json:"expired"`
+			AllowPolicies  int    `json:"allow_policies"`
+			Reason         string `json:"reason"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &report); err != nil {
+			t.Fatal(err)
+		}
+		return report.Trusted, report.SignatureValid, report.SignerTrusted, report.Expired, report.AllowPolicies, report.Reason
+	}
+	if trusted, valid, signer, expired, allow, _ := readTrust(); !trusted || !valid || !signer || expired || allow != 1 {
+		t.Fatalf("trusted preflight: %t %t %t %t allow=%d", trusted, valid, signer, expired, allow)
+	}
+	// Rotating the signer away invalidates the stored signature check.
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEY", string(pubB))
+	if trusted, valid, signer, _, _, reason := readTrust(); trusted || valid || signer || reason == "" {
+		t.Fatalf("rotated preflight: %t %t %t %q", trusted, valid, signer, reason)
+	}
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEY", string(pubA))
+	if _, err := f.m.pg.Exec(`UPDATE security_policy_bundles SET expires_at=now()-interval '1 hour' WHERE id=$1`, bundle.ID); err != nil {
+		t.Fatal(err)
+	}
+	if trusted, _, _, expired, _, _ := readTrust(); trusted || !expired {
+		t.Fatalf("expired preflight: trusted=%t expired=%t", trusted, expired)
+	}
+	if _, err := f.m.pg.Exec(`UPDATE security_policy_bundles SET expires_at=now()+interval '1 hour',
+		raw_bundle_exact='{"version":1}' WHERE id=$1`, bundle.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, valid, _, _, _, _ := readTrust(); valid {
+		t.Fatal("tampered stored bundle verified")
+	}
+	if rec := f.send(http.MethodGet, "/api/v1/security/policy-bundles/999999/trust", f.viewT, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("missing bundle: %d", rec.Code)
 	}
 }

@@ -97,3 +97,67 @@ func (s *Server) securityListPolicyBundles(w http.ResponseWriter, _ *http.Reques
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"bundles": bundles})
 }
+
+// securityPolicyTrust re-verifies a stored bundle against the current trusted
+// key set. It reports status only and never activates a policy.
+func (s *Server) securityPolicyTrust(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid policy bundle id")
+		return
+	}
+	material, err := s.m.pg.SecurityPolicyBundleMaterial(id)
+	if errors.Is(err, db.ErrSecurityPolicyBundleNotFound) {
+		writeErr(w, http.StatusNotFound, "policy bundle not found")
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "policy bundle unavailable")
+		return
+	}
+	report := map[string]any{
+		"bundle_id": id, "status": material.Status, "policy_count": material.PolicyCount,
+		"stored_signer":   material.Signer,
+		"expired":         !material.ExpiresAt.After(time.Now()),
+		"signature_valid": false, "signer_trusted": false, "trusted": false,
+	}
+	keys, keyErr := s.m.PolicyBundleTrustedKeys()
+	if keyErr != nil {
+		report["reason"] = "no trusted verification key configured"
+		writeJSON(w, http.StatusOK, report)
+		return
+	}
+	for _, key := range keys {
+		if key.Fingerprint == material.Signer {
+			report["signer_trusted"] = true
+		}
+	}
+	signature, err := base64.StdEncoding.DecodeString(material.Signature)
+	if err != nil {
+		report["reason"] = "stored signature is invalid"
+		writeJSON(w, http.StatusOK, report)
+		return
+	}
+	verified, err := policybundle.VerifyWithKeys(material.RawBundle, signature, keys, time.Now())
+	if err != nil {
+		report["reason"] = err.Error()
+		writeJSON(w, http.StatusOK, report)
+		return
+	}
+	report["signature_valid"] = true
+	report["verified_signer"] = verified.Signer
+	report["signer_trusted"] = verified.Signer == material.Signer && report["signer_trusted"] == true
+	var policies []struct {
+		Action string `json:"action"`
+	}
+	_ = json.Unmarshal(material.Policies, &policies)
+	allow := 0
+	for _, policy := range policies {
+		if policy.Action == "allow" {
+			allow++
+		}
+	}
+	report["allow_policies"] = allow
+	report["trusted"] = report["signer_trusted"] == true && report["expired"] == false
+	writeJSON(w, http.StatusOK, report)
+}

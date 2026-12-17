@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityPolicyBundle, TrustedPolicyKey } from "@/lib/types";
+import type { SecurityPolicyBundle, SecurityPolicyTrust, TrustedPolicyKey } from "@/lib/types";
 
 // Signature-verified bundles are review records only. Submitting one never
 // installs a policy, so the UI deliberately exposes no "apply" action.
@@ -21,6 +21,7 @@ export function PolicyBundles() {
   const canWrite = ready && has("security:write");
   const [bundles, setBundles] = React.useState<SecurityPolicyBundle[]>([]);
   const [keys, setKeys] = React.useState<TrustedPolicyKey[]>([]);
+  const [trust, setTrust] = React.useState<Record<number, SecurityPolicyTrust>>({});
   const [bundle, setBundle] = React.useState("");
   const [signature, setSignature] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -40,6 +41,19 @@ export function PolicyBundles() {
       setBundle("");
       setSignature("");
       toast.success(t("settings.policyBundles.saved"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkTrust(row: SecurityPolicyBundle) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const report = await api.securityPolicyTrust(row.id);
+      setTrust((prev) => ({ ...prev, [row.id]: report }));
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -89,6 +103,19 @@ export function PolicyBundles() {
                 expires: row.expires_at,
               })}
             </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" data-testid="policy-trust" disabled={busy}
+                onClick={() => void checkTrust(row)}>
+                {t("settings.policyBundles.trustCheck")}
+              </Button>
+              {trust[row.id] && (
+                <span className={trust[row.id].trusted ? "text-xs text-emerald-500" : "text-xs text-amber-500"}
+                  data-testid="policy-trust-result" data-trusted={trust[row.id].trusted}>
+                  {trust[row.id].trusted ? t("settings.policyBundles.trusted") : t("settings.policyBundles.untrusted")}
+                  {trust[row.id].reason ? ` · ${trust[row.id].reason}` : ""}
+                </span>
+              )}
+            </div>
           </div>
         ))}
       </CardContent>

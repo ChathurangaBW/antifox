@@ -1356,6 +1356,9 @@
       "summary": "{{count}} policies · signer {{signer}}… · expires {{expires}}",
       "trustedKeys": "Trusted verification keys",
       "keysUnavailable": "No verification key configured.",
+      "trustCheck": "Trust preflight",
+      "trusted": "Trusted signer and valid signature",
+      "untrusted": "Not trusted",
       "key": "{{algorithm}} · {{fingerprint}}"
     },
     "timeline": {

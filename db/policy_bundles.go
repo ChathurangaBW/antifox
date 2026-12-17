@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"time"
@@ -13,6 +14,23 @@ var ErrSecurityPolicyBundleExists = errors.New("policy bundle already recorded")
 
 // ErrSecurityPolicyBundleInvalid reports metadata that cannot be recorded.
 var ErrSecurityPolicyBundleInvalid = errors.New("invalid policy bundle record")
+
+// ErrSecurityPolicyBundleNotFound reports an absent bundle id.
+var ErrSecurityPolicyBundleNotFound = errors.New("policy bundle not found")
+
+// SecurityPolicyBundleMaterial is the stored signed material used for a
+// node-side trust preflight. It is never returned by a JSON handler directly.
+type SecurityPolicyBundleMaterial struct {
+	ID          int64
+	Digest      string
+	Signer      string
+	ExpiresAt   time.Time
+	Status      string
+	RawBundle   []byte
+	Signature   string
+	Policies    []byte
+	PolicyCount int
+}
 
 // SecurityPolicyBundle is a signature-verified bundle awaiting review. It is
 // metadata only: the row never activates a policy.
@@ -53,11 +71,11 @@ func (d *DB) RecordSecurityPolicyBundle(digest, signer, policyID string, version
 	}
 	defer func() { _ = tx.Rollback() }()
 	b, err := scanPolicyBundle(tx.QueryRow(`INSERT INTO security_policy_bundles
-		(digest,signer,policy_id,version,policies,policy_count,expires_at,raw_bundle,signature,submitted_by)
-		VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8::jsonb,$9,$10)
+		(digest,signer,policy_id,version,policies,policy_count,expires_at,raw_bundle,raw_bundle_exact,signature,submitted_by)
+		VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8::jsonb,$9,$10,$11)
 		RETURNING `+policyBundleCols,
 		digest, signer, policyID, version, string(policies), policyCount, expiresAt,
-		string(raw), signature, actorID))
+		string(raw), string(raw), signature, actorID))
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -74,6 +92,20 @@ func (d *DB) RecordSecurityPolicyBundle(digest, signer, policyID string, version
 		return nil, err
 	}
 	return b, tx.Commit()
+}
+
+// SecurityPolicyBundleMaterial returns the stored signed bytes for a trust
+// preflight.
+func (d *DB) SecurityPolicyBundleMaterial(id int64) (*SecurityPolicyBundleMaterial, error) {
+	var material SecurityPolicyBundleMaterial
+	err := d.QueryRow(`SELECT id,digest,signer,expires_at,status,raw_bundle_exact,signature,policies,policy_count
+		FROM security_policy_bundles WHERE id=$1 AND tenant_id='default'`, id).Scan(
+		&material.ID, &material.Digest, &material.Signer, &material.ExpiresAt, &material.Status,
+		&material.RawBundle, &material.Signature, &material.Policies, &material.PolicyCount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrSecurityPolicyBundleNotFound
+	}
+	return &material, err
 }
 
 // ListSecurityPolicyBundles returns review metadata, newest first.

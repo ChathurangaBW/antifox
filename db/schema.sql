@@ -276,6 +276,7 @@ CREATE TABLE IF NOT EXISTS security_policy_bundles (
     policy_count INTEGER NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
     raw_bundle JSONB NOT NULL,
+    raw_bundle_exact TEXT NOT NULL DEFAULT '',
     signature TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'quarantine' CHECK (status IN ('quarantine','revoked')),
     submitted_by TEXT NOT NULL,
@@ -284,6 +285,7 @@ CREATE TABLE IF NOT EXISTS security_policy_bundles (
 );
 CREATE INDEX IF NOT EXISTS idx_security_policy_bundles_created
     ON security_policy_bundles(created_at DESC);
+ALTER TABLE security_policy_bundles ADD COLUMN IF NOT EXISTS raw_bundle_exact TEXT NOT NULL DEFAULT '';
 
 -- Append-only hash chain over security audit rows. A segment stores only
 -- digests, counts and the head audit id: no credential or detail is copied.

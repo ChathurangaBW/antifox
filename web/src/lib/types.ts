@@ -554,6 +554,20 @@ export interface SecurityPolicyBundle {
   created_at: string;
 }
 
+export interface SecurityPolicyTrust {
+  bundle_id: number;
+  status: string;
+  policy_count: number;
+  stored_signer: string;
+  expired: boolean;
+  signature_valid: boolean;
+  signer_trusted: boolean;
+  trusted: boolean;
+  reason?: string;
+  verified_signer?: string;
+  allow_policies?: number;
+}
+
 export interface SecurityChangeBody {
   title: string;
   change_summary?: string;

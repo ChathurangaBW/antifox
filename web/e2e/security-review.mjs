@@ -53,6 +53,8 @@ try {
   await page.fill('[data-testid="policy-signature-input"]', signature);
   await page.click('[data-testid="submit-policy-bundle"]');
   await page.locator('[data-testid="policy-bundle-row"]').filter({ hasText: policyID }).waitFor({ timeout: 15000 });
+  await page.click('[data-testid="policy-trust"]');
+  await page.locator('[data-testid="policy-trust-result"][data-trusted="true"]').waitFor({ timeout: 15000 });
   await page.click('[data-testid="seal-timeline"]');
   await page.locator('[data-testid="timeline-segment"]').first().waitFor({ timeout: 15000 });
   await page.locator('[data-testid="egress-allowlist"]').waitFor({ timeout: 15000 });
