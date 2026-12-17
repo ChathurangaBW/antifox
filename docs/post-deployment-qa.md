@@ -264,3 +264,28 @@ results do not qualify the new code or prove complete live functionality.
 - Aggregate coverage is not a substitute for reviewing every critical path;
   remaining low-coverage areas include agent orchestration, the engine, and
   self-update. No 100% coverage claim is made.
+
+## Go-live closing evidence (2026-12-18)
+
+- MCP stdio runtime: the derived image `universal-mcp` adds Node.js, the seeded
+  MCP servers and Chromium. All six containers were recreated on it from their
+  saved inspect data; 19 security-relevant settings matched the originals with
+  zero differences apart from the image. `browser` (25 tools) and `filesystem`
+  (16 tools) report `ok` in all six databases. The server entries use installed
+  binaries rather than `npx`, which the egress allowlist cannot reach.
+- Isolation: bubblewrap is probed per host; when its nested procfs mount is
+  refused, the Landlock boundary is used. Live proof denies `/state/data/jwt.key`
+  and `/proc/self/environ` while allowing workspace writes.
+- Authenticated live smoke (`web/e2e/live-smoke.mjs`) ran against the live portal
+  with a temporary administrator that was removed afterwards (only `admin`
+  remains). Thirteen routes rendered with no console or HTTP errors, and the
+  live web search backend is `searxng`. Evidence:
+  `/tmp/opencode/live-smoke/result3.log`.
+- `980d78b` makes an unconfigured optional policy key an empty state (HTTP 200,
+  `configured:false`) instead of a 503; an invalid configured key still fails.
+- Final full gate `/tmp/opencode/golive-verify.log`: `verify: OK`, browser E2E
+  PASS. Final race suite: **644 passed, zero failures or skips**
+  (`/tmp/opencode/golive-race.jsonl`), cross-module coverage **49.5%**.
+  Strict lint reports **0 errors, 0 warnings, 0 infos**.
+- Aggregate coverage remains a measurement, not proof of every path. Agent
+  orchestration, the engine loop and self-update retain lower coverage.
