@@ -1,0 +1,74 @@
+# Baseline HTTP comparison — 2026-12-17
+
+Baseline: `dc8acd3`. Current implementation: `356d218`, plus the identical
+`server/http_baseline_comparison_test.go` fixture copied to both trees.
+Each run used its own newly created PostgreSQL database with vector enabled;
+both databases were dropped after testing.
+
+Command (in each tree):
+
+```sh
+go test -race ./server -run '^TestHTTPBaselineSettingsAndSearch$' -count=1 -v
+```
+
+Results:
+
+| Assertion | Baseline | Current |
+| --- | --- | --- |
+| Anonymous GET settings, intercept rules, pending, tool-config | 401 | 401 |
+| Administrator GET the same four routes | 200 | 200 |
+| Disable search through PUT settings and read back false | PASS | PASS |
+| Explicit local SearxNG probe while automatic search is disabled | 200; ok=true; count=1 | 200; ok=true; count=1 |
+| Race-enabled test result | `ok antifox/server 1.427s` | `ok antifox/server 1.424s` |
+
+Local raw evidence:
+`/tmp/opencode/http-local-comparison.yzqska` (baseline) and
+`/tmp/opencode/http-local-comparison.70hlZz` (current).
+
+## Discovered differences and test correction
+
+An earlier fixture incorrectly assumed a disabled automatic search setting
+also disabled the explicit provider-test endpoint. Both versions returned 200
+and contacted the default provider. The corrected fixture explicitly selects a
+local provider and checks its response, avoiding provider/network variability.
+No production change was warranted by that failure.
+
+Running the current `TestInterceptPolicyAndDecisionAuthorization` unchanged
+against baseline failed eight authorization assertions with RBAC enforcement
+disabled; the current version passed. Baseline allowed decision-only, unreviewed,
+and viewer roles to edit policy, and unreviewed/viewer roles to decide pending
+requests. Current mandatory scoped authorization is intentional hardening,
+not identical baseline behavior. Initial raw evidence:
+`/tmp/opencode/http-comparison.RuphVU` and
+`/tmp/opencode/http-comparison.UdSlF0`.
+
+## Scope
+
+These are real-handler tests with database persistence, not a comparison of
+route registrations. They establish the listed assertions only, not complete
+response-schema equality, every mutation, all roles, browser flows, six-node
+deployment compatibility, or all 30 integration capabilities. Full release
+qualification remains open.
+
+## Current-tree verification
+
+`bash scripts/verify.sh`: `verify: OK` (vet, tests, doc links, signed
+artifact/release fixtures, locale parity, web typecheck).
+
+```text
+$ go test -race ./db ./server ./engine/tool ./engine/mcp ./knowledge ./report ./selfupdate ./security/... -count=1 -timeout 5m
+ok antifox/db                 3.450s
+ok antifox/server             7.516s
+ok antifox/engine/tool        1.021s
+ok antifox/engine/mcp         1.005s
+ok antifox/knowledge          1.012s
+ok antifox/report             1.022s
+ok antifox/selfupdate         1.070s
+ok antifox/security/processenv 1.006s
+ok antifox/security/secretbox 1.008s
+```
+
+The first full verification attempt failed the opt-out fixture's explicit
+database-name guard because the harness used a unique name. Rerunning with a
+newly created `antifox_optout_fixture` passed; no application change was needed.
+All three verification databases were dropped afterward.
