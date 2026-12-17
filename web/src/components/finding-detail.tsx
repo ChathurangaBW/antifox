@@ -58,13 +58,13 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
         setEnr(r.enrichment);
         setRepro(r.reproduction ?? null);
       })
-      .catch(() => {});
+      .catch((e) => { if (alive) toast.error((e as Error).message, { id: `finding-detail-${nodeId}` }); });
     api
       .findingEnrichStatus(nodeId)
       .then((j) => {
         if (alive && j.status === "analyzing") setAnalyzing(true);
       })
-      .catch(() => {});
+      .catch((e) => { if (alive) toast.error((e as Error).message, { id: `finding-enrichment-${nodeId}` }); });
     return () => {
       alive = false;
     };
@@ -93,7 +93,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
             setAnalyzing(false); // job dropped (e.g. server restart) — stop the spinner
           }
         })
-        .catch(() => {});
+        .catch((e) => { if (alive) toast.error((e as Error).message, { id: `finding-enrichment-${nodeId}` }); });
     }, 3000);
     return () => {
       alive = false;
@@ -382,7 +382,7 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
   const [shot, setShot] = React.useState<TrafficExchange | null>(null);
 
   const load = React.useCallback(() => {
-    api.findingTrafficList(nodeId).then(setItems).catch(() => {});
+    api.findingTrafficList(nodeId).then(setItems).catch((e) => toast.error((e as Error).message));
   }, [nodeId]);
   React.useEffect(() => {
     load();
@@ -464,7 +464,7 @@ function ReproductionSection({
   const [lightbox, setLightbox] = React.useState<string | null>(null);
 
   const load = React.useCallback(() => {
-    api.findingEvidenceList(nodeId).then(setItems).catch(() => {});
+    api.findingEvidenceList(nodeId).then(setItems).catch((e) => toast.error((e as Error).message));
   }, [nodeId]);
   React.useEffect(() => {
     load();

@@ -45,7 +45,7 @@ export function KnowledgeTab({ taskId }: { taskId: string }) {
   const fileRef = React.useRef<HTMLInputElement>(null);
 
   const load = React.useCallback(() => {
-    api.knowledgeDocs("task", tid).then(setDocs).catch(() => {});
+    api.knowledgeDocs("task", tid).then(setDocs).catch((e) => toast.error((e as Error).message));
   }, [tid]);
   React.useEffect(() => { load(); }, [load]);
 

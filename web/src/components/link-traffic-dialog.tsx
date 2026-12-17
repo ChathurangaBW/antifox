@@ -39,7 +39,7 @@ export function LinkTrafficDialog({
 
   React.useEffect(() => {
     if (!open) return;
-    api.findings().then(setFindings).catch(() => {});
+    api.findings().then(setFindings).catch((e) => toast.error((e as Error).message));
   }, [open]);
 
   function save() {

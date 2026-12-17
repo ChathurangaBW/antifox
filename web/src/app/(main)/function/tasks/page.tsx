@@ -162,7 +162,7 @@ export default function TasksPage() {
       .then((r) => {
         setTasks(r.tasks.map((t) => (t.id === r.active ? { ...t, active: true } : t)));
       })
-      .catch(() => {});
+      .catch((e) => toast.error((e as Error).message));
   }, []);
 
   React.useEffect(() => {

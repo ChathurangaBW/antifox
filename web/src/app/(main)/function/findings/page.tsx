@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 
 import Link from "next/link";
 
@@ -103,7 +104,7 @@ export default function FindingsPage() {
     api
       .findings()
       .then(setFindings)
-      .catch(() => {});
+      .catch((e) => toast.error((e as Error).message, { id: "findings-load" }));
   }, []);
   React.useEffect(() => {
     reload();
@@ -111,7 +112,7 @@ export default function FindingsPage() {
     return () => clearInterval(iv);
   }, [reload]);
   React.useEffect(() => {
-    api.tasks().then((r) => setTasks(r.tasks)).catch(() => {});
+    api.tasks().then((r) => setTasks(r.tasks)).catch((e) => toast.error((e as Error).message));
   }, []);
 
   // Agents put long, slightly-varying descriptions INTO vulnclass ("Cat / Sub (A long string.)"),

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import {
   ActivityIcon,
@@ -349,7 +350,8 @@ export default function DashboardPage() {
     }
     let alive = true;
     const load = () =>
-      api.activity(activityTaskId, { limit: 30 }).then((r) => { if (alive) setActivity(r.items); }).catch(() => {});
+      api.activity(activityTaskId, { limit: 30 }).then((r) => { if (alive) setActivity(r.items); })
+        .catch((e) => { if (alive) toast.error((e as Error).message, { id: `dashboard-activity-${activityTaskId}` }); });
     void load();
     const t = setInterval(load, 5000);
     return () => { alive = false; clearInterval(t); };

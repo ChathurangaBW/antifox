@@ -80,7 +80,7 @@ function TaskDetailInner({ id }: { id: string }) {
     const load = () =>
       api.interceptTask(id)
         .then((rows) => { if (alive) setInterceptPendingCount(rows.filter((r) => r.status === "pending").length); })
-        .catch(() => {});
+        .catch((e) => { if (alive) toast.error((e as Error).message, { id: `task-detail-${id}` }); });
     void load();
     const t = setInterval(load, 5000);
     return () => { alive = false; clearInterval(t); };

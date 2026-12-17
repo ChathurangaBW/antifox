@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import {
   RadioTowerIcon,
   SearchIcon,
@@ -127,7 +128,7 @@ export default function TrafficPage() {
   // Task list drives the per-task filter dropdown (traffic is host-keyed with no
   // task column, so the backend scopes a task by its discovered asset hosts).
   React.useEffect(() => {
-    api.tasks().then((r) => setTasks(r.tasks)).catch(() => {});
+    api.tasks().then((r) => setTasks(r.tasks)).catch((e) => toast.error((e as Error).message));
   }, []);
 
   // Debounce both filters so we don't refetch on every keystroke.
@@ -157,7 +158,7 @@ export default function TrafficPage() {
     api
       .trafficMeta(exId)
       .then((m) => setSelected(m))
-      .catch(() => {});
+      .catch((e) => toast.error((e as Error).message));
     // Drop the param so a refresh doesn't re-trigger the jump.
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
@@ -183,7 +184,7 @@ export default function TrafficPage() {
         .then((r) => {
           if (alive) setTraffic(r);
         })
-        .catch(() => {});
+        .catch((e) => { if (alive) toast.error((e as Error).message, { id: "traffic-load" }); });
     void load();
     const t = page === 0 ? setInterval(load, 5000) : null;
     return () => {

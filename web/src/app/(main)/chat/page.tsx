@@ -445,7 +445,7 @@ function ChatView({
         cursorRef.current = r.cursor;
         setRunning(r.running);
       })
-      .catch(() => {});
+      .catch((e) => { if (live) toast.error((e as Error).message, { id: `conversation-${conv.id}-load` }); });
     return () => {
       live = false;
     };
@@ -741,9 +741,9 @@ export default function ChatPage() {
     api.conversations().then(setConvs).catch(() => setConvs([]));
   }, []);
   React.useEffect(() => {
-    api.agents().then(setAgents).catch(() => {});
-    api.llmProfiles().then(setProfiles).catch(() => {});
-    api.tasks().then((r) => setTasks(r.tasks)).catch(() => {});
+    api.agents().then(setAgents).catch((e) => toast.error((e as Error).message));
+    api.llmProfiles().then(setProfiles).catch((e) => toast.error((e as Error).message));
+    api.tasks().then((r) => setTasks(r.tasks)).catch((e) => toast.error((e as Error).message));
     reloadConvs();
   }, [reloadConvs]);
 

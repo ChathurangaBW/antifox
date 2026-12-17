@@ -55,7 +55,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
     api
       .findings(taskId)
       .then(setFindings)
-      .catch(() => {});
+      .catch((e) => toast.error((e as Error).message));
   }, [taskId]);
 
   React.useEffect(() => {

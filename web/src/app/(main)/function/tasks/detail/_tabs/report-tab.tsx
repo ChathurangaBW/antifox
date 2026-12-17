@@ -31,7 +31,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
     api
       .reportStatus(taskId)
       .then((j) => active && setJob(j))
-      .catch(() => {});
+      .catch((e) => { if (active) toast.error((e as Error).message, { id: `report-status-${taskId}` }); });
     return () => {
       active = false;
     };
@@ -56,7 +56,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
           setJob(j);
           if (j.status === "failed") toast.error(t("taskDetail.report.genFailed", { msg: j.error ?? "" }));
         })
-        .catch(() => {});
+        .catch((e) => toast.error((e as Error).message, { id: `report-status-${taskId}` }));
     }, 5000);
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);

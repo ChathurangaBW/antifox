@@ -217,7 +217,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
         .then((r) => {
           if (alive) setTaskTokens(r.total);
         })
-        .catch(() => {});
+        .catch((e) => { if (alive) toast.error((e as Error).message, { id: `task-tokens-${taskId}` }); });
     void load();
     const t = setInterval(load, 5000);
     return () => {
@@ -231,7 +231,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     const load = () =>
       api.interceptTask(taskId)
         .then((rows) => { if (alive) setPendingIntercepts(rows.filter((r) => r.status === "pending")); })
-        .catch(() => {});
+        .catch((e) => { if (alive) toast.error((e as Error).message, { id: `task-intercepts-${taskId}` }); });
     void load();
     const t = setInterval(load, 5000);
     return () => { alive = false; clearInterval(t); };
@@ -273,7 +273,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
       api
         .activity(taskId)
         .then((r) => setAllActivity(r.items))
-        .catch(() => {})
+        .catch((e) => toast.error((e as Error).message))
         .finally(() => setLoaded(true));
       return;
     }
@@ -303,7 +303,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     const load = () =>
       api.intents(taskId).then((nodes) => {
         if (active) setIntents(nodes);
-      }).catch(() => {});
+      }).catch((e) => { if (active) toast.error((e as Error).message, { id: `task-intents-${taskId}` }); });
     void load();
     const t = setInterval(load, 5000);
     return () => {
