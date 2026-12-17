@@ -205,6 +205,29 @@ func TestPolicyKeyRotation(t *testing.T) {
 	}
 }
 
+func TestPolicyKeysReportConfigurationState(t *testing.T) {
+	f := newRBACAuditFixture(t)
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEY", "")
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEYS", "")
+	unconfigured := f.send(http.MethodGet, "/api/v1/security/policy-keys", f.viewT, "")
+	if unconfigured.Code != http.StatusOK || !strings.Contains(unconfigured.Body.String(), `"configured":false`) {
+		t.Fatalf("unconfigured: %d %s", unconfigured.Code, unconfigured.Body)
+	}
+	if strings.Contains(unconfigured.Body.String(), "BEGIN PUBLIC KEY") {
+		t.Fatal("public key material leaked in the empty state")
+	}
+	_, pub := newPolicyTestKey(t)
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEY", string(pub))
+	configured := f.send(http.MethodGet, "/api/v1/security/policy-keys", f.viewT, "")
+	if configured.Code != http.StatusOK || !strings.Contains(configured.Body.String(), `"configured":true`) {
+		t.Fatalf("configured: %d %s", configured.Code, configured.Body)
+	}
+	t.Setenv("ANTIFOX_POLICY_PUBLIC_KEY", "not a public key")
+	if invalid := f.send(http.MethodGet, "/api/v1/security/policy-keys", f.viewT, ""); invalid.Code != http.StatusServiceUnavailable {
+		t.Fatalf("invalid key must stay a service error: %d %s", invalid.Code, invalid.Body)
+	}
+}
+
 func TestPolicyTrustPreflight(t *testing.T) {
 	f := newRBACAuditFixture(t)
 	keyA, pubA := newPolicyTestKey(t)

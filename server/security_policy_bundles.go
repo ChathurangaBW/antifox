@@ -13,6 +13,10 @@ import (
 	"antifox/security/policybundle"
 )
 
+// ErrPolicyKeyNotConfigured distinguishes an unconfigured optional trust key
+// from a server failure.
+var ErrPolicyKeyNotConfigured = errors.New("policy bundle public key is not configured")
+
 // PolicyBundleTrustedKeys returns the operator-configured verification key
 // set. During rotation the environment can hold the outgoing and incoming
 // keys together. Only public material is read.
@@ -22,20 +26,25 @@ func (m *Manager) PolicyBundleTrustedKeys() ([]policybundle.TrustedKey, error) {
 		raw = strings.TrimSpace(os.Getenv("ANTIFOX_POLICY_PUBLIC_KEY"))
 	}
 	if raw == "" {
-		return nil, errors.New("policy bundle public key is not configured")
+		return nil, ErrPolicyKeyNotConfigured
 	}
 	return policybundle.ParseTrustedKeys([]byte(raw))
 }
 
 // securityPolicyKeys reports fingerprints of trusted public keys so an
-// operator can confirm a rotation. Private material is never accepted.
+// operator can confirm a rotation. Private material is never accepted. An
+// unconfigured key is a valid empty state, not a service failure.
 func (s *Server) securityPolicyKeys(w http.ResponseWriter, _ *http.Request) {
 	keys, err := s.m.PolicyBundleTrustedKeys()
+	if errors.Is(err, ErrPolicyKeyNotConfigured) {
+		writeJSON(w, http.StatusOK, map[string]any{"keys": []policybundle.TrustedKey{}, "configured": false})
+		return
+	}
 	if err != nil {
 		writeErr(w, http.StatusServiceUnavailable, "policy verification keys unavailable")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"keys": keys})
+	writeJSON(w, http.StatusOK, map[string]any{"keys": keys, "configured": true})
 }
 
 // securitySubmitPolicyBundle verifies a detached signature and records the
