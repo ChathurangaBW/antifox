@@ -4,7 +4,7 @@
 // are passed through and formatted at the call site.
 
 import i18n from "@/i18n/config";
-import { COOKIE_MAX_AGE, TOKEN_KEY } from "@/lib/auth";
+import { auth, TOKEN_KEY } from "@/lib/auth";
 import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
 import type {
@@ -41,15 +41,13 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   // Backend slide extension: new when active token,Replace Local Storage cookie Source SSE).
   const refreshed = r.headers.get("X-Refresh-Token");
   if (refreshed && typeof window !== "undefined") {
-    localStorage.setItem(TOKEN_KEY, refreshed);
-    document.cookie = `${TOKEN_KEY}=${encodeURIComponent(refreshed)}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+    auth.setToken(refreshed);
   }
   if (r.status === 401) {
     // Authentication request (/auth/login and similar). A 401 is a document error: the caller shows a hint and must not trigger a refresh, otherwise the login-failure message is lost.
     // Other Ends 401 = Session expired, clear token And back to the login page.
     if (!path.startsWith("/auth/") && typeof window !== "undefined") {
-      localStorage.removeItem(TOKEN_KEY);
-      document.cookie = `${TOKEN_KEY}=; path=/; max-age=0`;
+      auth.clearToken();
       window.location.href = "/login";
     }
     const msg = await r.json().then((j) => j?.error).catch(() => null);
@@ -227,8 +225,7 @@ export const api = {
       // It'll be obsolete. token(Including this session; backend to send a new token,Here, replace local storage instantaneously.
       // Avoid the next user request to be posted (other equipment used) token It's still not working.
       if (r.token && typeof window !== "undefined") {
-        localStorage.setItem(TOKEN_KEY, r.token);
-        document.cookie = `${TOKEN_KEY}=${encodeURIComponent(r.token)}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+        auth.setToken(r.token);
       }
       return r;
     }),

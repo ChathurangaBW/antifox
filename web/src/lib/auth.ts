@@ -2,6 +2,14 @@ export const TOKEN_KEY = "antifox_token";
 // Auto-logout disabled: keep the cookie for ~10 years (session ends on explicit logout).
 export const COOKIE_MAX_AGE = 10 * 365 * 24 * 60 * 60;
 
+// The Next middleware reads this cookie. The Cookie Store API is not available
+// in every supported browser, so document.cookie stays the synchronous,
+// cross-browser write path; all callers go through these helpers.
+function syncTokenCookie(value: string, maxAge: number): void {
+  // biome-ignore lint/suspicious/noDocumentCookie: cross-browser cookie required by Next middleware
+  document.cookie = `${TOKEN_KEY}=${value ? encodeURIComponent(value) : ""}; path=/; max-age=${maxAge}${value ? "; SameSite=Lax" : ""}`;
+}
+
 export interface CurrentUser {
   id: string;
   name: string;
@@ -20,13 +28,12 @@ export const auth = {
 
   setToken(token: string): void {
     localStorage.setItem(TOKEN_KEY, token);
-    // Sync cookie,For Next.js middleware Service Read
-    document.cookie = `${TOKEN_KEY}=${encodeURIComponent(token)}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+    syncTokenCookie(token, COOKIE_MAX_AGE);
   },
 
   clearToken(): void {
     localStorage.removeItem(TOKEN_KEY);
-    document.cookie = `${TOKEN_KEY}=; path=/; max-age=0`;
+    syncTokenCookie("", 0);
   },
 
   // From JWT payload Parsing the current user, only for display, not for signature authentication.
