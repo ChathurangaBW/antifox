@@ -51,3 +51,18 @@ func TestCatalogIsStableCopy(t *testing.T) {
 		t.Fatal("catalog was mutated through its returned slice")
 	}
 }
+
+func TestBoundedLimitsDetailTo512Bytes(t *testing.T) {
+	short := "ordinary failure"
+	if got := bounded(short); got != short {
+		t.Fatalf("short detail changed: %q", got)
+	}
+	exact := strings.Repeat("a", 512)
+	if got := bounded(exact); got != exact {
+		t.Fatalf("512-byte detail changed (len %d)", len(got))
+	}
+	long := strings.Repeat("b", 600)
+	if got := bounded(long); got != long[:512] {
+		t.Fatalf("long detail was not capped at 512 bytes (len %d)", len(got))
+	}
+}

@@ -2,8 +2,10 @@ package keydist
 
 import (
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
 	"strings"
@@ -100,5 +102,61 @@ func TestManifestValidation(t *testing.T) {
 	}
 	if _, err := Parse([]byte(strings.Repeat("x", MaxSize+1))); err == nil {
 		t.Fatal("oversized manifest accepted")
+	}
+}
+
+func TestPrivateKeyPEMAcceptsPKCS8AndSEC1(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sec1, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, der := range map[string][]byte{"pkcs8": pkcs8, "sec1": sec1} {
+		raw := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
+		got, err := ParsePrivateKeyPEM(raw)
+		if err != nil || !got.Equal(key) {
+			t.Fatalf("%s private key: %v", name, err)
+		}
+	}
+	if _, err := ParsePrivateKeyPEM([]byte("not a key")); err == nil {
+		t.Fatal("garbage accepted as a private key")
+	}
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rsaPEM, err := x509.MarshalPKCS8PrivateKey(rsaKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParsePrivateKeyPEM(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: rsaPEM})); err == nil {
+		t.Fatal("non-ECDSA private key accepted")
+	}
+}
+
+func TestAlgorithmNamesSupportedKeys(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := Algorithm(&key.PublicKey); got != "ecdsa" {
+		t.Fatalf("ecdsa: %q", got)
+	}
+	if got := Algorithm(pub); got != "ed25519" {
+		t.Fatalf("ed25519: %q", got)
+	}
+	if got := Algorithm(nil); got != "" {
+		t.Fatalf("unsupported key: %q", got)
 	}
 }
