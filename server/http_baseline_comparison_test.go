@@ -36,8 +36,21 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	extraTokens := map[string]string{}
+	for _, role := range []struct{ label, role string }{{"viewer", db.RBACRoleViewer}, {"operator", db.RBACRoleOperator}} {
+		account, err := m.pg.CreateRBACUser("http-baseline-"+role.label, "", "fixture-hash", true, []string{role.role})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.pg.DeleteRBACUser(account.ID)
+		extraTokens[role.label], err = signJWTTTL(s.jwtKey, account.ID, account.Username, account.TokenVersion, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	handler := s.Handler()
 	var observed []snapshotContract
+	snapshotRole := ""
 	call := func(method, path, body string, authenticated bool) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -47,8 +60,12 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		t.Logf("%s %s authenticated=%t status=%d", method, path, authenticated, rec.Code)
+		key := normalizeContractPath(path)
+		if snapshotRole != "" {
+			key += "|" + snapshotRole
+		}
 		observed = append(observed, snapshotContract{
-			Method: method, Path: normalizeContractPath(path), Status: rec.Code,
+			Method: method, Path: key, Status: rec.Code,
 			Schema: jsonShape(rec.Body.Bytes()),
 		})
 		return rec
@@ -299,6 +316,41 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 	if rec := call("PUT", "/api/settings", `{bad json`, true); rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid settings body: %d", rec.Code)
 	}
+	// Role sweep across baseline routes that exist in both trees. Statuses and
+	// shapes are recorded in the signed snapshot for the version-diff gate.
+	sweep := []string{
+		"/api/agents", "/api/assets", "/api/assets/counts", "/api/audit", "/api/audit/logs",
+		"/api/auth/status", "/api/companies", "/api/conversations", "/api/exploration/activity",
+		"/api/exploration/findings", "/api/exploration/frontier", "/api/exploration/graph",
+		"/api/exploration/intents", "/api/exploration/tokens", "/api/health",
+		"/api/intercept/history", "/api/intercept/pending", "/api/intercept/rules",
+		"/api/intercept/tool-config", "/api/knowledge", "/api/knowledge/categories",
+		"/api/knowledge/config", "/api/knowledge/logs", "/api/llm", "/api/llm/pool",
+		"/api/llm/profiles", "/api/llm/roles", "/api/logs", "/api/logs/history", "/api/mcp",
+		"/api/mcp/stats", "/api/rbac/me", "/api/rbac/metadata", "/api/rbac/roles", "/api/rbac/users",
+		"/api/report", "/api/report-settings", "/api/report-templates", "/api/report/status",
+		"/api/reports", "/api/settings", "/api/skills", "/api/skills/stats", "/api/stats",
+		"/api/tasks", "/api/tokens/conversations", "/api/tokens/daily", "/api/tools",
+		"/api/tools/kali", "/api/tools/usage",
+	}
+	for _, actor := range []struct{ label, token string }{
+		{"anonymous", ""}, {"admin", token}, {"viewer", extraTokens["viewer"]}, {"operator", extraTokens["operator"]},
+	} {
+		snapshotRole = actor.label
+		for _, path := range sweep {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			if actor.token != "" {
+				req.Header.Set("Authorization", "Bearer "+actor.token)
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			key := normalizeContractPath(path) + "|" + actor.label
+			observed = append(observed, snapshotContract{
+				Method: http.MethodGet, Path: key, Status: rec.Code, Schema: jsonShape(rec.Body.Bytes()),
+			})
+		}
+	}
+	snapshotRole = ""
 	restoreToolConfig()
 	writeContractSnapshot(t, observed)
 }

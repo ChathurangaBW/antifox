@@ -151,6 +151,34 @@ Raw local evidence: `/tmp/opencode/http-contracts.kpodc7` (baseline),
 `/tmp/opencode/http-contracts.8lrsZ9` (current). This is broader contract
 coverage, still not full runtime parity across every route, role and mutation.
 
+## Role sweep and 235-contract signed diff
+
+The shared fixture also sweeps 50 baseline GET routes as anonymous, admin,
+viewer and operator (200 observations, deduplicated by method/path/role into
+the snapshot). Excluded are SSE streams, traffic routes with no recorder,
+update checks, report downloads and routes requiring live entity ids. Both
+trees passed, and the signed diff over the resulting snapshots reports:
+
+```text
+baseline=235 current=235 changes=8 regressions=0
+Verified OK
+schema GET /api/rbac/metadata        200 -> 200
+schema GET /api/rbac/metadata|admin  200 -> 200
+schema GET /api/rbac/metadata|operator 200 -> 200
+schema GET /api/rbac/metadata|viewer 200 -> 200
+schema GET /api/settings             200 -> 200
+schema GET /api/settings|admin       200 -> 200
+schema GET /api/settings|operator    200 -> 200
+schema GET /api/settings|viewer      200 -> 200
+```
+
+All eight changes are additive object fields (new settings and RBAC permission
+metadata); no status changed for any route/role. Raw local evidence:
+`/tmp/opencode/http-sweep-dc8acd3.json`,
+`/tmp/opencode/http-sweep-feature-ultra-integration.json` and the signed
+`report-sweep.json`. This still covers only the selected routes and does not
+establish full runtime parity.
+
 ## Signed version-diff gate
 
 Running the shared fixture with `ANTIFOX_HTTP_SNAPSHOT=<file>` (and optional
