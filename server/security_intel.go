@@ -12,6 +12,7 @@ import (
 
 	"antifox/db"
 	"antifox/security/intel"
+	"antifox/security/taxii"
 )
 
 func (s *Server) securityListIntelDecisions(w http.ResponseWriter, r *http.Request) {
@@ -101,20 +102,13 @@ func (s *Server) securityPullSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid source id")
 		return
 	}
-	sources, err := s.m.pg.ListSecuritySources()
-	if err != nil {
-		writeErr(w, http.StatusServiceUnavailable, "security sources unavailable")
+	source, err := s.securitySourceByID(id)
+	if errors.Is(err, db.ErrSecuritySourceNotFound) {
+		writeErr(w, http.StatusNotFound, "security source not found")
 		return
 	}
-	var uri string
-	for _, source := range sources {
-		if source.ID == id {
-			uri = source.SourceURI
-			break
-		}
-	}
-	if uri == "" {
-		writeErr(w, http.StatusNotFound, "security source not found")
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "security sources unavailable")
 		return
 	}
 	token, err := s.m.SourceAuthToken(id)
@@ -122,10 +116,25 @@ func (s *Server) securityPullSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "source credential unavailable")
 		return
 	}
-	subject, body, err := pullFeed(r.Context(), uri, token)
-	if err != nil {
-		writeErr(w, http.StatusBadGateway, "feed intake failed")
-		return
+	var subject string
+	var body []byte
+	if source.SourceType == "taxii" {
+		if source.CollectionID == "" {
+			writeErr(w, http.StatusBadRequest, "TAXII collection not selected")
+			return
+		}
+		body, err = taxii.FetchObjects(r.Context(), taxii.Client(), source.SourceURI, source.CollectionID, token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, "TAXII intake failed")
+			return
+		}
+		subject = intakeSubject(body)
+	} else {
+		subject, body, err = pullFeed(r.Context(), source.SourceURI, token)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, "feed intake failed")
+			return
+		}
 	}
 	parsed, err := intel.Parse(body)
 	if err != nil {
@@ -142,6 +151,12 @@ func (s *Server) securityPullSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, dec)
+}
+
+// intakeSubject identifies exactly the bytes that were parsed and reviewed.
+func intakeSubject(body []byte) string {
+	sum := sha256.Sum256(body)
+	return "intake:" + hex.EncodeToString(sum[:])
 }
 
 // pullFeed fetches a bounded feed body and returns its quarantine subject

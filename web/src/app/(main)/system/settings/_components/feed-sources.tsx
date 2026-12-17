@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityIntelDecision, SecuritySource } from "@/lib/types";
+import type { SecurityIntelDecision, SecuritySource, TaxiiCollection } from "@/lib/types";
 
 export function FeedSources() {
   const { t } = useTranslation();
@@ -23,6 +23,8 @@ export function FeedSources() {
   const [name, setName] = React.useState("");
   const [sourceType, setSourceType] = React.useState<SecuritySource["source_type"]>("http");
   const [uri, setUri] = React.useState("");
+  const [collectionId, setCollectionId] = React.useState("");
+  const [collections, setCollections] = React.useState<Record<number, TaxiiCollection[]>>({});
   const [token, setToken] = React.useState("");
   const [rotation, setRotation] = React.useState<Record<number, string>>({});
   const [busy, setBusy] = React.useState(false);
@@ -37,9 +39,13 @@ export function FeedSources() {
     if (!canWrite || busy) return;
     setBusy(true);
     try {
-      await api.securityCreateSource({ name: name.trim(), source_type: sourceType, source_uri: uri.trim(), auth_token: token.trim() });
+      await api.securityCreateSource({
+        name: name.trim(), source_type: sourceType, source_uri: uri.trim(),
+        collection_id: sourceType === "taxii" ? collectionId.trim() : "", auth_token: token.trim(),
+      });
       setName("");
       setUri("");
+      setCollectionId("");
       setToken("");
       setSources(await api.securitySources());
       toast.success(t("settings.feedSources.saved"));
@@ -92,6 +98,35 @@ export function FeedSources() {
     }
   }
 
+  async function discover(source: SecuritySource) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      const found = await api.securityDiscoverSource(source.id);
+      setCollections((prev) => ({ ...prev, [source.id]: found }));
+      toast.success(t("settings.feedSources.discovered"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chooseCollection(source: SecuritySource, id: string) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      await api.securitySetSourceCollection(source.id, id);
+      setSources(await api.securitySources());
+      setCollections((prev) => ({ ...prev, [source.id]: [] }));
+      toast.success(t("settings.feedSources.collectionSaved"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function replaceToken(source: SecuritySource) {
     if (!canWrite || busy) return;
     setBusy(true);
@@ -130,6 +165,12 @@ export function FeedSources() {
                 <SelectItem value="misp">MISP</SelectItem>
               </SelectContent>
             </Select>
+            {sourceType === "taxii" && (
+              <>
+                <Label htmlFor="feed-collection">{t("settings.feedSources.collection")}</Label>
+                <Input id="feed-collection" value={collectionId} onChange={(e) => setCollectionId(e.target.value)} disabled={busy} placeholder={t("settings.feedSources.collectionHint")} />
+              </>
+            )}
             <Label htmlFor="feed-token">{t("settings.feedSources.token")}</Label>
             <Input id="feed-token" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} disabled={busy} />
             <Button type="button" disabled={busy || !name.trim() || !uri.trim() || (sourceType === "misp" && !token.trim())} onClick={() => void createSource()}>
@@ -148,6 +189,26 @@ export function FeedSources() {
             </p>
             {source.auth_token_unreadable && (
               <p role="alert" className="text-xs text-amber-500">{t("settings.feedSources.recoveryHint")}</p>
+            )}
+            {source.source_type === "taxii" && (
+              <div className="flex flex-col gap-2">
+                <p className="text-muted-foreground text-xs">
+                  {t("settings.feedSources.collection")}: {source.collection_id || t("settings.feedSources.collectionMissing")}
+                </p>
+                {canWrite && (
+                  <>
+                    <Button type="button" variant="outline" disabled={busy || source.auth_token_unreadable} onClick={() => void discover(source)}>
+                      {t("settings.feedSources.discover")}
+                    </Button>
+                    {(collections[source.id] ?? []).map((collection) => (
+                      <Button key={collection.id} type="button" variant="ghost" size="sm" disabled={busy || !collection.can_read}
+                        onClick={() => void chooseCollection(source, collection.id)}>
+                        {collection.title || collection.id} · {collection.id}
+                      </Button>
+                    ))}
+                  </>
+                )}
+              </div>
             )}
             {canWrite && (
               <div className="flex gap-2">

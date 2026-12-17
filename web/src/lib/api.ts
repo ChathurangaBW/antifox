@@ -18,7 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
-  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle,
+  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, TaxiiCollection,
   SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun,
 } from "@/lib/types";
 
@@ -120,8 +120,12 @@ export const api = {
   // enabled by registering a feed.
   securitySources: () =>
     get<{ sources: SecuritySource[] }>("/v1/security/intel/sources").then((r) => arr(r.sources)),
-  securityCreateSource: (source: { name: string; source_type: SecuritySource["source_type"]; source_uri: string; auth_token: string }) =>
+  securityCreateSource: (source: { name: string; source_type: SecuritySource["source_type"]; source_uri: string; collection_id?: string; auth_token: string }) =>
     post<SecuritySource>("/v1/security/intel/sources", source),
+  securityDiscoverSource: (id: number) =>
+    post<{ collections: TaxiiCollection[] }>(`/v1/security/intel/sources/${id}/discover`).then((r) => arr(r.collections)),
+  securitySetSourceCollection: (id: number, collectionId: string) =>
+    put<SecuritySource>(`/v1/security/intel/sources/${id}/collection`, { collection_id: collectionId }),
   securityReplaceSourceCredential: (id: number, authToken: string) =>
     put<SecuritySource>(`/v1/security/intel/sources/${id}/credential`, { auth_token: authToken }),
   securityPullSource: (id: number) =>

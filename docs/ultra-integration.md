@@ -15,7 +15,7 @@ and documentation are reviewed rather than blindly imported.
 |---|---|---|---|
 | 1 | Governed threat-intelligence hub | `db/schema.sql`, new intelligence store and server API | Not started |
 | 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | Not started |
-| 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | **In progress:** a manual HTTP pull parses MISP `Attribute` arrays (IP, domain, URL, hashes, email) into quarantined indicators. TAXII discovery, cursors and MISP sync are not implemented. |
+| 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | **In progress:** manual TAXII 2.1 collection discovery, origin-bounded paginated object fetch and collection selection; MISP `Attribute` parsing. MISP sync, TAXII cursors and client certificates are not implemented. |
 | 4 | Indicator tags affect verdicts | Intelligence store and `guard/` | Not started |
 | 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. The optional disabled-only feed registry stores HTTP/TAXII/MISP tokens with the same key; source-list responses expose only `auth_token_set` and `auth_token_unreadable`. A disposable-PostgreSQL Playwright E2E proves wrong-key warnings, recovery and failed-agent-preflight retry through the actual settings UI. No active feed puller, schedule, complete reference source model or live rollout qualification exists. |
 | 6 | Sigma/YARA/Suricata intake | New parser-only quarantine path | Not started |

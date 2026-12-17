@@ -42,10 +42,11 @@ func (s *Server) securityCreateSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name       string `json:"name"`
-		SourceType string `json:"source_type"`
-		SourceURI  string `json:"source_uri"`
-		AuthToken  string `json:"auth_token"`
+		Name         string `json:"name"`
+		SourceType   string `json:"source_type"`
+		SourceURI    string `json:"source_uri"`
+		CollectionID string `json:"collection_id"`
+		AuthToken    string `json:"auth_token"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if err := decode(r, &in); err != nil || len(in.AuthToken) > 512 {
@@ -57,7 +58,7 @@ func (s *Server) securityCreateSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "source credential unavailable")
 		return
 	}
-	source, err := s.m.pg.CreateSecuritySource(in.Name, in.SourceType, in.SourceURI, sealed,
+	source, err := s.m.pg.CreateSecuritySource(in.Name, in.SourceType, in.SourceURI, in.CollectionID, sealed,
 		actor.User.ID, actor.User.Username)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid or duplicate security source")

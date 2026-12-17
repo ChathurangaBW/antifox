@@ -487,9 +487,17 @@ export interface SecuritySource {
   name: string;
   source_type: "http" | "taxii" | "misp";
   source_uri: string;
+  collection_id: string;
   enabled: boolean;
   auth_token_set: boolean;
   auth_token_unreadable: boolean;
+}
+
+export interface TaxiiCollection {
+  id: string;
+  title: string;
+  can_read: boolean;
+  can_write: boolean;
 }
 
 export interface SecurityPolicyBundle {

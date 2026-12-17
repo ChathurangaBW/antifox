@@ -225,6 +225,7 @@ CREATE TABLE IF NOT EXISTS sec_sources (
 DROP TRIGGER IF EXISTS trg_sec_sources_upd ON sec_sources;
 CREATE TRIGGER trg_sec_sources_upd BEFORE UPDATE ON sec_sources
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS collection_id TEXT NOT NULL DEFAULT '';
 
 -- Review ledger for imported indicators and verdicts. Rows are not detections
 -- and do not enable a feed scheduler.
