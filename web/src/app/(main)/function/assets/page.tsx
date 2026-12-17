@@ -238,7 +238,6 @@ export default function AssetsPage() {
   const [page, setPage] = React.useState(0);
   const [size, setSize] = React.useState(50);
   const [dslError, setDslError] = React.useState("");
-  const [refreshKey, setRefreshKey] = React.useState(0);
 
   // Per-task filter. Assets carry task_ids[]; we compose `task_id==N` into the
   // server-side DSL so filtering + pagination totals stay correct across all pages
@@ -272,16 +271,12 @@ export default function AssetsPage() {
 
   // Companies reload scoped to the selected task (Enterprise tab respects the task filter:
   // only companies owning assets in the task are shown; "all" ⇒ global).
-  React.useEffect(() => {
+  const reloadCompanies = React.useCallback(() => {
     api.companies(taskFilter === "all" ? 0 : Number(taskFilter)).then(setCompanies).catch((e) => toast.error((e as Error).message, { id: "asset-companies-load" }));
-  }, [taskFilter, refreshKey]);
-
-  // Manual refresh: reload counts/companies and re-fetch the current page.
-  const refresh = React.useCallback(() => {
-    loadMeta();
-    setRefreshKey((k) => k + 1);
-    setSelected(new Set());
-  }, [loadMeta]);
+  }, [taskFilter]);
+  React.useEffect(() => {
+    reloadCompanies();
+  }, [reloadCompanies]);
 
   const toggleSelect = (id: number) => {
     setSelected((prev) => {
@@ -399,9 +394,13 @@ export default function AssetsPage() {
     : userDsl;
 
   // Server-side paginated page loader for the active data tab (company tab excluded).
-  React.useEffect(() => {
+  const pageTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pageGeneration = React.useRef(0);
+  const reloadPage = React.useCallback(() => {
     if (tab === "company") return;
     const dsl = effectiveDsl;
+    const generation = ++pageGeneration.current;
+    if (pageTimer.current) clearTimeout(pageTimer.current);
     setLoading(true);
     const offset = page * size;
     const run = async () => {
@@ -409,32 +408,42 @@ export default function AssetsPage() {
         const r = dsl
           ? await api.searchAssets(dsl, tab, size, offset)
           : await api.assets(tab, size, offset);
+        if (generation !== pageGeneration.current) return;
         setRows(r.assets);
         setTotal(r.total);
         setDslError("");
       } catch (e) {
+        if (generation !== pageGeneration.current) return;
         setDslError(String((e as Error)?.message ?? e));
         setRows([]);
         setTotal(0);
       } finally {
-        setLoading(false);
-        setLoaded(true);
+        if (generation === pageGeneration.current) {
+          setLoading(false);
+          setLoaded(true);
+        }
       }
     };
     // Debounce only while the user is typing a query; task-filter changes apply now.
-    const tid = setTimeout(run, userDsl ? 400 : 0);
-    return () => clearTimeout(tid);
-  }, [tab, page, size, effectiveDsl, userDsl, refreshKey]);
+    pageTimer.current = setTimeout(run, userDsl ? 400 : 0);
+  }, [tab, page, size, effectiveDsl, userDsl]);
+  React.useEffect(() => {
+    reloadPage();
+    return () => {
+      if (pageTimer.current) clearTimeout(pageTimer.current);
+    };
+  }, [reloadPage]);
 
   // When a task is selected, recompute per-type badge counts scoped to that task.
   // The /assets/counts endpoint is global-only, so we count each data type via the
   // DSL (limit=1, read total). "all" ⇒ clear and fall back to the global counts.
-  React.useEffect(() => {
+  const taskCountsGeneration = React.useRef(0);
+  const reloadTaskCounts = React.useCallback(() => {
+    const generation = ++taskCountsGeneration.current;
     if (taskFilter === "all") {
       setTaskCounts(null);
       return;
     }
-    let cancelled = false;
     const clause = `task_id==${taskFilter}`;
     const types = TABS.filter((t) => t.key !== "company").map((t) => t.key);
     void Promise.all(
@@ -445,12 +454,22 @@ export default function AssetsPage() {
           .catch(() => [type, 0] as const),
       ),
     ).then((entries) => {
-      if (!cancelled) setTaskCounts(Object.fromEntries(entries));
+      if (generation === taskCountsGeneration.current) setTaskCounts(Object.fromEntries(entries));
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [taskFilter, refreshKey]);
+  }, [taskFilter]);
+  React.useEffect(() => {
+    reloadTaskCounts();
+  }, [reloadTaskCounts]);
+
+  // Manual refresh: reload counts/companies and re-fetch the current page. The
+  // loaders are called directly so a refresh does not need a trigger-only key.
+  const refresh = React.useCallback(() => {
+    loadMeta();
+    reloadCompanies();
+    reloadPage();
+    reloadTaskCounts();
+    setSelected(new Set());
+  }, [loadMeta, reloadCompanies, reloadPage, reloadTaskCounts]);
 
   const companyById = React.useMemo(() => {
     const m = new Map<number, string>();
