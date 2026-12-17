@@ -370,15 +370,10 @@ export default function DashboardPage() {
     [isTaskScoped, selectedTask, tasks],
   );
 
-  const selectedTaskName = React.useMemo(
-    () =>
-      selectedTaskObj
-        ? taskLabel(selectedTaskObj)
-        : isTaskScoped
-          ? `#${selectedTask}`
-          : "",
-    [selectedTaskObj, isTaskScoped, selectedTask],
-  );
+  const selectedTaskName = React.useMemo(() => {
+    if (selectedTaskObj) return taskLabel(selectedTaskObj);
+    return isTaskScoped ? `#${selectedTask}` : "";
+  }, [selectedTaskObj, isTaskScoped, selectedTask]);
 
   const findingsBySev = React.useMemo(() => {
     const m = { critical: 0, high: 0, medium: 0, low: 0 };

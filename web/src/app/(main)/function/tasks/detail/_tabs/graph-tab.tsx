@@ -122,6 +122,11 @@ function viewKind(n: TaskNode): ExploreKind {
   return n.type === "fact" && n.state === "origin" ? "begin" : n.type;
 }
 
+function nodeBorderClass(selected: boolean, isLive: boolean): string {
+  if (selected) return "border-blue-500";
+  return isLive ? "border-blue-400/70" : "border-transparent";
+}
+
 function prioTone(p: number): Tone {
   if (p >= 8) return "red";
   if (p >= 5) return "amber";
@@ -303,7 +308,7 @@ function ExploreNode({ data, selected }: NodeProps<ExploreRFNode>) {
     <div
       className={cn(
         "w-[240px] cursor-pointer rounded-2xl border-2 transition-colors",
-        selected ? "border-blue-500" : isLive ? "border-blue-400/70" : "border-transparent",
+        nodeBorderClass(selected, isLive),
       )}
     >
       <div className="group relative rounded-[14px] border border-black/[0.06] bg-white shadow-sm transition-shadow hover:shadow-lg dark:border-white/10 dark:bg-neutral-900">

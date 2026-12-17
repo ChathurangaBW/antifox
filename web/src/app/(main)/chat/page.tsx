@@ -135,11 +135,9 @@ function LLMProfileRow({
   const [open, setOpen] = React.useState(false);
   const activeDefault = profiles.find((p) => p.is_default);
   const current = selected != null ? profiles.find((p) => Number(p.id) === selected) : null;
-  const label = current
-    ? current.name
-    : activeDefault
-      ? t("chat.llm.defaultNamed", { name: activeDefault.name })
-      : t("chat.llm.default");
+  let label = t("chat.llm.default");
+  if (current) label = current.name;
+  else if (activeDefault) label = t("chat.llm.defaultNamed", { name: activeDefault.name });
 
   return (
     <div className="flex items-center gap-1 px-1 pb-1 pt-0.5">

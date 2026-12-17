@@ -97,6 +97,17 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
   return out;
 }
 
+function decisionTone(decided: string): string {
+  if (decided === "allowed") return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400";
+  if (decided === "timeout") return "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400";
+  return "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400";
+}
+function decisionLabel(decided: string, t: TFunction): string {
+  if (decided === "allowed") return t("transcript.intercept.allowed");
+  if (decided === "timeout") return t("transcript.intercept.timeout");
+  return t("transcript.intercept.denied");
+}
+
 const kindLabel = (k: string, t: TFunction) => {
   if (k === "thinking") return t("transcript.kind.reasoning");
   if (k === "result") return t("transcript.kind.summary");
@@ -224,13 +235,9 @@ function InterceptCard({
         {decided ? (
           <span className={
             "shrink-0 rounded px-2 py-0.5 text-[11px] font-medium " +
-            (decided === "allowed"
-              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
-              : decided === "timeout"
-                ? "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400")
+            decisionTone(decided)
           }>
-            {decided === "allowed" ? t("transcript.intercept.allowed") : decided === "timeout" ? t("transcript.intercept.timeout") : t("transcript.intercept.denied")}
+            {decisionLabel(decided, t)}
           </span>
         ) : (
           <div className="flex shrink-0 gap-1.5">
@@ -285,11 +292,9 @@ function ToolBlock({
   const ToolIcon = toolName === "Bash" ? Terminal : Wrench;
   const running = !result;
   const ok = !!result && !result.is_error;
-  const statusTone = running
-    ? "text-muted-foreground"
-    : ok
-      ? "text-emerald-600 dark:text-emerald-400"
-      : "text-red-600 dark:text-red-400";
+  let statusTone = "text-red-600 dark:text-red-400";
+  if (running) statusTone = "text-muted-foreground";
+  else if (ok) statusTone = "text-emerald-600 dark:text-emerald-400";
   const rawCmd =
     use?.summary.startsWith(toolName) ? use.summary.slice(toolName.length).trimStart() : (use?.summary ?? "");
   const cmd = toolInputText(toolName, rawCmd);

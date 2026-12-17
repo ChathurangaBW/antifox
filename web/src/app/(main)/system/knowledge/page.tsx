@@ -47,6 +47,11 @@ function fmtSize(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
+function semanticKeyState(cfg: KnowledgeConfig | null, t: (key: string) => string): string {
+  if (!cfg?.vector_available) return t("knowledge.statusVectorOff");
+  return cfg.has_key ? t("knowledge.keySet") : t("knowledge.keyMissing");
+}
+
 export default function KnowledgePage() {
   const { t } = useTranslation();
   const [docs, setDocs] = React.useState<KnowledgeDoc[]>([]);
@@ -178,11 +183,9 @@ export default function KnowledgePage() {
     setLogsOpen(true);
   }
 
-  const statusBadge = cfg?.semantic_ready
-    ? <Badge className="bg-emerald-600/15 text-emerald-600 border-emerald-600/30">{t("knowledge.statusSemantic")}</Badge>
-    : cfg?.vector_available
-      ? <Badge variant="outline" className="text-amber-600 border-amber-600/40">{t("knowledge.statusKeyword")}</Badge>
-      : <Badge variant="outline" className="text-muted-foreground">{t("knowledge.statusVectorOff")}</Badge>;
+  let statusBadge = <Badge variant="outline" className="text-muted-foreground">{t("knowledge.statusVectorOff")}</Badge>;
+  if (cfg?.semantic_ready) statusBadge = <Badge className="bg-emerald-600/15 text-emerald-600 border-emerald-600/30">{t("knowledge.statusSemantic")}</Badge>;
+  else if (cfg?.vector_available) statusBadge = <Badge variant="outline" className="text-amber-600 border-amber-600/40">{t("knowledge.statusKeyword")}</Badge>;
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
@@ -414,7 +417,7 @@ export default function KnowledgePage() {
               <div>
                 <div className="text-sm font-medium">{t("knowledge.enableSemantic")}</div>
                 <div className="text-muted-foreground text-xs">
-                  {cfg?.vector_available ? (cfg?.has_key ? t("knowledge.keySet") : t("knowledge.keyMissing")) : t("knowledge.statusVectorOff")}
+                  {semanticKeyState(cfg, t)}
                 </div>
               </div>
               <Switch checked={cfgForm.enabled} onCheckedChange={(v) => setCfgForm({ ...cfgForm, enabled: v })} />

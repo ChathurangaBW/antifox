@@ -691,6 +691,8 @@ function computeDiff(oldText: string, newText: string): DiffLine[] {
   return result;
 }
 
+const DIFF_PREFIX: Record<string, string> = { del: "-", add: "+" };
+
 function DiffView({ oldText, newText }: { oldText: string; newText: string }) {
   const lines = React.useMemo(() => {
     let offset = 0;
@@ -712,7 +714,7 @@ function DiffView({ oldText, newText }: { oldText: string; newText: string }) {
             l.type === "same" && "text-muted-foreground",
           )}
         >
-          <span className="select-none mr-1 opacity-50">{l.type === "del" ? "-" : l.type === "add" ? "+" : " "}</span>
+          <span className="select-none mr-1 opacity-50">{DIFF_PREFIX[l.type] ?? " "}</span>
           {l.text}
         </div>
       ))}

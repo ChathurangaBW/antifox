@@ -140,6 +140,9 @@ export function UpdateCard() {
   const isDocker = info?.mode === "docker";
   const devBuild = info && !info.comparable;
   const pct = progress && progress.percent >= 0 ? progress.percent : null;
+  let progressWidth = "40%";
+  if (pct !== null) progressWidth = `${pct}%`;
+  else if (restarting) progressWidth = "100%";
 
   return (
     <Card className="max-w-2xl lg:max-w-none">
@@ -221,7 +224,7 @@ export function UpdateCard() {
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className="h-full rounded-full bg-primary transition-all"
-                style={{ width: pct !== null ? `${pct}%` : restarting ? "100%" : "40%" }}
+                style={{ width: progressWidth }}
               />
             </div>
           </div>
