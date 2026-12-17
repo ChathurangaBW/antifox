@@ -209,3 +209,21 @@ func TestUntrustedContentTaintsMutatingCalls(t *testing.T) {
 		t.Fatal("taint state is not per guard")
 	}
 }
+
+func TestCommandForExtractsOnlyShellInputs(t *testing.T) {
+	cases := []struct {
+		tool, input, want string
+	}{
+		{"Bash", `{"command":"echo bash"}`, "echo bash"},
+		{"shell_open", `{"command":"echo open"}`, "echo open"},
+		{"shell_send", `{"text":"echo send"}`, "echo send"},
+		{"WebFetch", `{"command":"echo ignored"}`, ""},
+		{"Bash", `not-json`, ""},
+		{"Bash", `{}`, ""},
+	}
+	for _, tc := range cases {
+		if got := commandFor(tc.tool, []byte(tc.input)); got != tc.want {
+			t.Errorf("commandFor(%s, %s) = %q, want %q", tc.tool, tc.input, got, tc.want)
+		}
+	}
+}

@@ -1,6 +1,9 @@
 package safetylab
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestRunAllFixturesPass(t *testing.T) {
 	outcomes := Run()
@@ -22,5 +25,16 @@ func TestRunAllFixturesPass(t *testing.T) {
 		if !seen[id] {
 			t.Fatalf("missing fixture %s", id)
 		}
+	}
+}
+
+func TestSafeRunContainsFixturePanics(t *testing.T) {
+	passed, detail := safeRun(func() (bool, string) { return true, "ok" })
+	if !passed || detail != "ok" {
+		t.Fatalf("normal fixture: %v %q", passed, detail)
+	}
+	passed, detail = safeRun(func() (bool, string) { panic("fixture boom") })
+	if passed || !strings.Contains(detail, "fixture boom") {
+		t.Fatalf("panicking fixture was not contained: %v %q", passed, detail)
 	}
 }
