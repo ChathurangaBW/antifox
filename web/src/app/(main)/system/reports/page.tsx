@@ -396,6 +396,8 @@ export default function ReportsPage() {
             <Label>{t("reports.personnel")}</Label>
             <div className="flex flex-col gap-2">
               {s.personnel.map((p, i) => (
+                // Editable positional rows: a content key would remount the inputs while typing.
+                // biome-ignore lint/suspicious/noArrayIndexKey: positional editable personnel rows keep input focus
                 <div key={i} className="flex flex-wrap items-center gap-2">
                   <Input
                     value={p.name}
@@ -659,15 +661,16 @@ export default function ReportsPage() {
                     </button>
                   </div>
                 </div>
-                {loadingFindings ? (
-                  <div className="text-sm text-muted-foreground py-2">{t("reports.findingsLoading")}</div>
-                ) : taskFindings.length === 0 ? (
+                {loadingFindings && <div className="text-sm text-muted-foreground py-2">{t("reports.findingsLoading")}</div>}
+                {!loadingFindings && taskFindings.length === 0 && (
                   <div className="text-sm text-muted-foreground py-2">{t("reports.findingsEmpty")}</div>
-                ) : visibleFindings.length === 0 ? (
+                )}
+                {!loadingFindings && taskFindings.length > 0 && visibleFindings.length === 0 && (
                   <div className="rounded-md border border-dashed py-6 text-center text-sm text-muted-foreground">
                     {t("reports.findingsNoConfirmed")}
                   </div>
-                ) : (
+                )}
+                {!loadingFindings && taskFindings.length > 0 && visibleFindings.length > 0 && (
                   <>
                     {!showAllFindings && confirmedCount < taskFindings.length && (
                       <p className="text-[11px] text-muted-foreground">
@@ -769,7 +772,9 @@ export default function ReportsPage() {
               <Label>{t("reports.personnel")}</Label>
               <div className="flex flex-col gap-2">
                 {tplForm.personnel.map((p, i) => (
-                  <div key={i} className="flex flex-wrap items-center gap-2">
+                  // Editable positional rows: a content key would remount the inputs while typing.
+                // biome-ignore lint/suspicious/noArrayIndexKey: positional editable personnel rows keep input focus
+                <div key={i} className="flex flex-wrap items-center gap-2">
                     <Input
                       value={p.name}
                       onChange={(e) => setTplPerson(i, { name: e.target.value })}

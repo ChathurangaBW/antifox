@@ -118,16 +118,18 @@ export function ReportTab({ taskId }: { taskId: string }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-muted-foreground text-xs">{t("taskDetail.report.docxHint")}</p>
-        {loading ? (
+        {loading && (
           <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm text-muted-foreground">
             <FileTextIcon className="size-8 opacity-40" />
             {t("common.loading")}
           </div>
-        ) : report ? (
+        )}
+        {!loading && report && (
           <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/40 p-4 font-mono text-xs whitespace-pre-wrap">
             {report}
           </pre>
-        ) : (
+        )}
+        {!loading && !report && (
           <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm text-muted-foreground">
             <FileTextIcon className="size-8 opacity-40" />
             {t("taskDetail.report.empty")}

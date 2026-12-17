@@ -665,14 +665,16 @@ export function SessionsTab({ taskId }: { taskId: string }) {
           className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!"
         >
           <div className="min-w-0 max-w-full p-4" ref={contentRef}>
-            {!loaded ? (
+            {!loaded && (
               <div className="flex items-center gap-2 pl-9 text-xs text-muted-foreground">
                 <Loader2Icon className="size-3.5 animate-spin" />
                 Loading active stream...
               </div>
-            ) : activity.length ? (
+            )}
+            {loaded && activity.length > 0 && (
               <Transcript activity={activity} live={active.live} taskId={taskId} chat={isMain} />
-            ) : (
+            )}
+            {loaded && activity.length === 0 && (
               <div className="pl-9 text-xs text-muted-foreground">
                 {isMain
                   ? "No dialogue yet. Here's to God. Agent Sending messages, directing exploration or intervening processes."

@@ -148,15 +148,17 @@ function MembersTab({
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {loading && (
               <tr>
                 <td colSpan={5} className="p-8 text-center text-muted-foreground">{t("common.loading")}</td>
               </tr>
-            ) : users.length === 0 ? (
+            )}
+            {!loading && users.length === 0 && (
               <tr>
                 <td colSpan={5} className="p-8 text-center text-muted-foreground">{t("rbac.member.empty")}</td>
               </tr>
-            ) : (
+            )}
+            {!loading && users.length > 0 && (
               users.map((u) => (
                 <tr key={u.id} className="border-b last:border-0 [&>td]:px-4 [&>td]:py-2.5">
                   <td className="font-medium">

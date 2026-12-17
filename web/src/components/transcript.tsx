@@ -528,27 +528,25 @@ function ExecView({
       fetchDetail ? fetchDetail(seq) : api.activityDetail(seq, taskId).then((r) => r.detail ?? ""),
     [fetchDetail, taskId],
   );
+  function renderGroup(g: ReturnType<typeof groupSteps>[number]): React.ReactNode {
+    if (g.type === "round") {
+      return (
+        <div key={"r" + g.key} className="my-2 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          {g.label || t("transcript.round.new")}
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      );
+    }
+    if (g.type === "user") return <UserRow key={"u" + g.key} step={g.step} intent={g.intent} getDetail={getDetail} />;
+    if (g.type === "answer") return <AnswerBlock key={"a" + g.key} step={g.step} getDetail={getDetail} />;
+    if (g.type === "tool") return <ToolBlock key={"t" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />;
+    if (g.type === "intercept") return <InterceptCard key={"ic" + g.key} step={g.step} getDetail={getDetail} />;
+    return <MessageBlock key={"m" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />;
+  }
   return (
     <div className="flex flex-col">
-      {groupSteps(activity, !!chat).map((g) =>
-        g.type === "round" ? (
-          <div key={"r" + g.key} className="my-2 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            {g.label || t("transcript.round.new")}
-            <span className="h-px flex-1 bg-border" />
-          </div>
-        ) : g.type === "user" ? (
-          <UserRow key={"u" + g.key} step={g.step} intent={g.intent} getDetail={getDetail} />
-        ) : g.type === "answer" ? (
-          <AnswerBlock key={"a" + g.key} step={g.step} getDetail={getDetail} />
-        ) : g.type === "tool" ? (
-          <ToolBlock key={"t" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />
-        ) : g.type === "intercept" ? (
-          <InterceptCard key={"ic" + g.key} step={g.step} getDetail={getDetail} />
-        ) : (
-          <MessageBlock key={"m" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />
-        ),
-      )}
+      {groupSteps(activity, !!chat).map(renderGroup)}
     </div>
   );
 }
