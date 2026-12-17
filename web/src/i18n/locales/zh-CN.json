@@ -1263,7 +1263,7 @@
   "settings": {
     "feedSources": {
       "title": "可选威胁情报来源",
-      "disabledHint": "注册仅保存加密凭证，不会拉取、同步或启用来源。导入与审批功能尚未提供。",
+      "disabledHint": "单次拉取仅计算响应哈希并隔离。判定不会启用检测或调度器。",
       "name": "来源名称",
       "uri": "来源网址",
       "type": "来源类型",
@@ -1275,7 +1275,14 @@
       "inactive": "未启用：尚未配置拉取服务",
       "replace": "替换已保存凭证",
       "add": "注册未启用来源",
-      "saved": "已保存来源"
+      "saved": "已保存来源",
+      "pull": "拉取一次（隔离哈希）",
+      "pulled": "已计算哈希并隔离来源",
+      "decided": "已记录情报判定",
+      "allow": "允许",
+      "deny": "拒绝",
+      "promote": "晋升",
+      "rollback": "回滚判定"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

@@ -1263,7 +1263,7 @@
   "settings": {
     "feedSources": {
       "title": "Optional intelligence sources",
-      "disabledHint": "Registration stores a sealed credential but does not fetch, sync, or activate a source. Intake and approval are not yet available.",
+      "disabledHint": "A one-shot pull hashes the response and quarantines it. Verdicts do not activate detections or a scheduler.",
       "name": "Source name",
       "uri": "Source URL",
       "type": "Source type",
@@ -1272,10 +1272,17 @@
       "tokenUnreadable": "Saved credential cannot be decrypted",
       "recoveryHint": "Restore this instance's original secret.key or replace the credential. The source stays inactive.",
       "tokenMissing": "No credential",
-      "inactive": "Inactive: no puller configured",
+      "inactive": "No scheduler; manual pull only",
       "replace": "Replace saved credential",
       "add": "Register inactive source",
-      "saved": "Source saved"
+      "saved": "Source saved",
+      "pull": "Pull once (quarantine hash)",
+      "pulled": "Feed hashed and quarantined",
+      "decided": "Intelligence decision recorded",
+      "allow": "Allow",
+      "deny": "Deny",
+      "promote": "Promote",
+      "rollback": "Roll back verdict"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

@@ -470,6 +470,17 @@ export interface Settings {
   workers?: number; // Co-work. agent Number(Default3);Entry into force for subsequent missions
 }
 
+export interface SecurityIntelDecision {
+  id: number;
+  source_id?: number;
+  kind: "import" | "verdict" | "rollback";
+  subject: string;
+  verdict: "quarantine" | "allow" | "deny" | "promote" | "rolled_back";
+  prior_id?: number;
+  actor_id: string;
+  created_at: string;
+}
+
 export interface SecuritySource {
   id: number;
   name: string;

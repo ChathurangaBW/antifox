@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecuritySource } from "@/lib/types";
+import type { SecurityIntelDecision, SecuritySource } from "@/lib/types";
 
 export function FeedSources() {
   const { t } = useTranslation();
@@ -19,6 +19,7 @@ export function FeedSources() {
   const canRead = ready && has("security:read");
   const canWrite = ready && has("security:write");
   const [sources, setSources] = React.useState<SecuritySource[]>([]);
+  const [decisions, setDecisions] = React.useState<SecurityIntelDecision[]>([]);
   const [name, setName] = React.useState("");
   const [sourceType, setSourceType] = React.useState<SecuritySource["source_type"]>("http");
   const [uri, setUri] = React.useState("");
@@ -29,6 +30,7 @@ export function FeedSources() {
   React.useEffect(() => {
     if (!canRead) return;
     void api.securitySources().then(setSources).catch((error: Error) => toast.error(error.message));
+    void api.securityIntelDecisions().then(setDecisions).catch((error: Error) => toast.error(error.message));
   }, [canRead]);
 
   async function createSource() {
@@ -41,6 +43,48 @@ export function FeedSources() {
       setToken("");
       setSources(await api.securitySources());
       toast.success(t("settings.feedSources.saved"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pullSource(source: SecuritySource) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      await api.securityPullSource(source.id);
+      setDecisions(await api.securityIntelDecisions());
+      toast.success(t("settings.feedSources.pulled"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verdict(id: number, value: "allow" | "deny" | "promote") {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      await api.securityIntelVerdict(id, value);
+      setDecisions(await api.securityIntelDecisions());
+      toast.success(t("settings.feedSources.decided"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rollback(id: number) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      await api.securityIntelRollback(id);
+      setDecisions(await api.securityIntelDecisions());
+      toast.success(t("settings.feedSources.decided"));
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -112,6 +156,29 @@ export function FeedSources() {
                 <Button type="button" disabled={busy || !rotation[source.id]?.trim()} onClick={() => void replaceToken(source)}>
                   {t("common.save")}
                 </Button>
+                <Button type="button" variant="outline" disabled={busy || source.auth_token_unreadable} onClick={() => void pullSource(source)}>
+                  {t("settings.feedSources.pull")}
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+        {decisions.map((row) => (
+          <div key={row.id} className="flex flex-col gap-2 border-t pt-3">
+            <p className="text-sm">{row.subject} · {row.kind} · {row.verdict}</p>
+            {canWrite && (row.kind === "import" || row.kind === "verdict") &&
+              !decisions.some((other) => other.subject === row.subject && other.id > row.id) && (
+              <div className="flex gap-2">
+                {row.verdict !== "rolled_back" && (
+                  <>
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => void verdict(row.id, "allow")}>{t("settings.feedSources.allow")}</Button>
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => void verdict(row.id, "deny")}>{t("settings.feedSources.deny")}</Button>
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => void verdict(row.id, "promote")}>{t("settings.feedSources.promote")}</Button>
+                  </>
+                )}
+                {row.kind === "verdict" && (
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => void rollback(row.id)}>{t("settings.feedSources.rollback")}</Button>
+                )}
               </div>
             )}
           </div>

@@ -18,7 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
-  SecuritySource,
+  SecuritySource, SecurityIntelDecision,
   SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun,
 } from "@/lib/types";
 
@@ -124,6 +124,16 @@ export const api = {
     post<SecuritySource>("/v1/security/intel/sources", source),
   securityReplaceSourceCredential: (id: number, authToken: string) =>
     put<SecuritySource>(`/v1/security/intel/sources/${id}/credential`, { auth_token: authToken }),
+  securityPullSource: (id: number) =>
+    post<SecurityIntelDecision>(`/v1/security/intel/sources/${id}/pull`),
+  securityIntelDecisions: () =>
+    get<{ decisions: SecurityIntelDecision[] }>("/v1/security/intel/decisions").then((r) => arr(r.decisions)),
+  securityImportIntel: (sourceId: number, subject: string) =>
+    post<SecurityIntelDecision>("/v1/security/intel/imports", { source_id: sourceId, subject }),
+  securityIntelVerdict: (id: number, verdict: "allow" | "deny" | "promote") =>
+    post<SecurityIntelDecision>(`/v1/security/intel/decisions/${id}/verdict`, { verdict }),
+  securityIntelRollback: (id: number) =>
+    post<SecurityIntelDecision>(`/v1/security/intel/decisions/${id}/rollback`),
   securityChangeRevisions: (kind: "proposal" | "validation_plan") =>
     get<{ revisions: SecurityChangeRevision[] }>(kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans")
       .then((r) => arr(r.revisions)),

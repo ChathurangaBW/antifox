@@ -226,6 +226,21 @@ DROP TRIGGER IF EXISTS trg_sec_sources_upd ON sec_sources;
 CREATE TRIGGER trg_sec_sources_upd BEFORE UPDATE ON sec_sources
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
+-- Review ledger for imported indicators and verdicts. Rows are not detections
+-- and do not enable a feed scheduler.
+CREATE TABLE IF NOT EXISTS security_intel_decisions (
+    id BIGSERIAL PRIMARY KEY,
+    source_id BIGINT REFERENCES sec_sources(id),
+    kind TEXT NOT NULL CHECK (kind IN ('import','verdict','rollback')),
+    subject TEXT NOT NULL CHECK (char_length(subject) BETWEEN 1 AND 256),
+    verdict TEXT NOT NULL CHECK (verdict IN ('quarantine','allow','deny','promote','rolled_back')),
+    prior_id BIGINT REFERENCES security_intel_decisions(id),
+    actor_id TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_security_intel_decisions_subject
+    ON security_intel_decisions(subject, id DESC);
+
 CREATE TABLE IF NOT EXISTS llm_profiles (
     id               BIGSERIAL PRIMARY KEY,
     name             TEXT NOT NULL UNIQUE,

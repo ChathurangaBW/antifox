@@ -671,6 +671,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/security/intel/sources", s.securityListSources)
 	mux.HandleFunc("POST /api/v1/security/intel/sources", s.securityCreateSource)
 	mux.HandleFunc("PUT /api/v1/security/intel/sources/{id}/credential", s.securityReplaceSourceCredential)
+	mux.HandleFunc("POST /api/v1/security/intel/sources/{id}/pull", s.securityPullSource)
+	mux.HandleFunc("GET /api/v1/security/intel/decisions", s.securityListIntelDecisions)
+	mux.HandleFunc("POST /api/v1/security/intel/imports", s.securityImportIntel)
+	mux.HandleFunc("POST /api/v1/security/intel/decisions/{id}/verdict", s.securityIntelVerdict)
+	mux.HandleFunc("POST /api/v1/security/intel/decisions/{id}/rollback", s.securityIntelRollback)
 	// Revision review records are inert until a separate signed release or
 	// validation execution path exists; no policy is activated by a vote.
 	mux.HandleFunc("GET /api/v1/security/proposals", s.securityListChanges)

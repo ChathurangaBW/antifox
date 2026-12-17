@@ -32,7 +32,7 @@ and documentation are reviewed rather than blindly imported.
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
 | 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and two-person votes are tested on real proposal/plan handlers. An approved in-window validation plan can record execution (`POST .../execute`) without starting tools; the review UI exposes that control. Signed releases and six-node behavior are not implemented. |
-| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** votes, revisions, handoffs, recorded validation execution and intercept pending decisions write actor-attributed rows. `GET /api/v1/security/audit` (read) and `/export` (`security:export`) return redacted security logs; the review UI lists them. Intelligence imports, promotions, verdicts and rollback are still unimplemented. |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** votes, revisions, handoffs, recorded validation execution and intercept pending decisions write actor-attributed rows. Intelligence review-ledger import, verdict and rollback append actor-attributed audit rows in the same transaction. Query/export and review controls exist. These review records do not change runtime detection policy; full decision coverage and browser E2E remain unqualified. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
@@ -45,6 +45,20 @@ and documentation are reviewed rather than blindly imported.
 | 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | Not started |
 
 ## Acceptance constraints
+
+### Intake and audit increment
+
+- Manual source pull uses the sealed token to fetch a bounded response and records
+  its full SHA-256 in quarantine. Redirects and responses over 1 MiB are rejected.
+  The body is not stored or parsed. This is **not** STIX/TAXII/MISP intake parity,
+  a feed scheduler, or a detection-policy promotion/rollback implementation.
+- `TestSecurityIntelImportVerdictRollbackAndPull` exercises the real authenticated
+  handler, local credentialed HTTP fixture, stale verdict refusal, audit export,
+  and transaction rollback when the audit insert fails.
+- `TestFeedHashRejectsRedirectAndOversizedResponse` verifies those fetch limits.
+  UI controls are typechecked; no browser E2E for these new controls is claimed.
+- Full signed-release, all-platform isolation, measured validation execution,
+  and baseline `dc8acd3` runtime parity gates remain open.
 
 - Retain AntiFox's existing RBAC accounts, independent six databases,
   per-node non-superuser credentials, activity redaction, release-signing
