@@ -2,20 +2,25 @@ package db
 
 import "testing"
 
-func TestRedactSecurityAuditDetailDropsCredentialKeys(t *testing.T) {
-	got := RedactSecurityAuditDetail(map[string]any{
-		"subject_id": 3,
-		"auth_token": "synthetic-token",
-		"PGPASSWORD": "synthetic-password",
-		"status":     "approved",
-	})
-	if _, ok := got["auth_token"]; ok {
-		t.Fatal("auth_token was exported")
+func TestRedactSecurityAuditDetail(t *testing.T) {
+	in := map[string]any{
+		"api_key": "fixture", "APIKey": "fixture", "api-key": "fixture",
+		"Authorization": "fixture", "db_password": "fixture", "private_key": "fixture",
+		"safe": "kept", "tool": "bash",
 	}
-	if _, ok := got["PGPASSWORD"]; ok {
-		t.Fatal("password key was exported")
+	out := RedactSecurityAuditDetail(in)
+	for _, key := range []string{"api_key", "APIKey", "api-key", "Authorization", "db_password", "private_key"} {
+		if _, ok := out[key]; ok {
+			t.Fatalf("%s was not redacted", key)
+		}
 	}
-	if got["subject_id"] != 3 || got["status"] != "approved" {
-		t.Fatalf("non-secret fields lost: %+v", got)
+	if out["safe"] != "kept" || out["tool"] != "bash" {
+		t.Fatalf("non-secret detail dropped: %+v", out)
+	}
+	if len(in) != 8 {
+		t.Fatal("input map was mutated")
+	}
+	if got := RedactSecurityAuditDetail(nil); len(got) != 0 {
+		t.Fatalf("nil detail: %+v", got)
 	}
 }

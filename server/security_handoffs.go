@@ -1,8 +1,11 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
+
+	"antifox/security/validation"
 )
 
 func (s *Server) securityListHandoffs(w http.ResponseWriter, r *http.Request) {
@@ -49,12 +52,43 @@ func (s *Server) securityExecuteValidation(w http.ResponseWriter, r *http.Reques
 		writeErr(w, http.StatusBadRequest, "invalid revision id")
 		return
 	}
-	run, err := s.m.pg.ExecuteSecurityValidation(id, actor.User.ID)
+	revision, err := s.m.pg.GetSecurityChangeRevision("validation_plan", id)
 	if err != nil {
-		writeErr(w, http.StatusConflict, "approved in-window plan and eligible operator required")
+		writeErr(w, http.StatusServiceUnavailable, "validation plan unavailable")
+		return
+	}
+	if revision == nil {
+		writeErr(w, http.StatusNotFound, "validation plan not found")
+		return
+	}
+	results := validation.Run(revision.Body.Cases)
+	passed, failed, unsupported := 0, 0, 0
+	for _, result := range results {
+		switch result.Status {
+		case "passed":
+			passed++
+		case "failed":
+			failed++
+		default:
+			unsupported++
+		}
+	}
+	raw, err := json.Marshal(results)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "validation result encoding failed")
+		return
+	}
+	run, err := s.m.pg.ExecuteSecurityValidation(id, actor.User.ID, raw, passed, failed, unsupported)
+	if err != nil {
+		writeErr(w, http.StatusConflict, "approved in-window plan with at least one supported check required")
 		return
 	}
 	writeJSON(w, http.StatusCreated, run)
+}
+
+// securityValidationChecks lists the harmless checks a plan case can name.
+func (s *Server) securityValidationChecks(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"checks": validation.Catalog()})
 }
 
 func (s *Server) securityListValidationRuns(w http.ResponseWriter, r *http.Request) {

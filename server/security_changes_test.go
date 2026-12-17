@@ -210,7 +210,7 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 	now := time.Now()
 	inWindowPlan := fmt.Sprintf(`{"title":"In-window offline review","owner":"fixture owner",
 		"asset_scope":"fixture-only","window_start":%q,"window_end":%q,
-		"stop_conditions":"Stop on any error","cases":["harmless control check"]}`,
+		"stop_conditions":"Stop on any error","cases":["isolation-required","policy-signature-tamper"]}`,
 		now.Add(-time.Minute).Format(time.RFC3339), now.Add(time.Hour).Format(time.RFC3339))
 	windowPlan := create(plans, inWindowPlan)
 	evidencePath := fmt.Sprintf("%s/%d/evidence", plans, windowPlan.ID)
@@ -224,7 +224,8 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 		t.Fatalf("viewer executed validation: %d", rec.Code)
 	}
 	executed := send(http.MethodPost, executePath, author, "")
-	if executed.Code != http.StatusCreated || !strings.Contains(executed.Body.String(), `"recorded"`) {
+	if executed.Code != http.StatusCreated || !strings.Contains(executed.Body.String(), `"measured"`) ||
+		!strings.Contains(executed.Body.String(), `"passed":2`) {
 		t.Fatalf("approved validation execute: %d %s", executed.Code, executed.Body.String())
 	}
 	if rec := send(http.MethodPost, executePath, author, ""); rec.Code != http.StatusConflict {

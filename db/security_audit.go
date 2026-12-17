@@ -7,7 +7,7 @@ import (
 
 func secretAuditKey(key string) bool {
 	k := strings.ToLower(key)
-	for _, part := range []string{"password", "token", "secret", "dsn", "authorization", "cookie", "credential"} {
+	for _, part := range []string{"password", "passwd", "token", "secret", "dsn", "authorization", "cookie", "credential", "api_key", "api-key", "apikey", "private_key", "private-key"} {
 		if strings.Contains(k, part) {
 			return true
 		}

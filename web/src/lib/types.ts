@@ -578,7 +578,11 @@ export interface SecurityValidationRun {
   id: number;
   revision_id: number;
   started_by: string;
-  status: "recorded";
+  status: "recorded" | "measured";
+  case_results: { case: string; status: "passed" | "failed" | "unsupported"; detail?: string; duration_ms: number }[];
+  passed: number;
+  failed: number;
+  unsupported: number;
   created_at: string;
 }
 

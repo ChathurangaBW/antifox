@@ -62,6 +62,8 @@
     "closeEvidence": "Close evidence session",
     "cancelEvidence": "Cancel evidence session",
     "handoffSaved": "Handoff recorded",
+    "supportedChecks": "Supported check ids: {{ids}}",
+    "runCounts": "{{passed}} passed · {{failed}} failed · {{unsupported}} unsupported",
     "emergencyTitle": "Emergency stop",
     "emergencyDesc": "Revokes every issued session token and disables all intelligence sources. You will be signed out.",
     "emergencyReason": "Reason (recorded in the audit log)",
@@ -87,7 +89,8 @@
       "evidence_closed": "Manual evidence session closed (not a validated run)",
       "evidence_cancelled": "Manual evidence session cancelled",
       "superseded": "Superseded by a new revision",
-      "recorded": "Execution recorded (no tools started)"
+      "recorded": "Execution recorded (no tools started)",
+      "measured": "Checks measured (no tools started)"
     },
     "inertHint": "Approved records are review evidence. Recording execution does not start tools or activate policy. Signed releases remain a separate path.",
     "kind": "Review subject type",

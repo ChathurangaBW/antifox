@@ -62,6 +62,8 @@
     "closeEvidence": "结束证据会话",
     "cancelEvidence": "取消证据会话",
     "handoffSaved": "已记录交接",
+    "supportedChecks": "支持的检查 ID：{{ids}}",
+    "runCounts": "{{passed}} 通过 · {{failed}} 失败 · {{unsupported}} 不支持",
     "emergencyTitle": "紧急停止",
     "emergencyDesc": "撤销所有已签发的会话令牌并停用所有情报来源。您将被登出。",
     "emergencyReason": "原因（会记录于审计日志）",
@@ -87,7 +89,8 @@
       "evidence_closed": "人工证据会话已结束（非已验证运行）",
       "evidence_cancelled": "人工证据会话已取消",
       "superseded": "已由新版本取代",
-      "recorded": "已记录执行（未启动工具）"
+      "recorded": "已记录执行（未启动工具）",
+      "measured": "已测量检查（未启动工具）"
     },
     "inertHint": "批准记录仅作为审核证据。记录执行不会启动工具或启用策略。签名发布仍为独立路径。",
     "kind": "审核项目类型",

@@ -839,12 +839,23 @@ CREATE TABLE IF NOT EXISTS security_validation_runs (
     id BIGSERIAL PRIMARY KEY,
     revision_id BIGINT NOT NULL REFERENCES security_change_revisions(id),
     started_by TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('recorded')),
+    status TEXT NOT NULL CHECK (status IN ('recorded','measured')),
+    case_results JSONB NOT NULL DEFAULT '[]',
+    passed INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    unsupported INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (revision_id)
 );
 CREATE INDEX IF NOT EXISTS idx_security_validation_runs_revision
     ON security_validation_runs(revision_id DESC);
+ALTER TABLE security_validation_runs ADD COLUMN IF NOT EXISTS case_results JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE security_validation_runs ADD COLUMN IF NOT EXISTS passed INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE security_validation_runs ADD COLUMN IF NOT EXISTS failed INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE security_validation_runs ADD COLUMN IF NOT EXISTS unsupported INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE security_validation_runs DROP CONSTRAINT IF EXISTS security_validation_runs_status_check;
+ALTER TABLE security_validation_runs ADD CONSTRAINT security_validation_runs_status_check
+    CHECK (status IN ('recorded','measured'));
 
 -- §P Finding completion: AI-generated or manually edited structured finding data, covering the payload of the original finding node above (the node itself is not modified).
 -- Here. exploration Nodes id is the norm key; the report is shared with the discovery page.source: ai | manual.

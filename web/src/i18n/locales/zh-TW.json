@@ -62,6 +62,8 @@
     "closeEvidence": "結束證據工作階段",
     "cancelEvidence": "取消證據工作階段",
     "handoffSaved": "已記錄交接",
+    "supportedChecks": "支援的檢查 ID：{{ids}}",
+    "runCounts": "{{passed}} 通過 · {{failed}} 失敗 · {{unsupported}} 不支援",
     "emergencyTitle": "緊急停止",
     "emergencyDesc": "撤銷所有已簽發的工作階段權杖並停用所有情報來源。您將會被登出。",
     "emergencyReason": "原因（會記錄於稽核日誌）",
@@ -87,7 +89,8 @@
       "evidence_closed": "人工證據工作階段已結束（非已驗證執行）",
       "evidence_cancelled": "人工證據工作階段已取消",
       "superseded": "已由新版本取代",
-      "recorded": "已記錄執行（未啟動工具）"
+      "recorded": "已記錄執行（未啟動工具）",
+      "measured": "已量測檢查（未啟動工具）"
     },
     "inertHint": "核准紀錄僅作為審核證據。記錄執行不會啟動工具或啟用政策。簽署發行仍為獨立路徑。",
     "kind": "審核項目類型",

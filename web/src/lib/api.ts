@@ -182,6 +182,8 @@ export const api = {
     post<SecurityValidationRun>(`/v1/security/validation/plans/${id}/execute`),
   securityValidationRuns: () =>
     get<{ runs: SecurityValidationRun[] }>("/v1/security/validation/runs").then((r) => arr(r.runs)),
+  securityValidationChecks: () =>
+    get<{ checks: { id: string; description: string }[] }>("/v1/security/validation/checks").then((r) => arr(r.checks)),
   securityAudit: () =>
     get<{ logs: AuditLog[]; total: number }>("/v1/security/audit").then((r) => ({ logs: arr(r.logs), total: r.total ?? 0 })),
   securityAuditExport: () =>

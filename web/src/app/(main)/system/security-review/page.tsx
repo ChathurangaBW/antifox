@@ -27,6 +27,7 @@ export default function SecurityReviewPage() {
   const [revisions, setRevisions] = React.useState<SecurityChangeRevision[]>([]);
   const [handoffs, setHandoffs] = React.useState<SecurityReviewHandoff[]>([]);
   const [runs, setRuns] = React.useState<SecurityValidationRun[]>([]);
+  const [checks, setChecks] = React.useState<{ id: string; description: string }[]>([]);
   const [auditLogs, setAuditLogs] = React.useState<AuditLog[]>([]);
   const [gates, setGates] = React.useState<SecurityReleaseGate[]>([]);
   const [closeReasons, setCloseReasons] = React.useState<Record<number, string>>({});
@@ -58,8 +59,12 @@ export default function SecurityReviewPage() {
       void api.securityValidationRuns().then((rows) => {
         if (alive) setRuns(rows);
       }).catch((err: Error) => { if (alive) toast.error(err.message); });
+      void api.securityValidationChecks().then((rows) => {
+        if (alive) setChecks(rows);
+      }).catch((err: Error) => { if (alive) toast.error(err.message); });
     } else if (alive) {
       setRuns([]);
+      setChecks([]);
     }
     void api.rbacMe().then((me) => { if (alive) setUserID(me.user.id); })
       .catch(() => { if (alive) setUserID(""); });
@@ -281,6 +286,11 @@ export default function SecurityReviewPage() {
                 <Label htmlFor="review-cases">{t("securityReview.cases")}</Label>
                 <textarea id="review-cases" className="min-h-20 rounded-md border bg-background p-2 text-sm"
                   value={cases} onChange={(e) => setCases(e.target.value)} disabled={busy} />
+                {checks.length > 0 && (
+                  <p className="text-muted-foreground text-xs">
+                    {t("securityReview.supportedChecks", { ids: checks.map((check) => check.id).join(", ") })}
+                  </p>
+                )}
               </>
             )}
             <Button type="button" onClick={() => void create()} disabled={busy || !title.trim()}>
@@ -373,8 +383,18 @@ export default function SecurityReviewPage() {
         <Card key={`run-${run.id}`}>
           <CardHeader>
             <CardTitle className="text-base">{t("securityReview.run")} #{run.id} · {t("securityReview.revision", { id: run.revision_id })}</CardTitle>
-            <CardDescription>{t("securityReview.states.recorded")} · {run.created_at}</CardDescription>
+            <CardDescription>{t(`securityReview.states.${run.status}`, { defaultValue: run.status })} · {run.created_at}</CardDescription>
           </CardHeader>
+          <CardContent className="flex flex-col gap-1 text-xs">
+            <p className="text-muted-foreground">
+              {t("securityReview.runCounts", { passed: run.passed, failed: run.failed, unsupported: run.unsupported })}
+            </p>
+            {(run.case_results ?? []).map((result) => (
+              <p key={result.case} className={result.status === "passed" ? "text-emerald-500" : result.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
+                {result.case} · {result.status}{result.detail ? ` · ${result.detail}` : ""}
+              </p>
+            ))}
+          </CardContent>
         </Card>
       ))}
       {handoffs.map((h) => (
