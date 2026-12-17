@@ -133,8 +133,12 @@ All comparison and verification databases were dropped after their runs.
 
 The same fixture now also asserts matching runtime behavior for
 `/api/rbac/me` (user, roles, permissions, scope), `/api/rbac/users`,
-`/api/rbac/roles`, `/api/agents`, `/api/tools`, `/api/llm`,
-`/api/llm/profiles`, `/api/intercept/history`, the baseline settings keys,
+`/api/rbac/roles`, `/api/rbac/metadata`, `/api/agents`, `/api/tools`,
+`/api/tools/usage`, `/api/llm`, `/api/llm/profiles`, `/api/llm/pool`,
+`/api/llm/roles`, `/api/intercept/history`, `/api/skills`, `/api/mcp`,
+`/api/stats`, `/api/tasks`, `/api/companies`, `/api/report-settings`,
+`/api/conversations`, `/api/auth/status`, the baseline settings keys,
+bad login (401), invalid workers (400), invalid settings JSON (400),
 missing pending (404), invalid rule body (400), unknown route (404) and rule
 toggle. Both trees passed the identical file:
 
@@ -168,12 +172,13 @@ openssl dgst -sha256 -sign key.pem -out current.sig  current.json
 go run ./cmd/versiondiff -baseline baseline.json -baseline-sig baseline.sig \
   -current current.json -current-sig current.sig -verify-key pub.pem \
   -report report.json -sign-key key.pem
-baseline=22 current=22 changes=1 regressions=0
+baseline=35 current=35 changes=2 regressions=0
 openssl dgst -sha256 -verify pub.pem -signature report.json.sig report.json
 Verified OK
+schema GET /api/rbac/metadata 200 -> 200
 schema GET /api/settings 200 -> 200
 ```
 
-The single schema change is the additive settings fields; there was no removed
-contract or status regression. This covers the selected contracts emitted by the
-comparison fixture, not the entire API.
+Both schema changes are additive (new settings fields and new RBAC permission
+metadata); there was no removed contract or status regression. This covers the
+selected contracts emitted by the comparison fixture, not the entire API.

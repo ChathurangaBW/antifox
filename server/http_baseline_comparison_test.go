@@ -280,6 +280,25 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 			t.Fatal("deleted rule remains in list")
 		}
 	}
+	for _, path := range []string{
+		"/api/auth/status", "/api/rbac/metadata", "/api/stats", "/api/tasks", "/api/companies",
+		"/api/report-settings", "/api/conversations", "/api/tools/usage", "/api/mcp", "/api/skills",
+		"/api/llm/pool", "/api/llm/roles",
+	} {
+		rec := call("GET", path, "", true)
+		if rec.Code != http.StatusOK || !json.Valid(rec.Body.Bytes()) {
+			t.Fatalf("core read %s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	if rec := call("POST", "/api/auth/login", `{"username":"nobody","password":"wrong"}`, false); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("bad login: %d", rec.Code)
+	}
+	if rec := call("PUT", "/api/settings", `{"workers":0}`, true); rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid workers: %d", rec.Code)
+	}
+	if rec := call("PUT", "/api/settings", `{bad json`, true); rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid settings body: %d", rec.Code)
+	}
 	restoreToolConfig()
 	writeContractSnapshot(t, observed)
 }
