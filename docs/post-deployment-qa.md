@@ -64,6 +64,19 @@ providers, or isolation checks were removed or disabled.
 - Full-repository coverage closure, all opt-in runners, strict lint cleanup,
   repeat stability testing, and verified deployment of fixes remain pending.
 
+## Operator items still required
+
+1. **Authenticated live browser E2E:** provide the existing portal
+   administrator password through a secure channel (or a supported test
+   session). It is not stored in this repository or the QA record.
+2. **Nested-namespace isolation decision:** the current rootless container
+   layout cannot mount a private procfs for a nested worker namespace
+   (`VFS: Mount too revealing`). Options are: (a) keep the fail-closed MCP
+   behavior on this host, (b) revise the deployment/container configuration
+   after a security review, or (c) commission a different reviewed isolation
+   boundary. None is applied here because (b) touches host security and (c)
+   is a new feature.
+
 ## Safety constraints
 
 Keep live databases and accounts intact. Use disposable databases for destructive
