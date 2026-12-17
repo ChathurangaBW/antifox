@@ -319,3 +319,53 @@ security-API 401 boundary.
 No live defects were found in this pass. The remaining operator items are the
 GitHub token for the disabled `github` MCP entry and optional policy/release
 signing keys.
+
+### 360° pre-production audit and final live rollout (2026-12-18)
+
+- **Fresh-install reproducibility gap fixed (`0e9df5c`):** the repository seeded
+  `browser`, `filesystem` and `github` with `npx` packages while the deployed
+  image and live databases use `/usr/local/bin/playwright-mcp`,
+  `/usr/local/bin/mcp-server-filesystem` and `/usr/local/bin/mcp-server-github`.
+  Fresh seeds now use the installed binaries, and startup migrates legacy
+  `npx` seed rows in place while preserving extra flags, custom sandbox paths,
+  environment variables and the enabled flag; custom rows and other `npx`
+  packages are left untouched.
+- New regression coverage: isolated-schema fresh-seed integration test, legacy
+  migration test (including idempotence and operator-customization
+  preservation), argument-migration unit table, and filesystem sandbox
+  self-heal test (fresh sentinel, stale host path and custom path).
+- Full gate on `0e9df5c`: `/tmp/opencode/final360-verify.log` → `verify: OK`,
+  browser E2E **PASS**; `/tmp/opencode/final360-race.jsonl` → **654 passed, 0
+  failed, 0 skipped**; cross-module coverage **49.5%**; Biome **0 errors, 0
+  warnings, 0 infos** (127 files); TypeScript pass. Aggregate coverage remains
+  a measurement, not a claim that every path is covered.
+- Rebuilt production binary from clean `0e9df5c` with
+  `CGO_ENABLED=0 go build -tags embedui -trimpath`:
+  `vcs.revision=0e9df5cce5b3345af298e8bbe0fec6289707fece`,
+  `vcs.modified=false`, SHA-256
+  `9761279e192087d4ae8dcfd039382efa4149f4f41684e7859095d35abee1432f`.
+- Pre-deploy backup:
+  `~/.antifox-release-backups/live-pre-0e9df5c-20261217T215550Z` (six
+  `pg_dump -Fc` archives, six state archives, previous binary and verified
+  `SHA256SUMS`, 13 entries).
+- Deployed to all six nodes by stopping the six units, preserving the binary
+  inode (4523103) during in-place replacement, restarting, and reapplying 11
+  egress accept rules to each of the five workers. Live checks: all six
+  `/api/health` ok, served UI asset matches the embedded export, unauthenticated
+  security API 401 on all six, container binary hash matches the build on all
+  six, `browser` (25 tools) and `filesystem` (16 tools) MCP `ok` on all six,
+  20 SearXNG results from every worker, clean logs with no panics or schema
+  errors.
+- Authenticated live functional tests passed for portal (`golive-admin`) and
+  all five workers (`admin`):
+  `/tmp/opencode/final-live-functional-*.log`. Authenticated browser live smoke
+  passed on the portal: `/tmp/opencode/live-smoke-final-0e9df5c.log`. The stale
+  `qa-live-task` row left by the earlier pre-fix harness was removed through
+  the authenticated API; `tasks` is empty on all six databases.
+- Rollback: stop `antifox-local` and
+  `antifox-worker@web|recon|windows|re|reporting`; restore `portal-previous`
+  in place (preserve inode); if state rollback is needed restore the matching
+  database and state archives; restart the units and re-run
+  `deploy-worker/egress-reapply.sh` for each worker (`WORKER_CONTAINER=...`).
+  Verify the restored set with `sha256sum -c SHA256SUMS` in the backup
+  directory.
