@@ -284,6 +284,9 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 		return Decision{}, false
 	}
 	for _, r := range rules {
+		if r.ExpiresAt != nil && !r.ExpiresAt.After(time.Now()) {
+			continue // a time-boxed exception stops matching at expiry
+		}
 		if ruleMatches(r, toolName, input) {
 			msg := r.Message
 			if msg == "" {

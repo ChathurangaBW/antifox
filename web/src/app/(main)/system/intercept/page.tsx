@@ -98,7 +98,16 @@ type RuleForm = {
   timeout_enabled: boolean;
   timeout_seconds: number;
   timeout_action: "deny" | "allow";
+  expires_at: string;
 };
+
+function toLocalInput(iso?: string): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 const defaultForm = (): RuleForm => ({
   name: "",
@@ -112,6 +121,7 @@ const defaultForm = (): RuleForm => ({
   timeout_enabled: true,
   timeout_seconds: 60,
   timeout_action: "deny",
+  expires_at: "",
 });
 
 // ---- small components ----
@@ -204,6 +214,7 @@ export default function InterceptPage() {
       pattern: rule.pattern, action: rule.action, message: rule.message,
       timeout_enabled: rule.timeout_enabled, timeout_seconds: rule.timeout_seconds,
       timeout_action: rule.timeout_action,
+      expires_at: toLocalInput(rule.expires_at),
     });
     setRegexErr("");
     setOpen(true);
@@ -213,15 +224,20 @@ export default function InterceptPage() {
     if (!form.name.trim())    { toast.error(tr("intercept.toast.nameRequired")); return; }
     if (!form.pattern.trim()) { toast.error(tr("intercept.toast.patternRequired")); return; }
     if (regexErr)             { toast.error(tr("intercept.toast.regexInvalid")); return; }
+    if (form.expires_at && Number.isNaN(Date.parse(form.expires_at))) {
+      toast.error(tr("intercept.toast.expiryInvalid"));
+      return;
+    }
     setSaving(true);
     try {
-      if (editing) {
-        await api.updateInterceptRule(editing.id, form);
-        toast.success(tr("intercept.toast.updated"));
-      } else {
-        await api.createInterceptRule(form);
-        toast.success(tr("intercept.toast.created"));
+      const saved = editing
+        ? await api.updateInterceptRule(editing.id, form)
+        : await api.createInterceptRule(form);
+      const desired = form.expires_at ? new Date(form.expires_at).toISOString() : null;
+      if (desired || saved.expires_at) {
+        await api.setInterceptRuleExpiry(saved.id, desired);
       }
+      toast.success(tr(editing ? "intercept.toast.updated" : "intercept.toast.created"));
       setOpen(false);
       load();
     } catch (e) {
@@ -366,6 +382,11 @@ export default function InterceptPage() {
                       <code className="block truncate rounded bg-muted px-1.5 py-0.5 text-xs font-mono">
                         {rule.pattern}
                       </code>
+                      {rule.expires_at && (
+                        <span className="text-[10px] text-amber-500">
+                          {tr("intercept.expiresAt", { at: new Date(rule.expires_at).toLocaleString() })}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <ActionBadge action={rule.action} />
@@ -556,6 +577,11 @@ export default function InterceptPage() {
               />
               <Label htmlFor="rule-enabled" className="cursor-pointer">{tr("intercept.enableThisRule")}</Label>
             </div>
+            <Field label={tr("intercept.fieldExpiresAt")}>
+              <Input type="datetime-local" value={form.expires_at}
+                onChange={(e) => set({ expires_at: e.target.value })} />
+            </Field>
+            <p className="text-xs text-muted-foreground">{tr("intercept.expiryDesc")}</p>
           </div>
 
           <SheetFooter className="border-t px-6 py-4 flex-row justify-end gap-2">

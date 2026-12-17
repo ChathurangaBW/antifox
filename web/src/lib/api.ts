@@ -685,6 +685,8 @@ export const api = {
   deleteInterceptRule: (id: number) => del<{ deleted: number }>(`/intercept/rules/${id}`),
   toggleInterceptRule: (id: number, enabled: boolean) =>
     post<{ ok: boolean; enabled: boolean }>(`/intercept/rules/${id}/toggle`, { enabled }),
+  setInterceptRuleExpiry: (id: number, expiresAt: string | null) =>
+    put<{ ok: boolean; expires_at?: string }>(`/intercept/rules/${id}/expiry`, { expires_at: expiresAt }),
 
   // ---- intercept pending (ask) ----
   interceptPending: () => get<{ pending: InterceptPending[] }>("/intercept/pending").then((r) => arr(r.pending)),

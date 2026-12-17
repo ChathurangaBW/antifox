@@ -27,7 +27,7 @@ and documentation are reviewed rather than blindly imported.
 | 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** child launch requires a process isolation boundary. `PrepareProcess` fails closed when none is present (Bash/PTY/MCP/Python). Runtime install/update, version probes, unisolated grep/npm, python extract/docx fail closed; installer helpers cannot Start. Windows `taskkill` is no longer spawned. Race-enabled canaries prove isolated Bash can write/read its workspace while a controller file outside it is unreadable, and an isolated stdio MCP fixture completes the handshake while unable to read outside its workspace. Linux/bubblewrap only; all-platform parity is unproven. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
-| 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
+| 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | **In progress:** intercept rules carry an optional expiry set through an audited policy-only endpoint; expired rules stop matching automatically while remaining listed, and the UI shows/edits expiry. Only intercept-rule exceptions are covered, not every policy type. |
 | 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | Not started |
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |

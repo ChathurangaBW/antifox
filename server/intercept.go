@@ -1,9 +1,12 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
+	"strings"
+	"time"
 
 	"antifox/db"
 	"antifox/guard"
@@ -125,6 +128,47 @@ func (s *Server) interceptToggleRule(w http.ResponseWriter, r *http.Request) {
 	}
 	s.m.interceptor.Invalidate()
 	writeJSON(w, 200, map[string]any{"ok": true, "enabled": req.Enabled})
+}
+
+// interceptSetRuleExpiry sets or clears a time-boxed rule expiry. Expired
+// rules stop matching but remain listed for review.
+func (s *Server) interceptSetRuleExpiry(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, ok := pathInt(r, "id")
+	if !ok {
+		writeErr(w, 400, "bad rule id")
+		return
+	}
+	var req struct {
+		ExpiresAt *string `json:"expires_at"`
+	}
+	if err := decode(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	var expiresAt *time.Time
+	if req.ExpiresAt != nil && strings.TrimSpace(*req.ExpiresAt) != "" {
+		parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.ExpiresAt))
+		if err != nil {
+			writeErr(w, 400, "expires_at must be RFC3339")
+			return
+		}
+		expiresAt = &parsed
+	}
+	err := pg.SetInterceptRuleExpiryAudited(interceptAudit(r), id, expiresAt)
+	if errors.Is(err, db.ErrInterceptRuleNotFound) {
+		writeErr(w, 404, "intercept rule not found")
+		return
+	}
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	s.m.interceptor.Invalidate()
+	writeJSON(w, 200, map[string]any{"ok": true, "expires_at": expiresAt})
 }
 
 // --- pending (ask) ---

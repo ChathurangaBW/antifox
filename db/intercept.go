@@ -9,20 +9,21 @@ import (
 
 // InterceptRule is one row of intercept_rules.
 type InterceptRule struct {
-	ID             int64     `json:"id"`
-	Name           string    `json:"name"`
-	Enabled        bool      `json:"enabled"`
-	Priority       int       `json:"priority"`
-	MatchTarget    string    `json:"match_target"`
-	MatchType      string    `json:"match_type"`
-	Pattern        string    `json:"pattern"`
-	Action         string    `json:"action"`
-	Message        string    `json:"message"`
-	TimeoutEnabled bool      `json:"timeout_enabled"`
-	TimeoutSeconds int       `json:"timeout_seconds"`
-	TimeoutAction  string    `json:"timeout_action"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             int64      `json:"id"`
+	Name           string     `json:"name"`
+	Enabled        bool       `json:"enabled"`
+	Priority       int        `json:"priority"`
+	MatchTarget    string     `json:"match_target"`
+	MatchType      string     `json:"match_type"`
+	Pattern        string     `json:"pattern"`
+	Action         string     `json:"action"`
+	Message        string     `json:"message"`
+	TimeoutEnabled bool       `json:"timeout_enabled"`
+	TimeoutSeconds int        `json:"timeout_seconds"`
+	TimeoutAction  string     `json:"timeout_action"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	ExpiresAt      *time.Time `json:"expires_at,omitempty"`
 }
 
 // InterceptPending is one row of intercept_pending.
@@ -39,14 +40,14 @@ type InterceptPending struct {
 	CreatedAt      time.Time       `json:"created_at"`
 }
 
-const interceptRuleCols = `id, name, enabled, priority, match_target, match_type, pattern, action, message, timeout_enabled, timeout_seconds, timeout_action, created_at, updated_at`
+const interceptRuleCols = `id, name, enabled, priority, match_target, match_type, pattern, action, message, timeout_enabled, timeout_seconds, timeout_action, created_at, updated_at, expires_at`
 
 func scanInterceptRule(row interface{ Scan(...any) error }) (InterceptRule, error) {
 	var r InterceptRule
 	err := row.Scan(&r.ID, &r.Name, &r.Enabled, &r.Priority,
 		&r.MatchTarget, &r.MatchType, &r.Pattern, &r.Action, &r.Message,
 		&r.TimeoutEnabled, &r.TimeoutSeconds, &r.TimeoutAction,
-		&r.CreatedAt, &r.UpdatedAt)
+		&r.CreatedAt, &r.UpdatedAt, &r.ExpiresAt)
 	return r, err
 }
 
@@ -390,6 +391,39 @@ func (d *DB) SetInterceptEnabledToolsAudited(a AuditEntry, tools []string) error
 	}
 	if err := insertInterceptAudit(tx, a, "intercept_tool_config", "intercept tool scope changed",
 		map[string]any{"enabled_tools": tools, "count": len(tools)}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ErrInterceptRuleNotFound reports a mutation of an absent rule.
+var ErrInterceptRuleNotFound = errors.New("intercept rule not found")
+
+// SetInterceptRuleExpiryAudited sets or clears a rule expiry and records the
+// change in the same transaction. Expired rules stop matching but are retained
+// for review.
+func (d *DB) SetInterceptRuleExpiryAudited(a AuditEntry, id int64, expiresAt *time.Time) error {
+	if id <= 0 || (expiresAt != nil && !expiresAt.After(time.Now())) {
+		return errors.New("intercept expiry must be in the future")
+	}
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var name string
+	err = tx.QueryRow(`UPDATE intercept_rules SET expires_at=$2 WHERE id=$1 RETURNING name`, id, expiresAt).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrInterceptRuleNotFound
+	}
+	if err != nil {
+		return err
+	}
+	detail := map[string]any{"rule_id": id, "name": name}
+	if expiresAt != nil {
+		detail["expires_at"] = expiresAt.UTC().Format(time.RFC3339)
+	}
+	if err := insertInterceptAudit(tx, a, "intercept_rule_expiry", "intercept rule expiry changed", detail); err != nil {
 		return err
 	}
 	return tx.Commit()
