@@ -21,10 +21,9 @@ function fmtTime(s: string) {
 
 function AgentChip({ name }: { name: string }) {
   if (!name) return <span className="text-muted-foreground text-xs">—</span>;
-  const color =
-    name === "planner" ? "bg-amber-500" :
-    name === "mainagent" ? "bg-primary" :
-    "bg-sky-600";
+  let color = "bg-sky-600";
+  if (name === "planner") color = "bg-amber-500";
+  else if (name === "mainagent") color = "bg-primary";
   return (
     <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-medium text-white ${color}`}>
       {name}

@@ -16,6 +16,12 @@ import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, Ru
 
 type Kind = "proposal" | "validation_plan";
 
+function validationCaseTone(status: string): string {
+  if (status === "passed") return "text-emerald-500";
+  if (status === "failed") return "text-destructive";
+  return "text-muted-foreground";
+}
+
 export default function SecurityReviewPage() {
   const { t } = useTranslation();
   const { ready, has } = usePermissions();
@@ -600,7 +606,7 @@ export default function SecurityReviewPage() {
             </p>
             {(run.case_results ?? []).map((result) => (
               <p key={result.case} data-testid="validation-case" data-case={result.case} data-status={result.status}
-                className={result.status === "passed" ? "text-emerald-500" : result.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
+                className={validationCaseTone(result.status)}>
                 {result.case} · {result.status}{result.detail ? ` · ${result.detail}` : ""}
               </p>
             ))}

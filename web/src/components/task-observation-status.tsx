@@ -22,16 +22,20 @@ export function TaskObservationStatus({ observation }: { observation: TaskObserv
   return <StatusBadge domain="engine" value={mode} dot />;
 }
 
+function freshnessText(freshness: TaskObservation["freshness"], observedAt: number | null, locale: string | undefined, t: (key: string, options?: Record<string, unknown>) => string): string {
+  if (freshness === "loading") return t("common.loading");
+  if (freshness === "unavailable") return t("taskDetail.observation.unavailable");
+  return t(`taskDetail.observation.${freshness}`, {
+    time: observedAt ? new Date(observedAt).toLocaleTimeString(locale) : "—",
+  });
+}
+
 export function TaskObservationFreshness({ observation }: { observation: TaskObservation }) {
   const { t, i18n } = useTranslation();
   const { observedAt, freshness } = observation;
   return (
     <p role="status" className="text-xs text-muted-foreground">
-      {freshness === "loading" ? t("common.loading")
-        : freshness === "unavailable" ? t("taskDetail.observation.unavailable")
-        : t(`taskDetail.observation.${freshness}`, {
-          time: observedAt ? new Date(observedAt).toLocaleTimeString(i18n.resolvedLanguage) : "—",
-        })}
+      {freshnessText(freshness, observedAt, i18n.resolvedLanguage, t)}
     </p>
   );
 }

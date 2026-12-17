@@ -28,7 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TaskObservationFreshness, TaskObservationStatus } from "@/components/task-observation-status";
-import { useTaskObservation } from "@/hooks/use-task-observation";
+import { useTaskObservation, type TaskObservation } from "@/hooks/use-task-observation";
 import {
   TaskFormFields,
   BLANK_TASK_FORM,
@@ -151,8 +151,7 @@ function TaskDetailInner({ id }: { id: string }) {
   if (!task) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
-        <p className="text-muted-foreground">{freshness === "loading" ? tr("common.loading")
-          : freshness === "fresh" ? tr("taskDetail.notFound", { id }) : tr("taskDetail.observation.unavailable")}</p>
+        <p className="text-muted-foreground">{missingTaskText(freshness, id, tr)}</p>
         {freshness !== "loading" && (
           <Button asChild variant="outline">
             <Link href="/function/tasks">
@@ -291,6 +290,12 @@ function TaskDetailInner({ id }: { id: string }) {
 function TaskDetailRoute() {
   const id = useSearchParams().get("id") ?? "";
   return <TaskDetailInner key={id} id={id} />;
+}
+
+function missingTaskText(freshness: TaskObservation["freshness"], id: string, tr: (key: string, options?: Record<string, unknown>) => string): string {
+  if (freshness === "loading") return tr("common.loading");
+  if (freshness === "fresh") return tr("taskDetail.notFound", { id });
+  return tr("taskDetail.observation.unavailable");
 }
 
 export default function TaskDetailPage() {

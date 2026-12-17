@@ -13,6 +13,12 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
 import type { SecurityIntelDecision, SecurityIntelIndicator, SecuritySource, TaxiiCollection } from "@/lib/types";
 
+function tokenStateLabel(source: SecuritySource, t: (key: string) => string): string {
+  if (source.auth_token_unreadable) return t("settings.feedSources.tokenUnreadable");
+  if (source.auth_token_set) return t("settings.feedSources.tokenSet");
+  return t("settings.feedSources.tokenMissing");
+}
+
 export function FeedSources() {
   const { t } = useTranslation();
   const { ready, has } = usePermissions();
@@ -258,8 +264,7 @@ export function FeedSources() {
             <p className="text-sm font-medium">{source.name} · {source.source_type}</p>
             <p className="text-muted-foreground break-all text-xs">{source.source_uri}</p>
             <p className="text-muted-foreground text-xs">
-              {source.auth_token_unreadable ? t("settings.feedSources.tokenUnreadable") :
-                source.auth_token_set ? t("settings.feedSources.tokenSet") : t("settings.feedSources.tokenMissing")}
+              {tokenStateLabel(source, t)}
               {" · "}{source.enabled ? t("settings.feedSources.enabled") : t("settings.feedSources.disabled")}
             </p>
             {source.last_status && (
