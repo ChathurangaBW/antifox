@@ -360,8 +360,8 @@ export default function SecurityReviewPage() {
                 <p className="text-muted-foreground">
                   {t("securityReview.parsedEvidence", { format: parsedEvidence.format, count: parsedEvidence.records.length })}
                 </p>
-                {parsedEvidence.records.slice(0, 20).map((record, index) => (
-                  <p key={`${index}-${record.message}`} className="text-muted-foreground break-all">
+                {parsedEvidence.records.slice(0, 20).map((record) => (
+                  <p key={`${record.timestamp}|${record.host}|${record.severity}|${record.message}`} className="text-muted-foreground break-all">
                     {[record.timestamp, record.host, record.severity].filter(Boolean).join(" · ")}
                     {record.message ? ` · ${record.message}` : ""}
                   </p>

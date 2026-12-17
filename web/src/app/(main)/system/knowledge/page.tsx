@@ -233,7 +233,7 @@ export default function KnowledgePage() {
                 <div className="text-muted-foreground py-3 text-center text-sm">{t("knowledge.noHits")}</div>
               ) : (
                 hits.map((h, i) => (
-                  <div key={i} className="rounded-md border p-3 text-sm">
+                  <div key={`${h.doc_id}:${h.content.slice(0, 64)}`} className="rounded-md border p-3 text-sm">
                     <div className="mb-1 flex items-center gap-2">
                       <Badge variant="secondary" className="text-[10px]">{h.category || "—"}</Badge>
                       <span className="font-medium">{h.title}</span>
