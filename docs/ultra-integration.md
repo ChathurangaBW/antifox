@@ -27,7 +27,7 @@ source and documentation were reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | **Complete locally:** a bounded 0-100 risk score combines tool class, destructive/exfiltration/host-escape signals, taint and pending first contact. An optional settings threshold asks the operator (or blocks unattended agents) at or above it, and the safety lab exercises it. It is advisory scoring, not a complete runtime policy engine. |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | **Complete locally:** the guard detects execution of workspace-relative binaries and script artifacts (interpreters, `chmod +x`, `source`, wine/qemu) and requires an operator intercept approval, blocking unattended agents; a settings switch defaults to on. It is a command-text heuristic, not file-provenance tracking. |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | **Complete locally:** when enabled, each task's worker receives a 0700 sandbox under the data root as its process-isolation boundary and tool working directory; worker tools reject paths outside it. Planner child processes use the item 12 boundary. All-platform qualification is a deployment-time note. |
-| 12 | Credential isolation | Startup configuration and every child-process path | **Complete locally (Linux + bubblewrap):** every same-UID child launch requires `ProcessIsolation.PrepareProcess` or deliberately fails closed before spawning. Bash/PTY managed shell, stdio MCP, grep, Python/document extraction/DOCX rendering, runtime tool install/update helpers, version probes, update smoke tests and Windows `taskkill` are covered. Race-enabled canaries prove isolated Bash workspace read/write while a controller file outside it is unreadable, and an isolated stdio MCP fixture completes its handshake while unable to read outside its workspace. Fail-closed paths are not filesystem isolation; macOS/Windows lack a sandbox and refuse child-dependent tools. |
+| 12 | Credential isolation | Startup configuration and every child-process path | **Complete locally (Linux + bubblewrap/Landlock):** every same-UID child launch requires `ProcessIsolation.PrepareProcess` or deliberately fails closed before spawning. Bash/PTY managed shell, stdio MCP, grep, Python/document extraction/DOCX rendering, runtime tool install/update helpers, version probes, update smoke tests and Windows `taskkill` are covered. Race-enabled canaries prove isolated Bash workspace read/write while a controller file outside it is unreadable, and an isolated stdio MCP fixture completes its handshake while unable to read outside its workspace. Fail-closed paths are not filesystem isolation; macOS/Windows lack a sandbox and refuse child-dependent tools. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | **Complete locally:** an optional policy keeps new guards to read-only tools until an operator approves the first mutation through the intercept approvals page; unattended agents are blocked. The settings UI exposes the switch and browser E2E persists it. Approval state is in-memory per guard, not persisted in task context. |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | **Complete locally:** a per-asset coverage table tracks seven problem domains with uncovered/in_progress/covered status through an audited API and an asset-page dialog. It is review metadata and does not drive agent tool selection. |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | **Complete locally:** intercept rules carry an optional expiry set through an audited policy-only endpoint; expired rules stop matching automatically while remaining listed, and the UI shows/edits expiry. Coverage is intercept-rule exceptions. |
@@ -95,9 +95,11 @@ generated only for tests and never written to the repository.
   returning ciphertext or regenerating reusable plaintext.
 - Approval and validation execution records are review/evidence metadata;
   activation of a verified policy bundle is a separate explicit admin action.
-- Linux/bubblewrap isolation is the only implemented child-process boundary;
-  unsupported or unavailable isolation fails closed. Fail-closed paths are not
-  claimed as filesystem isolation.
+- Linux child-process isolation is implemented with bubblewrap where it can
+  run, and with an unprivileged Landlock ruleset (system runtime read/execute,
+  workspace read/write, no controller paths or inherited secrets) where a
+  nested mount namespace is unavailable. Unsupported or unavailable isolation
+  fails closed. Fail-closed paths are not claimed as filesystem isolation.
 
 ## Deployment-Time Notes (non-blocking local rollout prerequisites)
 
@@ -108,11 +110,13 @@ generated only for tests and never written to the repository.
    single-instance and handler behavior; they do not claim fleet runtime
    validation. Provision each node's `ANTIFOX_POLICY_PUBLIC_KEY(S)` (and
    pinned trust-manifest key where used) in deployment config.
-2. **Per-platform isolation:** Linux hosts need bubblewrap (`bwrap`) and a
-   writable, private per-instance data/secrets directory. macOS/Windows have
-   no sandbox implementation; child-dependent tools fail closed there until a
-   platform boundary is provisioned. This is intentional, not an unisolated
-   fallback.
+2. **Per-platform isolation:** Linux hosts need either a working bubblewrap
+   (`bwrap`) or Landlock support, plus a writable, private per-instance
+   data/secrets directory. The app probes bubblewrap once and otherwise uses
+   Landlock, which also works inside rootless containers whose procfs is a
+   locked mount. macOS/Windows have no sandbox implementation; child-dependent
+   tools fail closed there until a platform boundary is provisioned. This is
+   intentional, not an unisolated fallback.
 3. **Feed scheduler and credentials:** set
    `ANTIFOX_FEED_SCHEDULER_INTERVAL` (for example `5m`, minimum `30s`) on
    nodes that should poll feeds; otherwise use the manual due pass. Back up

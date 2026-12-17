@@ -182,9 +182,11 @@ full runtime parity.
 
 - **Linux with bubblewrap:** implemented and exercised by `-race` canaries
   (Bash workspace preservation, stdio MCP handshake, fail-closed refusals).
-- **Linux without bubblewrap:** `NewProcessIsolation` fails; child-dependent
-  tools (Bash, PTY, MCP stdio, Python, npm/rg installers) refuse to launch.
-  There is no unisolated fallback.
+- **Linux without a usable bubblewrap:** `NewFilesystemIsolation` uses an
+  unprivileged Landlock ruleset instead (system runtime read/execute,
+  workspace read/write only). When Landlock is also unavailable,
+  child-dependent tools (Bash, PTY, MCP stdio, Python, npm/rg installers)
+  refuse to launch. There is no unisolated fallback.
 - **macOS and Windows:** `NewProcessIsolation` returns "worker process
   isolation is only supported on Linux". The same child paths fail closed.
   No sandbox implementation or platform canary exists for these systems.
