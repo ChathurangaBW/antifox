@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"antifox/db"
 	"antifox/security/intel"
+	"antifox/security/misp"
 	"antifox/security/taxii"
 )
 
@@ -115,6 +117,24 @@ func (m *Manager) pullSecuritySource(ctx context.Context, source *db.SecuritySou
 			return nil, errFeedIntake
 		}
 		subject = intakeSubject(body)
+	} else if source.SourceType == "misp" {
+		since := time.Time{}
+		if skipUnchanged && source.Cursor != "" {
+			if parsed, err := time.Parse(time.RFC3339, source.Cursor); err == nil {
+				since = parsed
+			}
+		}
+		attrs, err := misp.NewClient().Search(ctx, source.SourceURI, token, since, 1000)
+		if err != nil {
+			m.recordPullFailure(source, err)
+			return nil, errFeedIntake
+		}
+		body, err = mispAttributeDocument(attrs)
+		if err != nil {
+			m.recordPullFailure(source, err)
+			return nil, errFeedParse
+		}
+		subject = intakeSubject(body)
 	} else {
 		subject, body, err = pullFeed(ctx, source.SourceURI, token)
 		if err != nil {
@@ -132,7 +152,7 @@ func (m *Manager) pullSecuritySource(ctx context.Context, source *db.SecuritySou
 		return nil, errFeedParse
 	}
 	nextCursor := subject
-	if source.SourceType == "taxii" {
+	if source.SourceType == "taxii" || source.SourceType == "misp" {
 		nextCursor = started.Format(time.RFC3339)
 	}
 	if skipUnchanged && len(parsed) == 0 {
@@ -162,4 +182,14 @@ func (m *Manager) recordPullFailure(source *db.SecuritySource, err error) {
 		msg = msg[:256]
 	}
 	_ = m.pg.RecordSecuritySourcePull(source.ID, source.Cursor, "failed", msg)
+}
+
+// mispAttributeDocument converts MISP attributes into the document shape
+// understood by the shared indicator parser.
+func mispAttributeDocument(attrs []misp.Attribute) ([]byte, error) {
+	list := make([]map[string]any, 0, len(attrs))
+	for _, attr := range attrs {
+		list = append(list, map[string]any{"type": attr.Type, "value": attr.Value})
+	}
+	return json.Marshal(map[string]any{"Attribute": list})
 }
