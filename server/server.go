@@ -712,6 +712,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/security/validation/runs", s.securityListValidationRuns)
 	mux.HandleFunc("POST /api/v1/security/validation/evidence/{id}/close", s.securityCloseEvidence)
 	mux.HandleFunc("POST /api/v1/security/validation/evidence/{id}/cancel", s.securityCloseEvidence)
+	mux.HandleFunc("POST /api/v1/security/validation/evidence/parse", s.securityParseEvidence)
 	mux.HandleFunc("GET /api/report", s.getReport)
 	mux.HandleFunc("POST /api/report/generate", s.generateReport)
 	mux.HandleFunc("GET /api/report/status", s.reportStatus)

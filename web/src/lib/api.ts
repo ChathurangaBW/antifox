@@ -19,7 +19,7 @@ import type {
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
   SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
-  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun,
+  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, ConnectorResult,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -184,6 +184,8 @@ export const api = {
     get<{ runs: SecurityValidationRun[] }>("/v1/security/validation/runs").then((r) => arr(r.runs)),
   securityValidationChecks: () =>
     get<{ checks: { id: string; description: string }[] }>("/v1/security/validation/checks").then((r) => arr(r.checks)),
+  securityParseEvidence: (content: string) =>
+    post<ConnectorResult>("/v1/security/validation/evidence/parse", { content }),
   securityAudit: () =>
     get<{ logs: AuditLog[]; total: number }>("/v1/security/audit").then((r) => ({ logs: arr(r.logs), total: r.total ?? 0 })),
   securityAuditExport: () =>

@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { AuditLog, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AuditLog, ConnectorResult, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -45,6 +45,8 @@ export default function SecurityReviewPage() {
   const [cases, setCases] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [stopReason, setStopReason] = React.useState("");
+  const [evidenceText, setEvidenceText] = React.useState("");
+  const [parsedEvidence, setParsedEvidence] = React.useState<ConnectorResult | null>(null);
 
   React.useEffect(() => {
     if (!canRead) return;
@@ -178,6 +180,18 @@ export default function SecurityReviewPage() {
     }
   }
 
+  async function parseEvidence() {
+    if (busy || !canWrite || !evidenceText.trim()) return;
+    setBusy(true);
+    try {
+      setParsedEvidence(await api.securityParseEvidence(evidenceText));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function emergencyStop() {
     if (busy || !canAdmin || !stopReason.trim()) return;
     setBusy(true);
@@ -253,6 +267,34 @@ export default function SecurityReviewPage() {
           <SelectItem value="validation_plan">{t("securityReview.plan")}</SelectItem>
         </SelectContent>
       </Select>
+      {canWrite && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.evidenceParser")}</CardTitle>
+            <CardDescription>{t("securityReview.evidenceHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <textarea className="min-h-24 rounded-md border bg-background p-2 font-mono text-xs"
+              value={evidenceText} onChange={(e) => setEvidenceText(e.target.value)} disabled={busy} />
+            <Button type="button" variant="outline" disabled={busy || !evidenceText.trim()} onClick={() => void parseEvidence()}>
+              {t("securityReview.parseEvidence")}
+            </Button>
+            {parsedEvidence && (
+              <div className="flex flex-col gap-1 text-xs">
+                <p className="text-muted-foreground">
+                  {t("securityReview.parsedEvidence", { format: parsedEvidence.format, count: parsedEvidence.records.length })}
+                </p>
+                {parsedEvidence.records.slice(0, 20).map((record, index) => (
+                  <p key={`${index}-${record.message}`} className="text-muted-foreground break-all">
+                    {[record.timestamp, record.host, record.severity].filter(Boolean).join(" · ")}
+                    {record.message ? ` · ${record.message}` : ""}
+                  </p>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
       {canWrite && (
         <Card>
           <CardHeader>

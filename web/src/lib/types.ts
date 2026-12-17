@@ -586,8 +586,20 @@ export interface SecurityValidationRun {
   created_at: string;
 }
 
-export interface SecurityReviewHandoff {
-  id: number;
+export interface ConnectorRecord {
+  timestamp?: string;
+  host?: string;
+  severity?: string;
+  message: string;
+  fields?: Record<string, string>;
+}
+
+export interface ConnectorResult {
+  format: "csv" | "jsonl" | "syslog";
+  records: ConnectorRecord[];
+}
+
+export interface SecurityReviewHandoff {  id: number;
   revision_id: number;
   subject_kind: "proposal" | "validation_plan";
   status: "awaiting_release_gates" | "evidence_open" | "evidence_closed" | "evidence_cancelled" | "superseded";
