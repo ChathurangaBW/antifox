@@ -9,7 +9,7 @@
 | # | Original-plan acceptance point | Local evidence | Traceability finding |
 |---|---|---|---|
 | 1 | Feed rules have immutable versions and reviewed activation | `docs/ultra-integration.md` #1, #6: review-only quarantine, no automatic detection activation | **Gap:** rule lifecycle is not equivalent. |
-| 2 | Feed pulls have **per-source** intervals | `server/security_feed_scheduler.go:17-21,34-45,67-71`: one scheduler setting and one minimum pull interval | **Gap:** no per-source interval. |
+| 2 | Feed pulls have **per-source** intervals | `db/security_sources.go`, `server/security_feed_scheduler.go`, settings UI and isolated-DB/browser tests: audited, bounded per-source cadence with existing five-minute default and failure backoff | **Partial gap closed:** per-source due decisions are tested. The global scheduler remains opt-in, and its tick determines when due sources are observed; fleet scheduling parity is not proven. |
 | 3 | MISP/TAXII intake and discovery including skipped-object accounting | Ledger #3; TAXII/MISP cursor tests and authenticated UI | **Unverified:** full original import semantics and per-object skip accounting. |
 | 4 | High-priority imported tags directly change runtime verdict | Ledger #4 explicitly confines tags to operator verdict conflicts | **Gap:** no automatic runtime verdict escalation. |
 | 5 | Search/feed credentials sealed at rest, wrong-key failure | Ledger #5, `security/secretbox/`, browser recovery tests | **Locally tested:** production fleet key distribution/rotation remains operator work. |
@@ -44,14 +44,14 @@
 The existing `verify.sh`, browser E2E, 654 race-test outcomes and six healthy
 local nodes establish the **defensive AntiFox implementation and tested local
 deployment**, not 100% original-plan end-to-end parity. In particular, rows
-**2, 4, 14, 21, 23, 25 and 27** retain direct code/ledger evidence of
-missing original behavior; #16 remains partial pending fleet-wide verification.
+**4, 14, 21, 23, 25 and 27** retain direct code/ledger evidence of
+missing original behavior; #2 and #16 remain partial pending fleet-wide verification.
 Aggregate statement coverage of 49.5% is not a
 substitute for path-by-path proof. The deployed binary also reports `dev`, not
 a published signed release; see [deployment QA](post-deployment-qa.md).
 
 Next safe qualification work should prioritize fleet stop propagation,
-feed scheduling, durable review evidence and operator RBAC/recovery tests on
+durable review evidence and operator RBAC/recovery tests on
 disposable databases. Planner-directed target execution and other
 target-facing capabilities in the original plan are **not** authorized by this
 defensive integration audit. No `PRODUCTION GO` claim of *exact upstream

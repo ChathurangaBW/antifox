@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	// feedPullInterval is the minimum time between scheduled pulls per source.
-	feedPullInterval = 5 * time.Minute
 	// feedPassLimit bounds one scheduler pass.
 	feedPassLimit = 10
 	// feedPullTimeout bounds one source fetch and import.
@@ -67,7 +65,7 @@ func (m *Manager) startFeedScheduler(interval time.Duration) {
 // RunDueFeedPass pulls each due enabled source once. A failing source is
 // recorded and does not abort the rest of the pass.
 func (m *Manager) RunDueFeedPass(ctx context.Context) (pulled, failed int) {
-	sources, err := m.pg.ListDueSecuritySources(feedPullInterval, feedPassLimit)
+	sources, err := m.pg.ListDueSecuritySources(feedPassLimit)
 	if err != nil {
 		return 0, 0
 	}

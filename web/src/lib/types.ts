@@ -501,6 +501,7 @@ export interface SecuritySource {  id: number;
   last_status: string;
   last_error: string;
   consecutive_failures: number;
+  poll_interval_seconds: number;
 }
 
 export interface TaxiiCollection {

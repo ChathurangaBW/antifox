@@ -29,12 +29,13 @@ type SecuritySource struct {
 	LastStatus          string     `json:"last_status"`
 	LastError           string     `json:"last_error"`
 	ConsecutiveFailures int        `json:"consecutive_failures"`
+	PollIntervalSeconds int        `json:"poll_interval_seconds"`
 }
 
 var ErrSecuritySourceNotFound = errors.New("security source not found")
 
 const securitySourceCols = `id,name,source_type,source_uri,collection_id,enabled,(auth_token <> ''),
-	cursor,last_pull_at,last_status,last_error,consecutive_failures`
+	cursor,last_pull_at,last_status,last_error,consecutive_failures,poll_interval_seconds`
 
 // CreateSecuritySource accepts only credentials sealed by the server's
 // per-instance key; registration is inert until a reviewed puller exists.
@@ -64,7 +65,7 @@ func (d *DB) CreateSecuritySource(name, sourceType, uri, collectionID, sealedTok
 		VALUES ($1,$2,$3,$4,$5) RETURNING `+securitySourceCols,
 		name, sourceType, uri, collectionID, sealedToken).Scan(
 		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
-		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures, &s.PollIntervalSeconds)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +89,7 @@ func (d *DB) ListSecuritySources() ([]SecuritySource, error) {
 	for rows.Next() {
 		var s SecuritySource
 		if err := rows.Scan(&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
-			&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures); err != nil {
+			&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures, &s.PollIntervalSeconds); err != nil {
 			return nil, err
 		}
 		result = append(result, s)
@@ -113,7 +114,7 @@ func (d *DB) ReplaceSecuritySourceToken(id int64, sealedToken, actorID, actorNam
 		AND (source_type <> 'misp' OR $2 <> '')
 		RETURNING `+securitySourceCols, id, sealedToken).Scan(
 		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
-		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures, &s.PollIntervalSeconds)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSecuritySourceNotFound
 	}
@@ -189,7 +190,7 @@ func (d *DB) SetSecuritySourceCollection(id int64, collectionID, actorID, actorN
 		WHERE id=$1 AND tenant_id='default' AND source_type='taxii'
 		RETURNING `+securitySourceCols, id, collectionID).Scan(
 		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
-		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures, &s.PollIntervalSeconds)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSecuritySourceNotFound
 	}
@@ -220,7 +221,7 @@ func (d *DB) SetSecuritySourceEnabled(id int64, enabled bool, actorID, actorName
 	err = tx.QueryRow(`UPDATE sec_sources SET enabled=$2
 		WHERE id=$1 AND tenant_id='default' RETURNING `+securitySourceCols, id, enabled).Scan(
 		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
-		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures, &s.PollIntervalSeconds)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSecuritySourceNotFound
 	}
@@ -240,21 +241,51 @@ func (d *DB) SetSecuritySourceEnabled(id int64, enabled bool, actorID, actorName
 	return &s, nil
 }
 
-// ListDueSecuritySources returns enabled sources whose last pull is older than
-// interval. Repeated failures back off to an hourly retry after five attempts.
-func (d *DB) ListDueSecuritySources(interval time.Duration, limit int) ([]SecuritySource, error) {
-	if interval < time.Minute {
-		interval = time.Minute
+// SetSecuritySourceInterval changes a single source's minimum scheduled-pull
+// cadence without enabling it. The old five-minute default remains unchanged.
+func (d *DB) SetSecuritySourceInterval(id int64, seconds int, actorID, actorName string) (*SecuritySource, error) {
+	if id <= 0 || seconds < 300 || seconds > 86400 || actorID == "" || actorName == "" {
+		return nil, errors.New("invalid source poll interval")
 	}
+	tx, err := d.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var s SecuritySource
+	err = tx.QueryRow(`UPDATE sec_sources SET poll_interval_seconds=$2
+		WHERE id=$1 AND tenant_id='default' RETURNING `+securitySourceCols, id, seconds).Scan(
+		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures, &s.PollIntervalSeconds)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrSecuritySourceNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := auditSecuritySourceMutation(tx, s.ID, actorID, actorName, "source_interval_set"); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// ListDueSecuritySources returns enabled sources whose last pull is older than
+// their own cadence. After five failures, retry no sooner than one hour (never
+// sooner than a configured interval longer than one hour).
+func (d *DB) ListDueSecuritySources(limit int) ([]SecuritySource, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 10
 	}
 	rows, err := d.Query(`SELECT `+securitySourceCols+` FROM sec_sources
 		WHERE tenant_id='default' AND enabled AND (last_pull_at IS NULL OR last_pull_at <= now() -
-			CASE WHEN consecutive_failures >= 5 THEN interval '1 hour'
-			     ELSE make_interval(secs => $1) END)
-		ORDER BY COALESCE(last_pull_at, 'epoch'::timestamptz), id LIMIT $2`,
-		int(interval.Seconds()), limit)
+			make_interval(secs => CASE WHEN consecutive_failures >= 5
+			    THEN GREATEST(poll_interval_seconds, 3600)
+			    ELSE poll_interval_seconds END))
+		ORDER BY COALESCE(last_pull_at, 'epoch'::timestamptz), id LIMIT $1`,
+		limit)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +294,7 @@ func (d *DB) ListDueSecuritySources(interval time.Duration, limit int) ([]Securi
 	for rows.Next() {
 		var s SecuritySource
 		if err := rows.Scan(&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
-			&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures); err != nil {
+			&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures, &s.PollIntervalSeconds); err != nil {
 			return nil, err
 		}
 		out = append(out, s)

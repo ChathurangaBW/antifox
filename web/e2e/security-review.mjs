@@ -262,11 +262,26 @@ try {
   ]);
   check(httpCreated.status() === 201, `HTTP feed registration: ${httpCreated.status()}`);
   const httpSource = await httpCreated.json();
+  check(httpSource.poll_interval_seconds === 300 && httpSource.enabled === false,
+    `source lost default cadence or became active: ${JSON.stringify(httpSource)}`);
   const httpRow = page.locator(`[data-testid="feed-source-row"][data-source-id="${httpSource.id}"]`);
   await httpRow.waitFor({ timeout: 15000 });
   const httpRowText = await httpRow.innerText();
   check(httpRowText.includes("Credential saved"), `feed credential not reported saved: ${httpRowText}`);
   check(!httpRowText.includes(httpFeedToken), "feed credential was rendered in the source row");
+  await httpRow.locator('[data-testid="feed-interval-input"]').fill("30");
+  const [intervalSaved] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith(
+      `/api/v1/security/intel/sources/${httpSource.id}/interval`) && response.request().method() === "PUT"),
+    httpRow.locator('[data-testid="feed-interval-save"]').click(),
+  ]);
+  const cadence = await intervalSaved.json();
+  check(intervalSaved.status() === 200 && cadence.poll_interval_seconds === 1800 && cadence.enabled === false,
+    `per-source interval was not persisted without enabling pulls: ${intervalSaved.status()}`);
+  await page.waitForFunction((id) => {
+    const row = document.querySelector(`[data-testid="feed-source-row"][data-source-id="${id}"]`);
+    return row?.textContent?.includes("30") ?? false;
+  }, String(httpSource.id), { timeout: 15000 });
 
   const [httpPull] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith(

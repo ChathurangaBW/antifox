@@ -36,6 +36,7 @@ export function FeedSources() {
   const [collections, setCollections] = React.useState<Record<number, TaxiiCollection[]>>({});
   const [token, setToken] = React.useState("");
   const [rotation, setRotation] = React.useState<Record<number, string>>({});
+  const [intervalDrafts, setIntervalDrafts] = React.useState<Record<number, string>>({});
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
@@ -189,6 +190,26 @@ export function FeedSources() {
     }
   }
 
+  async function saveInterval(source: SecuritySource) {
+    const minutes = Number(intervalDrafts[source.id]);
+    if (!canWrite || busy || !Number.isInteger(minutes) || minutes < 5 || minutes > 1440) return;
+    setBusy(true);
+    try {
+      await api.securitySetSourceInterval(source.id, minutes * 60);
+      setSources(await api.securitySources());
+      setIntervalDrafts((prev) => {
+        const next = { ...prev };
+        delete next[source.id];
+        return next;
+      });
+      toast.success(t("settings.feedSources.intervalSaved"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function runDue() {
     if (!canWrite || busy) return;
     setBusy(true);
@@ -267,6 +288,23 @@ export function FeedSources() {
               {tokenStateLabel(source, t)}
               {" · "}{source.enabled ? t("settings.feedSources.enabled") : t("settings.feedSources.disabled")}
             </p>
+            <p className="text-muted-foreground text-xs">
+              {t("settings.feedSources.intervalMinutes")}: {source.poll_interval_seconds / 60}
+            </p>
+            {canWrite && (
+              <div className="flex gap-2">
+                <Input type="number" min={5} max={1440} step={1} data-testid="feed-interval-input"
+                  aria-label={t("settings.feedSources.intervalMinutes")}
+                  value={intervalDrafts[source.id] ?? String(source.poll_interval_seconds / 60)}
+                  onChange={(e) => setIntervalDrafts((prev) => ({ ...prev, [source.id]: e.target.value }))} disabled={busy} />
+                <Button type="button" variant="outline" data-testid="feed-interval-save"
+                  disabled={busy || !Number.isInteger(Number(intervalDrafts[source.id])) ||
+                    Number(intervalDrafts[source.id]) < 5 || Number(intervalDrafts[source.id]) > 1440}
+                  onClick={() => void saveInterval(source)}>
+                  {t("common.save")}
+                </Button>
+              </div>
+            )}
             {source.last_status && (
               <p className="text-muted-foreground text-xs">
                 {t("settings.feedSources.lastStatus", { status: source.last_status })}

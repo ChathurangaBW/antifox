@@ -1332,6 +1332,8 @@
       "discover": "Discover collections",
       "discovered": "Collections loaded",
       "collectionSaved": "Collection saved",
+      "intervalMinutes": "Minimum minutes between scheduled pulls (5–1440; global scheduler must be enabled separately)",
+      "intervalSaved": "Source interval saved",
       "token": "Credential (write-only; required for MISP)",
       "tokenSet": "Credential saved",
       "tokenUnreadable": "Saved credential cannot be decrypted",

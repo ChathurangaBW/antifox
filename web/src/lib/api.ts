@@ -126,6 +126,8 @@ export const api = {
     put<SecuritySource>(`/v1/security/intel/sources/${id}/collection`, { collection_id: collectionId }),
   securitySetSourceEnabled: (id: number, enabled: boolean) =>
     put<SecuritySource>(`/v1/security/intel/sources/${id}/enabled`, { enabled }),
+  securitySetSourceInterval: (id: number, pollIntervalSeconds: number) =>
+    put<SecuritySource>(`/v1/security/intel/sources/${id}/interval`, { poll_interval_seconds: pollIntervalSeconds }),
   securityRunFeedPass: () =>
     post<{ pulled: number; failed: number }>("/v1/security/intel/scheduler/run"),
   securityReplaceSourceCredential: (id: number, authToken: string) =>

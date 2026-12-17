@@ -244,6 +244,10 @@ ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS last_pull_at TIMESTAMPTZ;
 ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS last_status TEXT NOT NULL DEFAULT '';
 ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS last_error TEXT NOT NULL DEFAULT '';
 ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS consecutive_failures INTEGER NOT NULL DEFAULT 0;
+-- Existing sources keep the former five-minute cadence. This is a minimum
+-- between pull attempts, not a timer that enables scheduling on its own.
+ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS poll_interval_seconds INTEGER NOT NULL
+    DEFAULT 300 CHECK (poll_interval_seconds BETWEEN 300 AND 86400);
 
 -- Review ledger for imported indicators and verdicts. Rows are not detections
 -- and do not enable a feed scheduler.

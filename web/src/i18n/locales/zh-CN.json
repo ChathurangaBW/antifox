@@ -1332,6 +1332,8 @@
       "discover": "发现集合",
       "discovered": "已加载集合",
       "collectionSaved": "已保存集合",
+      "intervalMinutes": "定时拉取最短间隔（分钟，5–1440；全局调度器需单独启用）",
+      "intervalSaved": "已保存来源间隔",
       "token": "凭证（仅供写入；MISP 必填）",
       "tokenSet": "已保存凭证",
       "tokenUnreadable": "无法解密已保存的凭证",

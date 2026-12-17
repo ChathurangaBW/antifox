@@ -33,6 +33,39 @@ func (s *Server) securityListSources(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"sources": sources})
 }
 
+// securitySetSourceInterval sets the minimum cadence for this source only.
+// The global scheduler remains opt-in and this does not enable the source.
+func (s *Server) securitySetSourceInterval(w http.ResponseWriter, r *http.Request) {
+	actor := CurrentAccess(r)
+	if actor == nil {
+		writeErr(w, http.StatusForbidden, "verified operator required")
+		return
+	}
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid source id")
+		return
+	}
+	var in struct {
+		Seconds *int `json:"poll_interval_seconds"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	if err := decode(r, &in); err != nil || in.Seconds == nil || *in.Seconds < 300 || *in.Seconds > 86400 {
+		writeErr(w, http.StatusBadRequest, "interval must be 300–86400 seconds")
+		return
+	}
+	source, err := s.m.pg.SetSecuritySourceInterval(id, *in.Seconds, actor.User.ID, actor.User.Username)
+	if errors.Is(err, db.ErrSecuritySourceNotFound) {
+		writeErr(w, http.StatusNotFound, "security source not found")
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "source interval update failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, source)
+}
+
 // POST /api/v1/security/intel/sources registers a disabled feed. No network
 // fetch or auto-scheduling is performed by this endpoint.
 func (s *Server) securityCreateSource(w http.ResponseWriter, r *http.Request) {

@@ -1332,6 +1332,8 @@
       "discover": "探索集合",
       "discovered": "已載入集合",
       "collectionSaved": "已儲存集合",
+      "intervalMinutes": "排程擷取最短間隔（分鐘，5–1440；全域排程器需另外啟用）",
+      "intervalSaved": "已儲存來源間隔",
       "token": "憑證（僅供寫入；MISP 必填）",
       "tokenSet": "已儲存憑證",
       "tokenUnreadable": "無法解密已儲存的憑證",
