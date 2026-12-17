@@ -1,0 +1,12 @@
+# Local derived image: the deployed universal runtime plus Node.js and the
+# stdio MCP servers the database seeds. Keeps every existing tool.
+FROM localhost/antifox-worker-web:universal-dc8acd3
+
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends nodejs npm \
+ && npm install -g @playwright/mcp @modelcontextprotocol/server-filesystem @modelcontextprotocol/server-github \
+ && npx playwright install --with-deps chromium \
+ && npm cache clean --force \
+ && rm -rf /var/lib/apt/lists/*
+USER 10001:10001
