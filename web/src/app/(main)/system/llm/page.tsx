@@ -56,6 +56,12 @@ function modeFromStore(v?: string): ThinkMode {
 }
 const effortFromStore = (v?: string) => (v && v !== "off" ? v : "high");
 
+function poolStateTone(state: string): string {
+  if (state === "tripped") return "border-red-400/50 text-red-500";
+  if (state === "degraded") return "border-amber-400/50 text-amber-500";
+  return "border-emerald-400/50 text-emerald-600";
+}
+
 function NewProfileDialog({ onCreated }: { onCreated: (id: string) => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
@@ -556,13 +562,7 @@ export default function LLMPage() {
                     )}
                     <Badge
                       variant="outline"
-                      className={cn(
-                        m.state === "tripped"
-                          ? "border-red-400/50 text-red-500"
-                          : m.state === "degraded"
-                            ? "border-amber-400/50 text-amber-500"
-                            : "border-emerald-400/50 text-emerald-600",
-                      )}
+                      className={cn(poolStateTone(m.state))}
                     >
                       {t(`llm.pool.state_${m.state}`)}
                     </Badge>

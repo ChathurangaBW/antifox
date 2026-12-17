@@ -156,12 +156,9 @@ function SessionItem({
   hasPending?: boolean;
   onClick: () => void;
 }) {
-  const icon =
-    s.role === "worker" ? (
-      statusIcon(s.status)
-    ) : s.live ? (
-      <Loader2Icon className="size-3.5 animate-spin text-blue-500" />
-    ) : null;
+  let icon: React.ReactNode = null;
+  if (s.role === "worker") icon = statusIcon(s.status);
+  else if (s.live) icon = <Loader2Icon className="size-3.5 animate-spin text-blue-500" />;
 
   return (
     <button

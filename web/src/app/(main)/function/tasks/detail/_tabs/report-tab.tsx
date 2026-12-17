@@ -86,6 +86,10 @@ export function ReportTab({ taskId }: { taskId: string }) {
   }
 
   const generating = job.status === "generating";
+  let generateLabel = t("taskDetail.report.generate");
+  if (generating) generateLabel = t("taskDetail.report.generating");
+  else if (job.status === "done") generateLabel = t("taskDetail.report.regenerate");
+
 
   return (
     <Card>
@@ -103,11 +107,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
           ) : null}
           <Button size="sm" onClick={generate} disabled={generating}>
             {generating ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-            {generating
-              ? t("taskDetail.report.generating")
-              : job.status === "done"
-                ? t("taskDetail.report.regenerate")
-                : t("taskDetail.report.generate")}
+            {generateLabel}
           </Button>
           {report && (
             <Button size="sm" variant="outline" onClick={copy}>

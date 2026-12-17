@@ -89,15 +89,17 @@ function fmtDuration(sec: number): string {
 // taskDuration is the task's run duration in seconds: created → now while running,
 // created → completion for a finished task, else created → last activity. 0 when it
 // never ran (no activity yet).
+function controlToast(action: "pause" | "resume" | "rerun", t: (key: string) => string): string {
+  if (action === "rerun") return t("tasks.rerunToast");
+  return action === "pause" ? t("tasks.pauseToast") : t("tasks.resumeToast");
+}
+
 function taskDuration(task: Task, nowSec: number): number {
   const start = task.created_unix ?? 0;
   if (!start) return 0;
-  const end =
-    task.status === "running"
-      ? nowSec
-      : task.completed_unix && task.completed_unix > 0
-        ? task.completed_unix
-        : task.last_activity_unix ?? 0;
+  let end = task.last_activity_unix ?? 0;
+  if (task.status === "running") end = nowSec;
+  else if (task.completed_unix && task.completed_unix > 0) end = task.completed_unix;
   return end > start ? end - start : 0;
 }
 
@@ -232,13 +234,7 @@ export default function TasksPage() {
   async function control(id: string, action: "pause" | "resume" | "rerun") {
     try {
       await api.controlTask(id, action);
-      toast.success(
-        action === "rerun"
-          ? t("tasks.rerunToast")
-          : action === "pause"
-            ? t("tasks.pauseToast")
-            : t("tasks.resumeToast"),
-      );
+      toast.success(controlToast(action, t));
       load();
     } catch (e) {
       toast.error(t("tasks.opFailed", { msg: (e as Error).message }));
