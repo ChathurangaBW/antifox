@@ -149,22 +149,22 @@ export default function SkillsPage() {
     return m;
   }, [stats]);
   const loadStats = React.useCallback(() => {
-    api.skillStats().then(setStats).catch(() => {});
+    api.skillStats().then(setStats).catch((e) => toast.error((e as Error).message));
   }, []);
 
   // ── Data ──────────────────────────────────────────────────────────────────
   const load = React.useCallback(() => {
-    api.agents().then(setAgents).catch(() => {});
-    api.mcpServers().then(setMcpOptions).catch(() => {});
-    api.skillStats().then(setStats).catch(() => {});
+    api.agents().then(setAgents).catch((e) => toast.error((e as Error).message));
+    api.mcpServers().then(setMcpOptions).catch((e) => toast.error((e as Error).message));
+    api.skillStats().then(setStats).catch((e) => toast.error((e as Error).message));
     api.skills().then((ss) => {
       setSkills(ss);
-      ss.forEach((s) =>
+      for (const s of ss) {
         api.skillVisibility(s.name)
           .then((ids) => setVisibility((v) => ({ ...v, [s.name]: ids })))
-          .catch(() => {}),
-      );
-    }).catch(() => {});
+          .catch((e) => toast.error((e as Error).message));
+      }
+    }).catch((e) => toast.error((e as Error).message));
   }, []);
 
   React.useEffect(() => { load(); }, [load]);
