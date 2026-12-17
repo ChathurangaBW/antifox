@@ -172,10 +172,19 @@ results do not qualify the new code or prove complete live functionality.
   warnings are style/strictness findings (nested ternaries, array-index keys,
   non-null assertions, explicit `any`, document cookies, three heuristic
   unnecessary-condition reports, three `<img>` elements). No claim of
-  strict-lint completion, comprehensive coverage, or live authenticated QA is
+  strict-limit completion, comprehensive coverage, or live authenticated QA is
   made.
+- A later pass resolved every remaining warning: `809b508` sorts Tailwind
+  classes and uses template literals mechanically. Strict lint now reports
+  **0 errors, 0 warnings and 0 informational diagnostics** across 126 files,
+  with TypeScript passing.
 - A harmless live namespace trace creates its isolated namespaces and mounts
   other filesystems successfully, but the private procfs mount returns EPERM.
+  The same failure occurs with util-linux
+  `unshare --user --map-root-user --mount --pid --fork` and with a fresh proc
+  mount at a temporary directory: `mount: ... fsmount() failed: VFS: Mount too
+  revealing.` This is the kernel's locked-mount restriction for nested user
+  namespaces in this rootless container, not an invalid bubblewrap argument.
   No procfs masking, container privileges or sandbox checks were relaxed.
 
 ### Live redeploy of the validated build
