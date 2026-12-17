@@ -1392,7 +1392,10 @@
       "threshold": "門檻（0 為停用）",
       "hint": "風險綜合工具類別、破壞/外洩/主機逃逸訊號、不可信內容汙染與待完成的首次接觸。",
       "invalid": "門檻必須是 0 到 100 的整數",
-      "saved": "已儲存執行期風險門檻"
+      "saved": "已儲存執行期風險門檻",
+      "artifactApproval": "執行工作區產物前需要核准",
+      "artifactHint": "工作區中的腳本與執行檔會在執行前受到攔截；無人代理會被封鎖。",
+      "artifactSaved": "已儲存產物核准政策"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

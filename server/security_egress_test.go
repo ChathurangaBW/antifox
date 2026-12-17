@@ -9,7 +9,7 @@ import (
 func TestOutboundAllowlistSettings(t *testing.T) {
 	f := newRBACAuditFixture(t)
 	t.Cleanup(func() {
-		_, _ = f.m.pg.Exec(`DELETE FROM settings WHERE key IN ('outbound_allowlist_enabled','outbound_allowlist','read_only_first_contact','runtime_risk_threshold')`)
+		_, _ = f.m.pg.Exec(`DELETE FROM settings WHERE key IN ('outbound_allowlist_enabled','outbound_allowlist','read_only_first_contact','runtime_risk_threshold','require_artifact_approval')`)
 		_ = f.m.ReloadEgressPolicy()
 	})
 	if rec := f.send(http.MethodGet, "/api/settings", f.adminT, ""); rec.Code != http.StatusOK {
@@ -51,6 +51,12 @@ func TestOutboundAllowlistSettings(t *testing.T) {
 	}
 	if f.m.RuntimeRiskThreshold() != 60 {
 		t.Fatalf("risk threshold not applied: %d", f.m.RuntimeRiskThreshold())
+	}
+	if rec := f.send(http.MethodPut, "/api/settings", f.adminT, `{"require_artifact_approval":false}`); rec.Code != http.StatusOK {
+		t.Fatalf("artifact approval update: %d %s", rec.Code, rec.Body)
+	}
+	if f.m.RequireArtifactApproval() {
+		t.Fatal("artifact approval policy not applied")
 	}
 	if rec := f.send(http.MethodGet, "/api/settings", f.viewT, ""); rec.Code != http.StatusOK {
 		t.Fatalf("viewer settings read: %d", rec.Code)

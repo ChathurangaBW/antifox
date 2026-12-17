@@ -473,6 +473,7 @@ export interface Settings {
   outbound_allowlist?: string[];
   read_only_first_contact?: boolean;
   runtime_risk_threshold?: number;
+  require_artifact_approval?: boolean;
 }
 
 export interface SecurityIntelDecision {

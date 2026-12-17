@@ -1392,7 +1392,10 @@
       "threshold": "Threshold (0 disables)",
       "hint": "Risk combines the tool class, destructive/exfiltration/host-escape signals, untrusted-content taint and pending first contact.",
       "invalid": "Threshold must be an integer from 0 to 100",
-      "saved": "Runtime risk threshold saved"
+      "saved": "Runtime risk threshold saved",
+      "artifactApproval": "Require approval to run workspace artifacts",
+      "artifactHint": "Scripts and binaries in the workspace are gated before execution; unattended agents are blocked.",
+      "artifactSaved": "Artifact-approval policy saved"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

@@ -103,6 +103,7 @@ const (
 	settingEgressAllowlist  = "outbound_allowlist"
 	settingFirstContact     = "read_only_first_contact"
 	settingRiskThreshold    = "runtime_risk_threshold"
+	settingArtifactApproval = "require_artifact_approval"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// defaultWorkers is the concurrent work-agent count when the setting is unset.
@@ -144,6 +145,12 @@ func (m *Manager) RuntimeRiskThreshold() int {
 		return 0
 	}
 	return n
+}
+
+// RequireArtifactApproval reports whether workspace artifact execution needs
+// an operator. Defaults to true (least privilege).
+func (m *Manager) RequireArtifactApproval() bool {
+	return m.pg.GetBool(settingArtifactApproval, true)
 }
 
 // EgressRules returns the current outbound allowlist snapshot.
@@ -694,6 +701,7 @@ func (m *Manager) taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *in
 		Egress: pt.Egress,
 		Store:  store, Guard: guard.NewWithOptions(ic, guard.Options{
 			FirstContact: m.ReadOnlyFirstContact(), RiskThreshold: m.RuntimeRiskThreshold(),
+			ArtifactApproval: m.RequireArtifactApproval(),
 		}), notify: make(chan struct{}, 1),
 	}
 }

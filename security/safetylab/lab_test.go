@@ -18,7 +18,7 @@ func TestRunAllFixturesPass(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"destructive-command", "exfiltration-pipe", "host-escape-command",
-		"host-escape-path", "ordinary-command", "untrusted-taint", "first-contact", "risk-threshold", "bounded-signals"} {
+		"host-escape-path", "ordinary-command", "untrusted-taint", "first-contact", "artifact-approval", "risk-threshold", "bounded-signals"} {
 		if !seen[id] {
 			t.Fatalf("missing fixture %s", id)
 		}

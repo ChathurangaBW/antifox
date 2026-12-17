@@ -2003,6 +2003,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"outbound_allowlist":         s.m.EgressRules().Patterns,
 		"read_only_first_contact":    s.m.ReadOnlyFirstContact(),
 		"runtime_risk_threshold":     s.m.RuntimeRiskThreshold(),
+		"require_artifact_approval":  s.m.RequireArtifactApproval(),
 	}
 }
 
@@ -2043,6 +2044,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		OutboundAllowlist        *[]string `json:"outbound_allowlist"`
 		ReadOnlyFirstContact     *bool     `json:"read_only_first_contact"`
 		RuntimeRiskThreshold     *int      `json:"runtime_risk_threshold"`
+		RequireArtifactApproval  *bool     `json:"require_artifact_approval"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -2139,6 +2141,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := s.m.pg.SetSetting(settingRiskThreshold, strconv.Itoa(*req.RuntimeRiskThreshold)); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.RequireArtifactApproval != nil {
+		if err := s.m.pg.SetBool(settingArtifactApproval, *req.RequireArtifactApproval); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

@@ -52,6 +52,8 @@ export default function SystemSettingsPage() {
   const [savingFirstContact, setSavingFirstContact] = React.useState(false);
   const [riskThreshold, setRiskThreshold] = React.useState("0");
   const [savingRisk, setSavingRisk] = React.useState(false);
+  const [artifactApproval, setArtifactApproval] = React.useState(true);
+  const [savingArtifact, setSavingArtifact] = React.useState(false);
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
@@ -70,6 +72,7 @@ export default function SystemSettingsPage() {
     setEgressPatterns((s.outbound_allowlist ?? []).join("\n"));
     setFirstContact(!!s.read_only_first_contact);
     setRiskThreshold(String(s.runtime_risk_threshold ?? 0));
+    setArtifactApproval(s.require_artifact_approval ?? true);
   }, []);
 
   const saveGlobalProxy = () => {
@@ -126,6 +129,18 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => toast.error((e as Error).message))
       .finally(() => setSavingRisk(false));
+  };
+
+  const saveArtifact = () => {
+    setSavingArtifact(true);
+    api
+      .setSettings({ require_artifact_approval: artifactApproval })
+      .then((s) => {
+        apply(s);
+        toast.success(t("settings.risk.artifactSaved"));
+      })
+      .catch((e) => toast.error((e as Error).message))
+      .finally(() => setSavingArtifact(false));
   };
 
   const testGlobalProxy = () => {
@@ -343,6 +358,14 @@ export default function SystemSettingsPage() {
           <p className="text-muted-foreground text-xs">{t("settings.risk.hint")}</p>
           <Button type="button" data-testid="save-risk-threshold" disabled={savingRisk} onClick={saveRisk}>
             {savingRisk ? t("common.saving") : t("common.save")}
+          </Button>
+          <div className="flex items-center gap-3 border-t pt-3">
+            <Switch id="artifact-approval" data-testid="artifact-approval" checked={artifactApproval} onCheckedChange={setArtifactApproval} />
+            <Label htmlFor="artifact-approval" className="cursor-pointer">{t("settings.risk.artifactApproval")}</Label>
+          </div>
+          <p className="text-muted-foreground text-xs">{t("settings.risk.artifactHint")}</p>
+          <Button type="button" data-testid="save-artifact-approval" disabled={savingArtifact} onClick={saveArtifact}>
+            {savingArtifact ? t("common.saving") : t("common.save")}
           </Button>
         </CardContent>
       </Card>

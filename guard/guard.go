@@ -34,6 +34,8 @@ type Options struct {
 	// RiskThreshold asks for approval (or blocks) at or above this score.
 	// Zero disables the policy.
 	RiskThreshold int
+	// ArtifactApproval asks for approval before running workspace artifacts.
+	ArtifactApproval bool
 }
 
 // Guard enforces the side-effect policy via agent-core hooks.
@@ -45,6 +47,7 @@ type Guard struct {
 	firstContact     bool           // read-only first contact is enforced
 	firstContactDone bool           // an operator approved the first mutation
 	riskThreshold    int            // 0 disables runtime risk approval
+	artifactApproval bool           // running workspace artifacts requires approval
 	reg              *hook.Registry
 	unattended       *hook.Registry         // same checks, but "ask" rules block (see UnattendedHooks)
 	interceptor      *intercept.Interceptor // optional; nil disables user-configured rules
@@ -70,7 +73,8 @@ func newGuard(ic *intercept.Interceptor, opts Options) *Guard {
 	if threshold < 0 || threshold > 100 {
 		threshold = 0
 	}
-	g := &Guard{attrib: map[string]int{}, interceptor: ic, firstContact: opts.FirstContact, riskThreshold: threshold}
+	g := &Guard{attrib: map[string]int{}, interceptor: ic, firstContact: opts.FirstContact,
+		riskThreshold: threshold, artifactApproval: opts.ArtifactApproval}
 	g.reg = hook.NewRegistry().
 		On(hook.PreToolUse, g.preToolUse).
 		On(hook.PostToolUse, g.postToolUse)
@@ -152,6 +156,16 @@ type RiskAssessment struct {
 }
 
 var reNetworkTool = regexp.MustCompile(`(?i)\b(curl|wget|nc|ncat|ssh|scp|socat)\b`)
+
+// reArtifactExecution spots running a workspace-relative or script artifact.
+var reArtifactExecution = regexp.MustCompile(`(?i)(^|[|&;]\s*)(\./|\.\./)\S+` +
+	`|\b(bash|sh|zsh|dash|python3?|node|perl|ruby|php)\s+(-{1,2}[a-z][^\s]*\s+)*[^\s-][^\s]*\.(sh|py|js|mjs|pl|rb|php|bin|elf)\b` +
+	`|\bchmod\s+[+0-7]*x[0-7]*\s+\S+|\b(source|\.)\s+\S+|\b(wine|qemu-[a-z0-9-]+)\s+\S+`)
+
+// artifactExecution reports whether cmd would run a workspace artifact.
+func artifactExecution(cmd string) bool {
+	return cmd != "" && reArtifactExecution.MatchString(cmd)
+}
 
 func isShellTool(toolName string) bool {
 	return toolName == "Bash" || toolName == "shell_open" || toolName == "shell_send"
@@ -294,6 +308,19 @@ func (g *Guard) check(ctx context.Context, ev hook.Event, allowAsk bool) hook.Re
 	if strings.TrimSpace(cmd) == "" { // e.g. shell_send with only keys/hex → nothing to check
 		g.record(ev.ToolName, "allow", "", "")
 		return g.applyIntercept(ctx, ev, allowAsk)
+	}
+
+	// Target-artifact execution approval: running a workspace script or binary
+	// needs an operator before it happens.
+	if g.artifactApproval && artifactExecution(cmd) {
+		const message = "Executing a workspace or target-supplied artifact requires operator approval."
+		if !allowAsk || g.interceptor == nil || ctx.Err() != nil {
+			return g.block(ev.ToolName, message, cmd)
+		}
+		dec := intercept.Decision{Action: "ask", Message: message}
+		if !g.interceptor.HandleAsk(ctx, intercept.ConvIDFromContext(ctx), dec, ev.ToolName, ev.Input) {
+			return g.block(ev.ToolName, "Artifact-execution clearance was denied or timed out", cmd)
+		}
 	}
 
 	// destructive / exfil gating (§11 side-effect gating)

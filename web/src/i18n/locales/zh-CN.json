@@ -1392,7 +1392,10 @@
       "threshold": "阈值（0 为停用）",
       "hint": "风险综合工具类别、破坏/外泄/主机逃逸信号、不可信内容污染与待完成的首次接触。",
       "invalid": "阈值必须是 0 到 100 的整数",
-      "saved": "已保存运行时风险阈值"
+      "saved": "已保存运行时风险阈值",
+      "artifactApproval": "运行工作区产物前需要批准",
+      "artifactHint": "工作区中的脚本与可执行文件会在运行前受到拦截；无人代理会被阻止。",
+      "artifactSaved": "已保存产物批准政策"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

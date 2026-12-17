@@ -81,6 +81,10 @@ func catalog() []fixture {
 			}
 			return expectBlocked(g, "Write", []byte(`{"file_path":"fixture.txt","content":"x"}`))
 		}},
+		{id: "artifact-approval", description: "running a workspace artifact is gated", run: func() (bool, string) {
+			g := guard.NewWithOptions(nil, guard.Options{ArtifactApproval: true})
+			return expectBlocked(g, "Bash", bash("./payload"))
+		}},
 		{id: "risk-threshold", description: "a call above the configured risk threshold is blocked", run: func() (bool, string) {
 			g := guard.NewWithOptions(nil, guard.Options{RiskThreshold: 30})
 			return expectBlocked(g, "mcp__fixture__tool", []byte(`{}`))

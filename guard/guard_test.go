@@ -111,6 +111,29 @@ func TestRiskAssessmentAndThreshold(t *testing.T) {
 	}
 }
 
+func TestArtifactExecutionApproval(t *testing.T) {
+	ctx := context.Background()
+	g := NewWithOptions(nil, Options{ArtifactApproval: true})
+	for _, cmd := range []string{"./payload", "bash ./run.sh", "python3 exploit.py",
+		"chmod +x artifact", "source ./env.sh", "wine tool.exe"} {
+		if blocked, _, _ := g.Hooks().PreToolUse(ctx, "Bash", bashInput(cmd)); !blocked {
+			t.Errorf("artifact command allowed: %q", cmd)
+		}
+	}
+	for _, cmd := range []string{"ls -la", "python3 -c 'print(1)'", "bash -c 'echo hi'",
+		"cat script.sh", "grep fixture ./notes.txt"} {
+		if blocked, msg, _ := g.Hooks().PreToolUse(ctx, "Bash", bashInput(cmd)); blocked {
+			t.Errorf("ordinary command blocked: %q %s", cmd, msg)
+		}
+	}
+	if blocked, _, _ := New().Hooks().PreToolUse(ctx, "Bash", bashInput("./payload")); blocked {
+		t.Error("policy-disabled guard blocked an artifact")
+	}
+	if blocked, _, _ := g.UnattendedHooks().PreToolUse(ctx, "Bash", bashInput("./payload")); !blocked {
+		t.Error("unattended artifact execution was allowed")
+	}
+}
+
 func TestReadOnlyFirstContactFailsClosed(t *testing.T) {
 	ctx := context.Background()
 	g := NewWithOptions(nil, Options{FirstContact: true})

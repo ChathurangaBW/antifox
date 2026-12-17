@@ -102,6 +102,21 @@ try {
     page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
     page.click('[data-testid="save-risk-threshold"]'),
   ]);
+  await page.click("#artifact-approval");
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
+    page.click('[data-testid="save-artifact-approval"]'),
+  ]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('[data-testid="risk-threshold"]').waitFor({ timeout: 30000 });
+  await page.waitForFunction(() =>
+    document.querySelector("#artifact-approval")?.getAttribute("data-state") === "unchecked",
+    { timeout: 15000 });
+  await page.click("#artifact-approval");
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
+    page.click('[data-testid="save-artifact-approval"]'),
+  ]);
 
   // --- Review page: evidence parser and rule intake ---
   await page.goto(`${base}/system/security-review`, { waitUntil: "domcontentloaded" });
