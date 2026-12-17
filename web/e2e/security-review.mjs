@@ -124,7 +124,7 @@ try {
     check(await folder.getAttribute("aria-expanded") === "false", "Enter did not collapse the skill directory");
   } finally {
     const removed = await context.request.delete(`${apiBase}/api/skills/${skillName}`, { headers: skillHeaders });
-    if (!removed.ok()) throw new Error(`skill fixture cleanup: HTTP ${removed.status()}`);
+    check(removed.ok(), `skill fixture cleanup: HTTP ${removed.status()}`);
   }
 
   // --- Settings: signed policy bundle and sealed audit timeline ---
