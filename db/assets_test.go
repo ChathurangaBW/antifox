@@ -722,7 +722,12 @@ func testTask(t *testing.T, d *DB, n int) int64 {
 		t.Fatal(err)
 	}
 	testTaskIDs[key] = task.ID
-	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+	t.Cleanup(func() {
+		testTaskMu.Lock()
+		delete(testTaskIDs, key)
+		testTaskMu.Unlock()
+		_ = d.DeleteTask(task.ID)
+	})
 	return task.ID
 }
 
@@ -730,3 +735,30 @@ var (
 	testTaskMu  sync.Mutex
 	testTaskIDs = map[string]int64{}
 )
+
+func TestTaskFixtureCacheLifetime(t *testing.T) {
+	d, _, _ := testSetup(t)
+	t.Cleanup(func() { d.Close() })
+	var key string
+	var id int64
+	t.Run("fixture", func(t *testing.T) {
+		key = fmt.Sprintf("%s/%d", t.Name(), 1)
+		id = testTask(t, d, 1)
+		if again := testTask(t, d, 1); again != id {
+			t.Fatalf("fixture was not reused within its test: %d != %d", again, id)
+		}
+	})
+	testTaskMu.Lock()
+	_, retained := testTaskIDs[key]
+	testTaskMu.Unlock()
+	if retained {
+		t.Fatal("fixture cache retained a deleted task after test cleanup")
+	}
+	var exists bool
+	if err := d.QueryRow(`SELECT EXISTS(SELECT 1 FROM tasks WHERE id=$1)`, id).Scan(&exists); err != nil {
+		t.Fatal(err)
+	}
+	if exists {
+		t.Fatal("fixture task was not deleted during test cleanup")
+	}
+}
