@@ -299,3 +299,18 @@ results do not qualify the new code or prove complete live functionality.
 - Real logins were verified against all six nodes (HTTP 200 with a token).
 - Credentials live only in `~/.config/antifox/node-credentials.env` (mode 600);
   they are intentionally not recorded in this document or in git.
+
+### Authenticated live functional test (2026-12-18)
+
+Run against every node with its administrator account: login, task/stat/
+settings/RBAC/MCP/tools/agents/security-timeline reads, the application's own
+web-search test (SearXNG returned 3 results), the harmless safety lab (all
+fixtures passed), task create → read → delete cleanup, and the unauthenticated
+security-API 401 boundary.
+
+- Portal (`golive-admin`): **PASS**
+- web, recon, windows, re, reporting (`admin`): **PASS**
+
+No live defects were found in this pass. The remaining operator items are the
+GitHub token for the disabled `github` MCP entry and optional policy/release
+signing keys.
