@@ -196,7 +196,7 @@ export default function DashboardPage() {
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [mcpServers, setMcpServers] = React.useState<MCPServer[]>([]);
   const [skills, setSkills] = React.useState<SkillItem[]>([]);
-  const [tools, setTools] = React.useState<Tool[]>([]);
+  const [, setTools] = React.useState<Tool[]>([]);
   const [llmProfiles, setLLMProfiles] = React.useState<LLMProfile[]>([]);
   // platform-capability overview (global)
   const [knowledgeConfig, setKnowledgeConfig] = React.useState<KnowledgeConfig | null>(null);
