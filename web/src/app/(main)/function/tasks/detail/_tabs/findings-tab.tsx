@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 function Row({ f, onChanged }: { f: Finding; onChanged: () => void }) {
   const [open, setOpen] = React.useState(false);
-  const name = f.enr_name || f.vulnclass;
+  const name = [f.enr_name, f.vulnclass].find(Boolean) ?? "";
   return (
     <div className="border-b last:border-b-0">
       <button

@@ -486,8 +486,8 @@ function AnswerBlock({ step, getDetail }: { step: Activity; getDetail: (seq: num
     <div className="mb-2 mt-1 flex">
       <div
         className={`min-w-0 flex-1 break-words rounded-lg bg-muted px-3 py-2 ${tone}`}
-        data-outcome={step.outcome || undefined}
-        data-cancel-cause={step.cancel_cause || undefined}
+        data-outcome={step.outcome}
+        data-cancel-cause={step.cancel_cause === "" ? undefined : step.cancel_cause}
       >
         {step.is_error || cancelled ? (
           <span className="whitespace-pre-wrap">{full ?? step.summary}</span>

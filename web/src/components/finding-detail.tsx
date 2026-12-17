@@ -39,7 +39,7 @@ function openPacket(exchangeId: string) {
 // structured sections (description / risk / remediation / evidence).
 export function FindingDetail({ finding, onChanged }: { finding: Finding; onChanged?: () => void }) {
   const { t, i18n } = useTranslation();
-  const nodeId = finding.node_id || finding.id;
+  const nodeId = [finding.node_id, finding.id].find(Boolean) ?? "";
   const [enr, setEnr] = React.useState<Enrichment | null>(null);
   const [repro, setRepro] = React.useState<Reproduction | null>(null);
   const [analyzing, setAnalyzing] = React.useState(false);

@@ -86,7 +86,7 @@ function AgentGridCard({
           )}
         </div>
         <p className="text-muted-foreground line-clamp-2 min-h-8 text-xs">
-          {agent.description || t("agents.noDescription")}
+          {agent.description?.length ? agent.description : t("agents.noDescription")}
         </p>
         <div className="text-muted-foreground flex flex-wrap gap-1.5 text-[10px]">
           <span className="rounded border px-1.5 py-0.5">{t("agents.card.mcpCount", { count: agent.mcp_count ?? 0 })}</span>
