@@ -1,8 +1,20 @@
 # Post-deployment QA work record
 
-This is an incomplete audit record, **not a production sign-off**.
+## Current status (2026-12-18)
 
-## Verified evidence (2026-12-17)
+The latest 360° audit and six-node deployment evidence is recorded at the end
+of this file. The build from `0e9df5c` is deployed and the repository is at
+`6c38eeb` or later; the full disposable-database gate, race suite, browser
+E2E and authenticated live checks passed. The sections dated 2026-12-17 below
+are **historical snapshots**, not a list of current blockers. They are retained
+to show which defects were discovered and how they were resolved.
+
+Current operator-only configuration: a GitHub token is required to enable the
+disabled `github` MCP server; signed policy distribution requires its public
+trust keys. Generated administrator credentials are stored outside git in
+`~/.config/antifox/node-credentials.env` (mode 600); rotate them at handover.
+
+## Historical verified evidence (2026-12-17)
 
 - Live local portal and five worker containers run the same binary SHA-256:
   `cd14627a41b06bd152e8c072ef06c22f76ac7a6211a1b247a8d02c24e989f6c7`.
@@ -42,10 +54,11 @@ Commit `da6e023`:
   parsing and rendering behavior.
 - Separate RBAC permission group initialization from array insertion.
 
-These source fixes are not yet deployed. No endpoints, permissions, search
-providers, or isolation checks were removed or disabled.
+At the time of this 2026-12-17 snapshot, these fixes had not yet been
+deployed. They are included in the later verified build. No endpoints,
+permissions, search providers, or isolation checks were removed or disabled.
 
-## Open findings
+## Historical open findings (2026-12-17; resolved or scoped below)
 
 - Initial strict UI lint: 207 errors, 137 warnings, 544 informational
   diagnostics across 121 checked files. Full machine-readable diagnostics:
@@ -64,12 +77,12 @@ providers, or isolation checks were removed or disabled.
 - Full-repository coverage closure, all opt-in runners, strict lint cleanup,
   repeat stability testing, and verified deployment of fixes remain pending.
 
-## Operator items still required
+## Historical operator items (resolved during go-live closure)
 
-> Resolved during go-live closure: authenticated live smoke and live functional
-> tests passed on all six nodes, and the deployed `universal-mcp` workers run
-> the seeded stdio MCP entries via installed binaries (see **Go-live closing
-> evidence** and the 2026-12-18 360° audit below).
+Authenticated live smoke and live functional tests later passed on all six
+nodes. The deployed `universal-mcp` image runs the MCP entries via installed
+binaries (see **Go-live closing evidence** and the 2026-12-18 360° audit below).
+The following two items describe the state *before* that closure:
 
 1. **Authenticated live browser E2E:** provide the existing portal
    administrator password through a secure channel (or a supported test
