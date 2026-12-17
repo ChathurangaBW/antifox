@@ -22,14 +22,15 @@ func TestSecuritySourceCredentialLifecycleAndAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	var admin, viewer *db.RBACUser
-	var sourceID int64
+	var sourceIDs []int64
 	t.Cleanup(func() {
-		if sourceID > 0 {
+		for _, sourceID := range sourceIDs {
 			_, _ = m.pg.Exec(`DELETE FROM public.audit_logs WHERE category='security'
 				AND action IN ('source_registered','source_credential_rotated')
 				AND detail->>'source_id'=$1`, fmt.Sprint(sourceID))
 		}
-		_, _ = m.pg.Exec(`DELETE FROM sec_sources WHERE name='synthetic-feed-credential-fixture'`)
+		_, _ = m.pg.Exec(`DELETE FROM sec_sources WHERE name IN
+			('synthetic-feed-credential-fixture','synthetic-optional-feed-fixture')`)
 		if admin != nil {
 			_ = m.pg.DeleteRBACUser(admin.ID)
 		}
@@ -88,7 +89,7 @@ func TestSecuritySourceCredentialLifecycleAndAuthorization(t *testing.T) {
 		strings.Contains(rec.Body.String(), "enc:v1:") {
 		t.Fatal("source was enabled prematurely or response exposed credential", rec.Body.String())
 	}
-	sourceID = source.ID
+	sourceIDs = append(sourceIDs, source.ID)
 	var stored string
 	if err := m.pg.QueryRow(`SELECT auth_token FROM sec_sources WHERE id=$1`, source.ID).Scan(&stored); err != nil ||
 		!strings.HasPrefix(stored, "enc:v1:") || strings.Contains(stored, "synthetic-feed-key") {
@@ -153,5 +154,32 @@ func TestSecuritySourceCredentialLifecycleAndAuthorization(t *testing.T) {
 		AND detail::text NOT LIKE '%synthetic-rotated-key%'`,
 		admin.Username, admin.ID, fmt.Sprint(source.ID)).Scan(&auditCount); err != nil || auditCount != 2 {
 		t.Fatalf("expected two redacted, attributed audit events: %d %v", auditCount, err)
+	}
+	optional := send(http.MethodPost, path, adminToken, `{"name":"synthetic-optional-feed-fixture",
+		"source_type":"http","source_uri":"https://example.invalid/feed"}`)
+	if optional.Code != http.StatusCreated {
+		t.Fatalf("optional unauthenticated feed registration failed: %d %s", optional.Code, optional.Body.String())
+	}
+	var httpSource db.SecuritySource
+	if err := json.Unmarshal(optional.Body.Bytes(), &httpSource); err != nil {
+		t.Fatal(err)
+	}
+	sourceIDs = append(sourceIDs, httpSource.ID)
+	if httpSource.Enabled || httpSource.AuthTokenSet {
+		t.Fatal("new HTTP feed must remain inactive without a token")
+	}
+	httpRotation := fmt.Sprintf("%s/%d/credential", path, httpSource.ID)
+	if rec := send(http.MethodPut, httpRotation, adminToken, `{"auth_token":"synthetic-http-key"}`); rec.Code != http.StatusOK {
+		t.Fatalf("optional HTTP token set failed: %d", rec.Code)
+	}
+	if rec := send(http.MethodPut, httpRotation, adminToken, `{"auth_token":""}`); rec.Code != http.StatusOK {
+		t.Fatalf("optional HTTP token clear failed: %d", rec.Code)
+	}
+	if got, err := m.SourceAuthToken(httpSource.ID); err != nil || got != "" {
+		t.Fatalf("optional HTTP token not cleared: %q %v", got, err)
+	}
+	if rec := send(http.MethodPost, path, adminToken, `{"name":"synthetic-bad-url",
+		"source_type":"http","source_uri":"https://user:password@example.invalid/feed"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("source URL accepted embedded credentials: %d", rec.Code)
 	}
 }
