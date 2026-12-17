@@ -119,6 +119,25 @@ func ApplyLandlock(workspace string) error {
 	if err := landlockAddPathRule(rulesetFD, workspace, handled); err != nil {
 		return err
 	}
+	// Read-only runtime configuration a child commonly needs (OpenSSL resolves
+	// /usr/lib/ssl into /etc/ssl; Node and Python read the identity files).
+	// DAC still applies, so root-only material stays unreadable.
+	for _, path := range []string{
+		"/etc/ssl", "/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf",
+		"/etc/passwd", "/etc/group", "/etc/localtime",
+	} {
+		info, statErr := os.Stat(path)
+		if statErr != nil {
+			continue
+		}
+		allowed := llReadFile
+		if info.IsDir() {
+			allowed |= llReadDir
+		}
+		if err := landlockAddPathRule(rulesetFD, path, allowed); err != nil {
+			return err
+		}
+	}
 	for _, device := range []string{"/dev/null", "/dev/zero", "/dev/urandom", "/dev/random"} {
 		if err := landlockAddPathRule(rulesetFD, device, llReadFile|llWriteFile); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
