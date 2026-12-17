@@ -254,6 +254,13 @@ results do not qualify the new code or prove complete live functionality.
   filters, task-host scoping, status classes, metadata lookup, exchange
   retrieval and upstream validation. `293a86c` adds raw intercept-rule CRUD
   and enabled-tool cache invalidation.
+- Further real tests (`dc56652`, `ed181fd`, `7cd057e`, `7581b26`, `2148889`,
+  `cde36f0`/`0671050`) cover intake parsing, MISP/TAXII bounds, signing
+  validation, YARA brace contexts, guard intercept decisions, safety-lab panic
+  containment and emergency-stop authorization/revocation/audit. The latest
+  gate (`/tmp/opencode/restoreqa-verify.log`,
+  `/tmp/opencode/restoreqa-race.jsonl`) passes with **624 race-enabled tests**
+  and **49.1%** cross-module coverage.
 - Aggregate coverage is not a substitute for reviewing every critical path;
   remaining low-coverage areas include agent orchestration, the engine, and
   self-update. No 100% coverage claim is made.
