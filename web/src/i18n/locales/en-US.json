@@ -53,6 +53,22 @@
   },
   "securityReview": {
     "title": "Security change review",
+    "handoffHint": "Release requests wait for all release gates; offline evidence sessions only record manual review. Neither executes tests, signs a package, or deploys policy.",
+    "handoff": "Review handoff",
+    "revision": "Revision #{{id}}",
+    "requestGates": "Request release gate review",
+    "openEvidence": "Open offline evidence session",
+    "closeReason": "Closure or cancellation note",
+    "closeEvidence": "Close evidence session",
+    "cancelEvidence": "Cancel evidence session",
+    "handoffSaved": "Handoff recorded",
+    "states": {
+      "awaiting_release_gates": "Awaiting release gates (not signed or deployed)",
+      "evidence_open": "Recording manual evidence (no test traffic)",
+      "evidence_closed": "Manual evidence session closed (not a validated run)",
+      "evidence_cancelled": "Manual evidence session cancelled",
+      "superseded": "Superseded by a new revision"
+    },
     "inertHint": "Approved records are review evidence only. No policy is activated and no validation run begins until a separate signed release or executor is implemented.",
     "kind": "Review subject type",
     "proposal": "Proposal",

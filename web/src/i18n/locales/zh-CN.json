@@ -53,6 +53,22 @@
   },
   "securityReview": {
     "title": "安全变更审核",
+    "handoffHint": "发布请求须等待所有发布门槛；离线证据会话只记录人工审核。不会执行测试、签名软件包或部署策略。",
+    "handoff": "审核交接",
+    "revision": "版本 #{{id}}",
+    "requestGates": "申请发布门槛审核",
+    "openEvidence": "开启离线证据会话",
+    "closeReason": "结束或取消原因",
+    "closeEvidence": "结束证据会话",
+    "cancelEvidence": "取消证据会话",
+    "handoffSaved": "已记录交接",
+    "states": {
+      "awaiting_release_gates": "等待发布门槛（未签名或部署）",
+      "evidence_open": "记录人工证据（无测试流量）",
+      "evidence_closed": "人工证据会话已结束（非已验证运行）",
+      "evidence_cancelled": "人工证据会话已取消",
+      "superseded": "已由新版本取代"
+    },
     "inertHint": "批准记录仅作为审核证据。未实现独立的签名发布或执行器前，不会启用策略或运行验证。",
     "kind": "审核项目类型",
     "proposal": "变更提案",

@@ -32,15 +32,15 @@ and documentation are reviewed rather than blindly imported.
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
 | 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and mandatory security-route permissions are tested; a transactional vote ledger handles distinct approvers, rejection and explicit single-admin mode. Revisioned proposal and validation-plan handlers now use the ledger on their actual draft → pending → approved/rejected transitions; immutable content, stale revisions and two distinct real-API approvers are tested. Approval is **not activation**: signed releases, validation execution, and six-node behavior are not implemented or qualified. |
-| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** approval votes and revision creation write actor-attributed audit rows in their transaction; feed credential registration/rotation also audits atomically. Intelligence imports, promotions, verdicts and rollback are not implemented or audited yet. |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** approval votes, revision creation and review handoffs write actor-attributed audit rows in their transaction; feed credential registration/rotation also audits atomically. Intelligence imports, promotions, verdicts and rollback are not implemented or audited yet. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
 | 24 | Local-model gateway presets | `server/llmpool.go`, LLM settings UI | Not started |
 | 25 | Adversarial safety lab | New harmless fixtures against the real guard | Not started |
-| 26 | Approved detection validation | New plans and measured results | Not started |
+| 26 | Approved detection validation | New plans and measured results | **Groundwork only:** in-window offline evidence record with audited close/cancel; no actual execution or measured results |
 | 27 | CSV/JSONL/Syslog connectors and stop conditions | New bounded validation parser | Not started |
-| 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | Not started |
+| 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | **Groundwork only:** latest-approved proposal can request release gate review; signing, gate evaluation and release blocked |
 | 29 | Regression gate and signed version diff | Lab, validation and immutable release payloads | Not started |
 | 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | Not started |
 
@@ -178,6 +178,24 @@ and documentation are reviewed rather than blindly imported.
   new drafts and votes, and explicitly says that **approved is not active**.
   It does not run tests, promote findings, sign a policy release, or propagate
   to workers. The UI has been typechecked/i18n-checked, not browser-tested.
+
+### Approved-review handoffs (not a release or test execution)
+
+- A further additive step links the **latest approved** proposal to a
+  `awaiting_release_gates` request and the latest approved **in-window**
+  validation plan to an `evidence_open` offline record. Creation and evidence
+  closure/cancellation require verified RBAC actors, serialize with revisions,
+  and write audit rows in the same transaction. A newer revision atomically
+  supersedes an open handoff with its own audit row. Duplicate and stale
+  requests fail closed; the real-API `-race` test verifies permissions, window
+  checks, non-automatic handoff, duplicate refusal, audit-write rollback,
+  closure and supersession. The review UI displays the handoff and requires an
+  operator note to close or cancel.
+- **Neither status is a signed release, a passing regression gate, a measured
+  validation run, nor an executable task.** There is no network call, worker
+  dispatch, promoted policy or six-node propagation. Release issuance remains
+  prohibited until the 30-row acceptance and deployment checks pass. Imported
+  results and actual validation-run state remain unimplemented.
 - An older binary cannot understand sealed `enc:v1:` settings. Binary-only
   rollback after sealing a provider key is **not supported**. A safe downgrade
   requires restoring a verified pre-upgrade PostgreSQL snapshot together with

@@ -504,6 +504,18 @@ export interface SecurityChangeRevision {
   decided_at?: string;
 }
 
+export interface SecurityReviewHandoff {
+  id: number;
+  revision_id: number;
+  subject_kind: "proposal" | "validation_plan";
+  status: "awaiting_release_gates" | "evidence_open" | "evidence_closed" | "evidence_cancelled" | "superseded";
+  requested_by: string;
+  closed_by?: string;
+  close_reason: string;
+  created_at: string;
+  closed_at?: string;
+}
+
 // ---- One Key Update ----
 export interface UpdateCheck {
   current: string; // Current Run Version ("dev"=Develop build, disable one key update)

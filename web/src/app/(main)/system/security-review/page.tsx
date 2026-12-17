@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityChangeBody, SecurityChangeRevision } from "@/lib/types";
+import type { SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -23,6 +23,8 @@ export default function SecurityReviewPage() {
   const canApprove = ready && has("security:approve");
   const [kind, setKind] = React.useState<Kind>("proposal");
   const [revisions, setRevisions] = React.useState<SecurityChangeRevision[]>([]);
+  const [handoffs, setHandoffs] = React.useState<SecurityReviewHandoff[]>([]);
+  const [closeReasons, setCloseReasons] = React.useState<Record<number, string>>({});
   const [userID, setUserID] = React.useState("");
   const [previousID, setPreviousID] = React.useState<number | undefined>();
   const [title, setTitle] = React.useState("");
@@ -42,6 +44,9 @@ export default function SecurityReviewPage() {
     let alive = true;
     void api.securityChangeRevisions(kind).then((rows) => {
       if (alive) setRevisions(rows);
+    }).catch((err: Error) => { if (alive) toast.error(err.message); });
+    void api.securityReviewHandoffs(kind).then((rows) => {
+      if (alive) setHandoffs(rows);
     }).catch((err: Error) => { if (alive) toast.error(err.message); });
     void api.rbacMe().then((me) => { if (alive) setUserID(me.user.id); })
       .catch(() => { if (alive) setUserID(""); });
@@ -108,11 +113,42 @@ export default function SecurityReviewPage() {
     }
   }
 
+  async function handoff(change: SecurityChangeRevision) {
+    if (busy || (kind === "proposal" ? !canApprove : !canWrite)) return;
+    setBusy(true);
+    try {
+      if (kind === "proposal") await api.securityRequestReleaseGates(change.id);
+      else await api.securityOpenOfflineEvidence(change.id);
+      setHandoffs(await api.securityReviewHandoffs(kind));
+      toast.success(t("securityReview.handoffSaved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function closeEvidence(id: number, cancel: boolean) {
+    if (busy || !canWrite || !closeReasons[id]?.trim()) return;
+    setBusy(true);
+    try {
+      await api.securityCloseOfflineEvidence(id, closeReasons[id], cancel);
+      setHandoffs(await api.securityReviewHandoffs(kind));
+      setCloseReasons((prev) => ({ ...prev, [id]: "" }));
+      toast.success(t("securityReview.handoffSaved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!canRead) return null;
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">{t("securityReview.title")}</h1>
       <p className="text-muted-foreground text-sm">{t("securityReview.inertHint")}</p>
+      <p className="text-muted-foreground text-sm">{t("securityReview.handoffHint")}</p>
       <Select value={kind} onValueChange={(v) => { setKind(v as Kind); setPreviousID(undefined); }}>
         <SelectTrigger aria-label={t("securityReview.kind")} className="w-64"><SelectValue /></SelectTrigger>
         <SelectContent>
@@ -185,7 +221,38 @@ export default function SecurityReviewPage() {
                   </Button>
                 </>
               )}
+            {change.status === "approved" &&
+              !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
+              !handoffs.some((h) => h.revision_id === change.id) &&
+              (kind === "proposal" ? canApprove : canWrite) && (
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void handoff(change)}>
+                  {t(kind === "proposal" ? "securityReview.requestGates" : "securityReview.openEvidence")}
+                </Button>
+              )}
           </CardContent>
+        </Card>
+      ))}
+      {handoffs.map((h) => (
+        <Card key={h.id}>
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.handoff")} #{h.id} · {t("securityReview.revision", { id: h.revision_id })}</CardTitle>
+            <CardDescription>{t(`securityReview.states.${h.status}`)} · {h.created_at}</CardDescription>
+          </CardHeader>
+          {h.status === "evidence_open" && canWrite && (
+            <CardContent className="flex flex-col gap-2">
+              <Label htmlFor={`handoff-reason-${h.id}`}>{t("securityReview.closeReason")}</Label>
+              <Input id={`handoff-reason-${h.id}`} value={closeReasons[h.id] ?? ""} disabled={busy}
+                onChange={(event) => setCloseReasons((prev) => ({ ...prev, [h.id]: event.target.value }))} />
+              <div className="flex gap-2">
+                <Button type="button" disabled={busy || !closeReasons[h.id]?.trim()} onClick={() => void closeEvidence(h.id, false)}>
+                  {t("securityReview.closeEvidence")}
+                </Button>
+                <Button type="button" variant="outline" disabled={busy || !closeReasons[h.id]?.trim()}
+                  onClick={() => void closeEvidence(h.id, true)}>{t("securityReview.cancelEvidence")}</Button>
+              </div>
+            </CardContent>
+          )}
+          {h.close_reason && <CardContent className="text-sm text-muted-foreground">{h.close_reason}</CardContent>}
         </Card>
       ))}
     </div>

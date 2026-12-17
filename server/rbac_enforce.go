@@ -78,6 +78,7 @@ func permissionForRequest(method, fullPath string) string {
 		case method == http.MethodGet || method == http.MethodHead:
 			return "security:read"
 		case strings.HasSuffix(route, "/approve"), strings.HasSuffix(route, "/reject"),
+			strings.HasSuffix(route, "/release-request"),
 			strings.Contains(route, "/releases"), strings.Contains(route, "/release-key"),
 			strings.HasSuffix(route, "/gate"):
 			return "security:approve"

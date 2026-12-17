@@ -128,6 +128,25 @@ func (d *DB) CreateSecurityChangeRevision(kind string, priorID int64, authorID s
 			WHERE id=$1 AND status IN ('draft','pending_approval')`, priorID); err != nil {
 			return nil, err
 		}
+		var handoffID int64
+		err := tx.QueryRow(`UPDATE security_review_handoffs
+			SET status='superseded',closed_by=$2,
+				close_reason='superseded by a new review revision',closed_at=now()
+			WHERE revision_id=$1 AND status IN ('awaiting_release_gates','evidence_open')
+			RETURNING id`, priorID, authorID).Scan(&handoffID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if err == nil {
+			if _, err := tx.Exec(`INSERT INTO audit_logs(actor,category,action,result,message,detail)
+				VALUES ($1,'security','review_handoff_superseded','success',
+					'review handoff closed on new revision',
+					jsonb_build_object('subject_kind',$2::text,'subject_id',$3::bigint,
+						'handoff_id',$4::bigint,'actor_id',$1::text))`,
+				authorID, kind, priorID, handoffID); err != nil {
+				return nil, err
+			}
+		}
 	}
 	c, err := scanSecurityChange(tx.QueryRow(`INSERT INTO security_change_revisions
 		(subject_kind,group_id,revision,author_id,body) VALUES ($1,$2,$3,$4,$5)

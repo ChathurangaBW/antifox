@@ -32,6 +32,8 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 				AND detail->>'group_id'=$1`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM audit_logs WHERE category='security'
 				AND detail->>'subject_id' IN (SELECT id::text FROM security_change_revisions WHERE group_id=$1)`, groupID)
+			_, _ = m.pg.Exec(`DELETE FROM security_review_handoffs
+				WHERE revision_id IN (SELECT id FROM security_change_revisions WHERE group_id=$1)`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM security_approval_votes
 				WHERE subject_id IN (SELECT id FROM security_change_revisions WHERE group_id=$1)`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM security_change_revisions WHERE group_id=$1`, groupID)
@@ -178,5 +180,128 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 			change.SubjectKind, fmt.Sprint(change.ID)).Scan(&auditedVotes); err != nil || auditedVotes != 2 {
 			t.Fatalf("%s revision %d has %d audit votes: %v", change.SubjectKind, change.ID, auditedVotes, err)
 		}
+	}
+	handoffs := "/api/v1/security/review-handoffs"
+	if rec := send(http.MethodGet, handoffs+"?kind=proposal", viewer, ""); rec.Code != http.StatusOK ||
+		strings.Contains(rec.Body.String(), `"revision_id":`+fmt.Sprint(revised.ID)) {
+		t.Fatalf("approval unexpectedly issued a handoff: %d %s", rec.Code, rec.Body.String())
+	}
+	requestRelease := fmt.Sprintf("%s/%d/release-request", proposals, revised.ID)
+	if rec := send(http.MethodPost, requestRelease, viewer, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer requested release: %d", rec.Code)
+	}
+	if rec := send(http.MethodPost, fmt.Sprintf("%s/%d/release-request", proposals, proposal.ID),
+		first, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("superseded proposal requested release: %d", rec.Code)
+	}
+	release := send(http.MethodPost, requestRelease, first, "")
+	if release.Code != http.StatusCreated || !strings.Contains(release.Body.String(), `"awaiting_release_gates"`) {
+		t.Fatalf("approved proposal handoff: %d %s", release.Code, release.Body.String())
+	}
+	if rec := send(http.MethodPost, requestRelease, first, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("release handoff duplicated: %d", rec.Code)
+	}
+	if rec := send(http.MethodPost, fmt.Sprintf("%s/%d/evidence", plans, revisedPlan.ID),
+		author, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("out-of-window validation evidence accepted: %d", rec.Code)
+	}
+	now := time.Now()
+	inWindowPlan := fmt.Sprintf(`{"title":"In-window offline review","owner":"fixture owner",
+		"asset_scope":"fixture-only","window_start":%q,"window_end":%q,
+		"stop_conditions":"Stop on any error","cases":["harmless control check"]}`,
+		now.Add(-time.Minute).Format(time.RFC3339), now.Add(time.Hour).Format(time.RFC3339))
+	windowPlan := create(plans, inWindowPlan)
+	evidencePath := fmt.Sprintf("%s/%d/evidence", plans, windowPlan.ID)
+	if rec := send(http.MethodPost, evidencePath, author, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("unapproved validation evidence opened: %d", rec.Code)
+	}
+	vote(fmt.Sprintf("%s/%d/approve", plans, windowPlan.ID), first, http.StatusOK, "pending_approval")
+	vote(fmt.Sprintf("%s/%d/approve", plans, windowPlan.ID), second, http.StatusOK, "approved")
+	if rec := send(http.MethodPost, evidencePath, viewer, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer opened validation evidence: %d", rec.Code)
+	}
+	opened := send(http.MethodPost, evidencePath, author, "")
+	if opened.Code != http.StatusCreated {
+		t.Fatalf("approved validation handoff: %d %s", opened.Code, opened.Body.String())
+	}
+	var session db.SecurityReviewHandoff
+	if err := json.Unmarshal(opened.Body.Bytes(), &session); err != nil || session.Status != "evidence_open" {
+		t.Fatalf("evidence session not open: %+v %v", session, err)
+	}
+	closePath := fmt.Sprintf("/api/v1/security/validation/evidence/%d/close", session.ID)
+	if rec := send(http.MethodPost, closePath, author, `{"reason":" "}`); rec.Code != http.StatusConflict {
+		t.Fatalf("empty close reason accepted: %d", rec.Code)
+	}
+	if rec := send(http.MethodPost, closePath, viewer, `{"reason":"offline review finished"}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer closed evidence: %d", rec.Code)
+	}
+	closed := send(http.MethodPost, closePath, author, `{"reason":"offline review finished"}`)
+	if closed.Code != http.StatusOK || !strings.Contains(closed.Body.String(), `"evidence_closed"`) {
+		t.Fatalf("evidence close: %d %s", closed.Code, closed.Body.String())
+	}
+	if rec := send(http.MethodPost, closePath, author, `{"reason":"again"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("closed evidence was changed: %d", rec.Code)
+	}
+	for _, action := range []string{"release_gates_requested", "validation_evidence_opened", "validation_evidence_closed"} {
+		var count int
+		if err := m.pg.QueryRow(`SELECT count(*) FROM audit_logs WHERE category='security' AND action=$1
+			AND detail->>'actor_id' <> '' AND detail->>'status' <> ''`, action).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("handoff audit %s: %d %v", action, count, err)
+		}
+	}
+	// A failed audit insert must roll back the handoff itself. Shadow only this
+	// connection's audit table; never modify the real audit schema.
+	auditFixture := create(proposals, proposalBody)
+	vote(fmt.Sprintf("%s/%d/approve", proposals, auditFixture.ID), first, http.StatusOK, "pending_approval")
+	vote(fmt.Sprintf("%s/%d/approve", proposals, auditFixture.ID), second, http.StatusOK, "approved")
+	m.pg.SetMaxOpenConns(1)
+	if _, err := m.pg.Exec(`CREATE TEMP TABLE audit_logs (LIKE public.audit_logs INCLUDING DEFAULTS);
+		ALTER TABLE audit_logs ADD CONSTRAINT fixture_no_review_handoffs
+		CHECK (category <> 'security')`); err != nil {
+		t.Fatal(err)
+	}
+	failedRequest := fmt.Sprintf("%s/%d/release-request", proposals, auditFixture.ID)
+	if rec := send(http.MethodPost, failedRequest, first, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("handoff persisted despite audit failure: %d %s", rec.Code, rec.Body.String())
+	}
+	var handoffCount int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM security_review_handoffs WHERE revision_id=$1`,
+		auditFixture.ID).Scan(&handoffCount); err != nil || handoffCount != 0 {
+		t.Fatalf("failed audit did not roll back handoff: %d %v", handoffCount, err)
+	}
+	if _, err := m.pg.Exec(`DROP TABLE audit_logs`); err != nil {
+		t.Fatal(err)
+	}
+	if rec := send(http.MethodPost, failedRequest, first, ""); rec.Code != http.StatusCreated {
+		t.Fatalf("retry after restored audit failed: %d %s", rec.Code, rec.Body.String())
+	}
+	_ = create(fmt.Sprintf("%s/%d/revision", proposals, auditFixture.ID), revisedBody)
+	if rec := send(http.MethodGet, handoffs+"?kind=proposal", viewer, ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"superseded"`) {
+		t.Fatalf("outdated release handoff remained pending: %d %s", rec.Code, rec.Body.String())
+	}
+	anotherPlan := create(plans, inWindowPlan)
+	vote(fmt.Sprintf("%s/%d/approve", plans, anotherPlan.ID), first, http.StatusOK, "pending_approval")
+	vote(fmt.Sprintf("%s/%d/approve", plans, anotherPlan.ID), second, http.StatusOK, "approved")
+	open := send(http.MethodPost, fmt.Sprintf("%s/%d/evidence", plans, anotherPlan.ID), author, "")
+	if open.Code != http.StatusCreated {
+		t.Fatalf("could not open second evidence session: %d %s", open.Code, open.Body.String())
+	}
+	var staleSession db.SecurityReviewHandoff
+	if err := json.Unmarshal(open.Body.Bytes(), &staleSession); err != nil {
+		t.Fatal(err)
+	}
+	_ = create(fmt.Sprintf("%s/%d/revision", plans, anotherPlan.ID), inWindowPlan)
+	if rec := send(http.MethodPost,
+		fmt.Sprintf("/api/v1/security/validation/evidence/%d/close", staleSession.ID),
+		author, `{"reason":"stale"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("superseded evidence session was closed normally: %d", rec.Code)
+	}
+	var supersededCount int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM audit_logs
+		WHERE category='security' AND action='review_handoff_superseded'
+			AND detail->>'actor_id'=$1`, users[0].ID).Scan(&supersededCount); err != nil ||
+		supersededCount != 2 {
+		t.Fatalf("supersession audit count: %d %v", supersededCount, err)
 	}
 }

@@ -53,6 +53,22 @@
   },
   "securityReview": {
     "title": "安全變更審核",
+    "handoffHint": "發行請求需等待所有發行門檻；離線證據工作階段只記錄人工審核。不會執行測試、簽署套件或部署政策。",
+    "handoff": "審核交接",
+    "revision": "版本 #{{id}}",
+    "requestGates": "申請發行門檻審核",
+    "openEvidence": "開啟離線證據工作階段",
+    "closeReason": "結束或取消原因",
+    "closeEvidence": "結束證據工作階段",
+    "cancelEvidence": "取消證據工作階段",
+    "handoffSaved": "已記錄交接",
+    "states": {
+      "awaiting_release_gates": "等待發行門檻（未簽署或部署）",
+      "evidence_open": "記錄人工證據（無測試流量）",
+      "evidence_closed": "人工證據工作階段已結束（非已驗證執行）",
+      "evidence_cancelled": "人工證據工作階段已取消",
+      "superseded": "已由新版本取代"
+    },
     "inertHint": "核准紀錄僅作為審核證據。未實作獨立的簽署發行或執行器前，不會啟用政策或執行驗證。",
     "kind": "審核項目類型",
     "proposal": "變更提案",

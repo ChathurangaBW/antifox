@@ -727,6 +727,24 @@ DROP TRIGGER IF EXISTS trg_security_revision_immutable ON security_change_revisi
 CREATE TRIGGER trg_security_revision_immutable BEFORE UPDATE ON security_change_revisions
     FOR EACH ROW EXECUTE FUNCTION keep_security_change_content_immutable();
 
+-- Handoffs are review evidence, never signed releases or executable runs.
+-- Both must point to an approved, latest revision at creation time.
+CREATE TABLE IF NOT EXISTS security_review_handoffs (
+    id BIGSERIAL PRIMARY KEY,
+    revision_id BIGINT NOT NULL REFERENCES security_change_revisions(id),
+    subject_kind TEXT NOT NULL CHECK (subject_kind IN ('proposal','validation_plan')),
+    status TEXT NOT NULL CHECK (status IN
+        ('awaiting_release_gates','evidence_open','evidence_closed','evidence_cancelled','superseded')),
+    requested_by TEXT NOT NULL,
+    closed_by TEXT,
+    close_reason TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    closed_at TIMESTAMPTZ,
+    UNIQUE (revision_id)
+);
+CREATE INDEX IF NOT EXISTS idx_security_review_handoffs_kind
+    ON security_review_handoffs(subject_kind, id DESC);
+
 -- §P Finding completion: AI-generated or manually edited structured finding data, covering the payload of the original finding node above (the node itself is not modified).
 -- Here. exploration Nodes id is the norm key; the report is shared with the discovery page.source: ai | manual.
 CREATE TABLE IF NOT EXISTS finding_enrichment (
