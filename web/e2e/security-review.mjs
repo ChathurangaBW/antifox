@@ -84,6 +84,49 @@ try {
   page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
   await login(page, username);
 
+  // --- Skill tree: real API/filesystem fixture, keyboard expansion/selection ---
+  const skillName = `e2e-keyboard-${now}`;
+  const skillHeaders = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem("antifox_token"))}` };
+  const createdSkill = await context.request.post(`${apiBase}/api/skills`, {
+    headers: skillHeaders,
+    data: { name: skillName, description: "Inert keyboard QA fixture", instructions: "Review local fixture text only." },
+  });
+  if (createdSkill.status() !== 201) throw new Error(`skill fixture creation: HTTP ${createdSkill.status()}`);
+  try {
+    const directory = await context.request.post(`${apiBase}/api/skills/${skillName}/dirs`, {
+      headers: skillHeaders, data: { path: "keyboard-docs" },
+    });
+    if (!directory.ok()) throw new Error(`skill fixture directory: HTTP ${directory.status()}`);
+    const written = await context.request.put(`${apiBase}/api/skills/${skillName}/files/keyboard-docs/verification.txt`, {
+      headers: skillHeaders, data: { content: "keyboard-fixture-content" },
+    });
+    if (!written.ok()) throw new Error(`skill fixture file: HTTP ${written.status()}`);
+    await page.goto(`${base}/system/skills`, { waitUntil: "domcontentloaded" });
+    const root = page.getByRole("button", { name: skillName, exact: true });
+    await root.waitFor({ timeout: 30000 });
+    await root.focus();
+    await root.press("Enter");
+    check(await root.getAttribute("aria-expanded") === "true", "Enter did not expand the skill root");
+    const skillTree = root.locator("xpath=../..");
+    const folder = skillTree.getByRole("button", { name: "keyboard-docs", exact: true });
+    await folder.focus();
+    await folder.press("Space");
+    check(await folder.getAttribute("aria-expanded") === "true", "Space did not expand the skill directory");
+    const file = skillTree.getByRole("button", { name: "verification.txt", exact: true });
+    await file.focus();
+    await file.press("Enter");
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll("textarea")).some((element) => element.value === "keyboard-fixture-content"));
+    check(await file.getAttribute("aria-current") === "true", "keyboard file selection was not marked current");
+    check(await skillTree.locator("button button").count() === 0, "skill tree contains nested buttons");
+    await folder.focus();
+    await folder.press("Enter");
+    check(await folder.getAttribute("aria-expanded") === "false", "Enter did not collapse the skill directory");
+  } finally {
+    const removed = await context.request.delete(`${apiBase}/api/skills/${skillName}`, { headers: skillHeaders });
+    if (!removed.ok()) throw new Error(`skill fixture cleanup: HTTP ${removed.status()}`);
+  }
+
   // --- Settings: signed policy bundle and sealed audit timeline ---
   await page.goto(`${base}/system/settings`, { waitUntil: "domcontentloaded" });
   for (const id of ["feed-sources", "policy-bundles", "security-timeline"]) {

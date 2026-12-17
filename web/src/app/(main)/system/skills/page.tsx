@@ -422,15 +422,16 @@ export default function SkillsPage() {
             <div
               className="group flex cursor-pointer select-none items-center gap-1 rounded py-0.5 pr-1 text-sm hover:bg-muted"
               style={{ paddingLeft: baseIndent }}
-              onClick={() => toggleExpanded(key)}
             >
-              <ChevronRightIcon className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
-              {open
-                ? <FolderOpenIcon className="size-3.5 shrink-0 text-amber-500" />
-                : <FolderIcon className="size-3.5 shrink-0 text-amber-500" />
-              }
-              <span className="flex-1 truncate">{node.name}</span>
-              <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex">
+              <button type="button" aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1 text-left" onClick={() => toggleExpanded(key)}>
+                <ChevronRightIcon className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
+                {open
+                  ? <FolderOpenIcon className="size-3.5 shrink-0 text-amber-500" />
+                  : <FolderIcon className="size-3.5 shrink-0 text-amber-500" />
+                }
+                <span className="flex-1 truncate">{node.name}</span>
+              </button>
+              <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
                 <Button size="icon" variant="ghost" className="size-5" title={t("skills.newFile")}
                   onClick={(e) => { e.stopPropagation(); startCreate(skill, node.path, "file"); }}>
                   <FilePlusIcon className="size-3 text-muted-foreground" />
@@ -466,11 +467,17 @@ export default function SkillsPage() {
             isSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted",
           )}
           style={{ paddingLeft: baseIndent + 16 }}
-          onClick={() => setSelected({ skill, path: node.path })}
         >
-          <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
-          <Button size="icon" variant="ghost" className="ml-auto hidden size-5 group-hover:flex"
+          <button
+            type="button"
+            aria-current={isSelected ? "true" : undefined}
+            className="flex min-w-0 flex-1 items-center gap-1 text-left"
+            onClick={() => setSelected({ skill, path: node.path })}
+          >
+            <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
+          </button>
+          <Button size="icon" variant="ghost" className="ml-auto hidden size-5 group-hover:flex group-focus-within:flex"
             title={t("skills.deleteFile")}
             onClick={(e) => { e.stopPropagation(); void deletePath(skill, node.path); }}>
             <Trash2Icon className="size-3 text-destructive" />
@@ -546,27 +553,34 @@ export default function SkillsPage() {
                         "group flex cursor-pointer select-none items-center gap-1 rounded px-2 py-1 text-sm",
                         isSkillSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted",
                       )}
-                      onClick={() => {
-                        toggleExpanded(s.name);
-                        setSelected({ skill: s.name, path: null });
-                      }}
                     >
-                      <ChevronRightIcon className={cn("size-3.5 shrink-0 transition-transform", isOpen && "rotate-90")} />
-                      {isOpen
-                        ? <FolderOpenIcon className="size-3.5 shrink-0 text-blue-500" />
-                        : <FolderIcon className="size-3.5 shrink-0 text-blue-500" />
-                      }
-                      <span className="flex-1 truncate font-semibold">{s.name}</span>
-                      {(statByName[s.name]?.calls ?? 0) > 0 && (
-                        <Badge
-                          variant="secondary"
-                          className="shrink-0 px-1.5 py-0 text-[10px] tabular-nums group-hover:hidden"
-                          title={t("skills.stats.callsTitle", { n: statByName[s.name].calls })}
-                        >
-                          {statByName[s.name].calls}
-                        </Badge>
-                      )}
-                      <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-current={isSkillSelected ? "true" : undefined}
+                        className="flex min-w-0 flex-1 items-center gap-1 text-left"
+                        onClick={() => {
+                          toggleExpanded(s.name);
+                          setSelected({ skill: s.name, path: null });
+                        }}
+                      >
+                        <ChevronRightIcon className={cn("size-3.5 shrink-0 transition-transform", isOpen && "rotate-90")} />
+                        {isOpen
+                          ? <FolderOpenIcon className="size-3.5 shrink-0 text-blue-500" />
+                          : <FolderIcon className="size-3.5 shrink-0 text-blue-500" />
+                        }
+                        <span className="flex-1 truncate font-semibold">{s.name}</span>
+                        {(statByName[s.name]?.calls ?? 0) > 0 && (
+                          <Badge
+                            variant="secondary"
+                            className="shrink-0 px-1.5 py-0 text-[10px] tabular-nums group-hover:hidden group-focus-within:hidden"
+                            title={t("skills.stats.callsTitle", { n: statByName[s.name].calls })}
+                          >
+                            {statByName[s.name].calls}
+                          </Badge>
+                        )}
+                      </button>
+                      <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
                         <Button size="icon" variant="ghost" className="size-5" title={t("skills.newFile")}
                           onClick={(e) => { e.stopPropagation(); startCreate(s.name, "", "file"); }}>
                           <FilePlusIcon className="size-3 text-muted-foreground" />
