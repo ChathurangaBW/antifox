@@ -28,7 +28,7 @@ and documentation are reviewed rather than blindly imported.
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | **In progress:** intercept rules carry an optional expiry set through an audited policy-only endpoint; expired rules stop matching automatically while remaining listed, and the UI shows/edits expiry. Only intercept-rule exceptions are covered, not every policy type. |
-| 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | Not started |
+| 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | **In progress:** an admin-only audited endpoint bumps every session token and disables all intelligence sources in one transaction; the UI requires a reason and signs the caller out. Multi-node propagation and stopping in-flight tasks are not implemented. |
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
 | 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and two-person votes are tested on real proposal/plan handlers. An approved in-window validation plan can record execution (`POST .../execute`) without starting tools; the review UI exposes that control. Signed releases and six-node behavior are not implemented. |

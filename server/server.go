@@ -686,6 +686,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/security/policy-keys", s.securityPolicyKeys)
 	mux.HandleFunc("GET /api/v1/security/timeline", s.securityTimelineStatus)
 	mux.HandleFunc("POST /api/v1/security/timeline/seal", s.securitySealTimeline)
+	mux.HandleFunc("POST /api/v1/security/runtime/emergency-stop", s.securityEmergencyStop)
 	// Revision review records are inert until a separate signed release or
 	// validation execution path exists; no policy is activated by a vote.
 	mux.HandleFunc("GET /api/v1/security/proposals", s.securityListChanges)

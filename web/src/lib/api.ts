@@ -157,6 +157,8 @@ export const api = {
     post<SecurityReleaseGate>(kind === "proposal"
       ? `/v1/security/proposals/${id}/gate`
       : `/v1/security/validation/plans/${id}/gate`),
+  securityEmergencyStop: (reason: string) =>
+    post<{ ok: boolean; revoked: number; disabled_sources: number }>("/v1/security/runtime/emergency-stop", { reason }),
   securityChangeRevisions: (kind: "proposal" | "validation_plan") =>
     get<{ revisions: SecurityChangeRevision[] }>(kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans")
       .then((r) => arr(r.revisions)),

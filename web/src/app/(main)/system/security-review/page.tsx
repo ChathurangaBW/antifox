@@ -22,6 +22,7 @@ export default function SecurityReviewPage() {
   const canWrite = ready && has("security:write");
   const canApprove = ready && has("security:approve");
   const canExport = ready && has("security:export");
+  const canAdmin = ready && has("security:admin");
   const [kind, setKind] = React.useState<Kind>("proposal");
   const [revisions, setRevisions] = React.useState<SecurityChangeRevision[]>([]);
   const [handoffs, setHandoffs] = React.useState<SecurityReviewHandoff[]>([]);
@@ -42,6 +43,7 @@ export default function SecurityReviewPage() {
   const [stop, setStop] = React.useState("");
   const [cases, setCases] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [stopReason, setStopReason] = React.useState("");
 
   React.useEffect(() => {
     if (!canRead) return;
@@ -171,6 +173,22 @@ export default function SecurityReviewPage() {
     }
   }
 
+  async function emergencyStop() {
+    if (busy || !canAdmin || !stopReason.trim()) return;
+    setBusy(true);
+    try {
+      const result = await api.securityEmergencyStop(stopReason.trim());
+      setStopReason("");
+      toast.success(t("securityReview.emergencyStopped", { revoked: result.revoked }));
+      // This call revokes the caller's token too; reload into the login flow.
+      window.setTimeout(() => window.location.reload(), 1200);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function evaluateGate(change: SecurityChangeRevision) {
     if (busy || !canApprove) return;
     setBusy(true);
@@ -206,6 +224,23 @@ export default function SecurityReviewPage() {
       <p className="text-muted-foreground text-sm">{t("securityReview.inertHint")}</p>
       <p className="text-muted-foreground text-sm">{t("securityReview.executeHint")}</p>
       <p className="text-muted-foreground text-sm">{t("securityReview.handoffHint")}</p>
+      {canAdmin && (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.emergencyTitle")}</CardTitle>
+            <CardDescription>{t("securityReview.emergencyDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <Label htmlFor="emergency-reason">{t("securityReview.emergencyReason")}</Label>
+            <Input id="emergency-reason" value={stopReason} disabled={busy}
+              onChange={(e) => setStopReason(e.target.value)} />
+            <Button type="button" variant="destructive" disabled={busy || !stopReason.trim()}
+              onClick={() => void emergencyStop()}>
+              {t("securityReview.emergencyStop")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       <Select value={kind} onValueChange={(v) => { setKind(v as Kind); setPreviousID(undefined); }}>
         <SelectTrigger aria-label={t("securityReview.kind")} className="w-64"><SelectValue /></SelectTrigger>
         <SelectContent>
