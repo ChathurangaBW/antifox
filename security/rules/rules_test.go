@@ -123,3 +123,24 @@ func TestParseRejectsMalformedAndUnbounded(t *testing.T) {
 		t.Fatal("oversized body accepted")
 	}
 }
+
+func TestYARABracesInsideStringsAndComments(t *testing.T) {
+	body := `rule BraceFixture {
+  meta:
+    note = "literal { brace } in a string"
+  strings:
+    $a = "escaped \" quote { still a string }"
+  condition:
+    $a
+    // line comment with { unbalanced
+    /* block comment { with } braces */
+}
+`
+	parsed, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatalf("valid YARA rejected: %v", err)
+	}
+	if parsed.Engine != "yara" || len(parsed.Rules) != 1 {
+		t.Fatalf("parsed: %+v", parsed)
+	}
+}

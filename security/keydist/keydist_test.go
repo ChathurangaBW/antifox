@@ -160,3 +160,51 @@ func TestAlgorithmNamesSupportedKeys(t *testing.T) {
 		t.Fatalf("unsupported key: %q", got)
 	}
 }
+
+func TestManifestSigningAndPublicKeyValidation(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := []byte(`{"version":1}`)
+	signature, err := Sign(raw, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(raw, signature, &key.PublicKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify([]byte(`{"version":2}`), signature, &key.PublicKey); err == nil {
+		t.Fatal("altered manifest verified")
+	}
+	if _, err := Sign(nil, key); err == nil {
+		t.Fatal("empty manifest signed")
+	}
+	if _, err := Sign(raw, nil); err == nil {
+		t.Fatal("nil key signed")
+	}
+	if err := Verify(raw, nil, &key.PublicKey); err == nil {
+		t.Fatal("missing signature verified")
+	}
+	if err := Verify(raw, signature, nil); err == nil {
+		t.Fatal("nil key verified")
+	}
+
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rsaPub, err := x509.MarshalPKIXPublicKey(&rsaKey.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParsePublicKeyPEM(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: rsaPub})); err == nil {
+		t.Fatal("non-ECDSA/Ed25519 public key accepted")
+	}
+	if _, err := ParsePublicKeyPEM(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("x")})); err == nil {
+		t.Fatal("wrong PEM block type accepted")
+	}
+	if _, err := ParsePinnedKey(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: []byte("garbage")})); err == nil {
+		t.Fatal("garbage pinned key accepted")
+	}
+}

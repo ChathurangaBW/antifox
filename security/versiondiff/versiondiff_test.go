@@ -130,3 +130,35 @@ func TestSignVerifyAndKeys(t *testing.T) {
 		t.Fatal("invalid public key accepted")
 	}
 }
+
+func TestSignAndVerifyRejectInvalidRequests(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Sign(nil, key); err == nil {
+		t.Fatal("empty report signed")
+	}
+	if _, err := Sign([]byte("report"), nil); err == nil {
+		t.Fatal("nil key signed")
+	}
+	if _, err := Sign(make([]byte, MaxSize+1), key); err == nil {
+		t.Fatal("oversized report signed")
+	}
+	signature, err := Sign([]byte("report"), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(nil, signature, &key.PublicKey); err == nil {
+		t.Fatal("empty report verified")
+	}
+	if err := Verify([]byte("report"), nil, &key.PublicKey); err == nil {
+		t.Fatal("missing signature verified")
+	}
+	if err := Verify([]byte("report"), signature, nil); err == nil {
+		t.Fatal("nil key verified")
+	}
+	if err := Verify([]byte("report"), []byte("not-a-signature"), &key.PublicKey); err == nil {
+		t.Fatal("malformed signature verified")
+	}
+}
