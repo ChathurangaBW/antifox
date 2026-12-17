@@ -211,7 +211,7 @@ function TaskPicker({
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
   const current = selected == null ? null : tasks.find((x) => Number(x.id) === selected);
-  const taskLabel = (x: Task) => `#${x.id} · ${x.name || x.description || x.goal}`;
+  const taskLabel = (x: Task) => `#${x.id} · ${[x.name, x.description, x.goal].find(Boolean) ?? ""}`;
   const label = current ? taskLabel(current) : selected == null ? t("chat.task.none") : `#${selected}`;
 
   return (
