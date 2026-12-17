@@ -31,8 +31,8 @@ and documentation are reviewed rather than blindly imported.
 | 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | Not started |
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
-| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and mandatory security-route permissions are tested; a transactional, actor-checked vote ledger handles distinct approvers, concurrent votes, rejection and explicit single-admin mode. It rejects an unfinishable author-plus-one-approver quorum and refuses to count a disabled prior voter. Proposal/validation endpoints and state transitions are **not implemented**, so this point is not complete. |
-| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** approval votes write actor-attributed audit rows in their transaction. Intelligence imports, promotions, verdicts and rollback are not implemented or audited yet. |
+| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and mandatory security-route permissions are tested; a transactional vote ledger handles distinct approvers, rejection and explicit single-admin mode. Revisioned proposal and validation-plan handlers now use the ledger on their actual draft → pending → approved/rejected transitions; immutable content, stale revisions and two distinct real-API approvers are tested. Approval is **not activation**: signed releases, validation execution, and six-node behavior are not implemented or qualified. |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** approval votes and revision creation write actor-attributed audit rows in their transaction; feed credential registration/rotation also audits atomically. Intelligence imports, promotions, verdicts and rollback are not implemented or audited yet. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
@@ -161,6 +161,23 @@ and documentation are reviewed rather than blindly imported.
   quarantine, scheduling, verdict or approval transition is wired yet. The
   pinned reference source has more metadata and formats; this work is only
   the credential lifecycle foundation, not item #5/#1 parity.
+
+### Revisioned review (not a policy release)
+
+- The reviewed reference's proposal and validation-plan decisions are split
+  from execution. AntiFox's own `security_change_revisions` table keeps a
+  stable group and distinct immutable revision IDs, so pending votes cannot
+  silently migrate to changed content. The real security API uses existing
+  `security:write` for creation and `security:approve` for decisions; actor
+  identity comes from the verified session. A DB trigger rejects direct
+  content edits. `TestSecurityRevisionsVoteThroughRealAPI` covers author
+  self-approval refusal, duplicate/stale votes, supersession, two eligible
+  distinct approvers on both subject kinds, and history listing. The existing
+  vote and new-revision audit rows commit with their state changes.
+- A separate permission-gated security-review page lists revisions, permits
+  new drafts and votes, and explicitly says that **approved is not active**.
+  It does not run tests, promote findings, sign a policy release, or propagate
+  to workers. The UI has been typechecked/i18n-checked, not browser-tested.
 - An older binary cannot understand sealed `enc:v1:` settings. Binary-only
   rollback after sealing a provider key is **not supported**. A safe downgrade
   requires restoring a verified pre-upgrade PostgreSQL snapshot together with

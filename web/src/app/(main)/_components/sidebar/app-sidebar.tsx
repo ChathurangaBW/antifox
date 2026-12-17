@@ -45,6 +45,7 @@ const NAV_PERM: Record<string, string> = {
   tools: "tool:read",
   intercept: "intercept:read",
   approvals: "intercept:read",
+  securityReview: "security:read",
   rbac: "rbac:read",
   reports: "report:read",
   knowledge: "knowledge:read",

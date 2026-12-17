@@ -693,6 +693,40 @@ CREATE TABLE IF NOT EXISTS security_approval_votes (
 CREATE INDEX IF NOT EXISTS idx_security_approval_subject
     ON security_approval_votes(subject_kind, subject_id, created_at);
 
+-- A vote references one immutable revision ID, never a mutable logical
+-- proposal. Superseding a revision does not transfer its votes.
+CREATE TABLE IF NOT EXISTS security_change_revisions (
+    id BIGSERIAL PRIMARY KEY,
+    subject_kind TEXT NOT NULL CHECK (subject_kind IN ('proposal','validation_plan')),
+    group_id TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    author_id TEXT NOT NULL,
+    body JSONB NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft','pending_approval','approved','rejected','superseded')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    decided_at TIMESTAMPTZ,
+    UNIQUE (subject_kind, group_id, revision)
+);
+CREATE INDEX IF NOT EXISTS idx_security_changes_kind
+    ON security_change_revisions(subject_kind, id DESC);
+CREATE OR REPLACE FUNCTION keep_security_change_content_immutable() RETURNS trigger AS $$
+BEGIN
+    IF OLD.subject_kind IS DISTINCT FROM NEW.subject_kind OR
+       OLD.group_id IS DISTINCT FROM NEW.group_id OR
+       OLD.revision IS DISTINCT FROM NEW.revision OR
+       OLD.author_id IS DISTINCT FROM NEW.author_id OR
+       OLD.body IS DISTINCT FROM NEW.body OR
+       OLD.created_at IS DISTINCT FROM NEW.created_at THEN
+        RAISE EXCEPTION 'security revision content is immutable';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_security_revision_immutable ON security_change_revisions;
+CREATE TRIGGER trg_security_revision_immutable BEFORE UPDATE ON security_change_revisions
+    FOR EACH ROW EXECUTE FUNCTION keep_security_change_content_immutable();
+
 -- §P Finding completion: AI-generated or manually edited structured finding data, covering the payload of the original finding node above (the node itself is not modified).
 -- Here. exploration Nodes id is the norm key; the report is shared with the discovery page.source: ai | manual.
 CREATE TABLE IF NOT EXISTS finding_enrichment (

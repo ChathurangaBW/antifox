@@ -671,6 +671,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/security/intel/sources", s.securityListSources)
 	mux.HandleFunc("POST /api/v1/security/intel/sources", s.securityCreateSource)
 	mux.HandleFunc("PUT /api/v1/security/intel/sources/{id}/credential", s.securityReplaceSourceCredential)
+	// Revision review records are inert until a separate signed release or
+	// validation execution path exists; no policy is activated by a vote.
+	mux.HandleFunc("GET /api/v1/security/proposals", s.securityListChanges)
+	mux.HandleFunc("POST /api/v1/security/proposals", s.securityCreateChange)
+	mux.HandleFunc("POST /api/v1/security/proposals/{id}/revision", s.securityCreateChange)
+	mux.HandleFunc("POST /api/v1/security/proposals/{id}/approve", s.securityDecideChange)
+	mux.HandleFunc("POST /api/v1/security/proposals/{id}/reject", s.securityDecideChange)
+	mux.HandleFunc("GET /api/v1/security/validation/plans", s.securityListChanges)
+	mux.HandleFunc("POST /api/v1/security/validation/plans", s.securityCreateChange)
+	mux.HandleFunc("POST /api/v1/security/validation/plans/{id}/revision", s.securityCreateChange)
+	mux.HandleFunc("POST /api/v1/security/validation/plans/{id}/approve", s.securityDecideChange)
+	mux.HandleFunc("POST /api/v1/security/validation/plans/{id}/reject", s.securityDecideChange)
 	mux.HandleFunc("GET /api/report", s.getReport)
 	mux.HandleFunc("POST /api/report/generate", s.generateReport)
 	mux.HandleFunc("GET /api/report/status", s.reportStatus)

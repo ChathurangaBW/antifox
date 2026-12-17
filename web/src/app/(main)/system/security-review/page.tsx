@@ -1,0 +1,193 @@
+"use client";
+
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { usePermissions } from "@/hooks/use-permissions";
+import { api } from "@/lib/api";
+import type { SecurityChangeBody, SecurityChangeRevision } from "@/lib/types";
+
+type Kind = "proposal" | "validation_plan";
+
+export default function SecurityReviewPage() {
+  const { t } = useTranslation();
+  const { ready, has } = usePermissions();
+  const canRead = ready && has("security:read");
+  const canWrite = ready && has("security:write");
+  const canApprove = ready && has("security:approve");
+  const [kind, setKind] = React.useState<Kind>("proposal");
+  const [revisions, setRevisions] = React.useState<SecurityChangeRevision[]>([]);
+  const [userID, setUserID] = React.useState("");
+  const [previousID, setPreviousID] = React.useState<number | undefined>();
+  const [title, setTitle] = React.useState("");
+  const [changeSummary, setChangeSummary] = React.useState("");
+  const [testPlan, setTestPlan] = React.useState("");
+  const [rollbackPlan, setRollbackPlan] = React.useState("");
+  const [owner, setOwner] = React.useState("");
+  const [scope, setScope] = React.useState("");
+  const [start, setStart] = React.useState("");
+  const [end, setEnd] = React.useState("");
+  const [stop, setStop] = React.useState("");
+  const [cases, setCases] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!canRead) return;
+    let alive = true;
+    void api.securityChangeRevisions(kind).then((rows) => {
+      if (alive) setRevisions(rows);
+    }).catch((err: Error) => { if (alive) toast.error(err.message); });
+    void api.rbacMe().then((me) => { if (alive) setUserID(me.user.id); })
+      .catch(() => { if (alive) setUserID(""); });
+    return () => { alive = false; };
+  }, [canRead, kind]);
+
+  function loadRevision(change: SecurityChangeRevision) {
+    setKind(change.subject_kind);
+    setPreviousID(change.id);
+    setTitle(change.body.title);
+    setChangeSummary(change.body.change_summary ?? "");
+    setTestPlan(change.body.test_plan ?? "");
+    setRollbackPlan(change.body.rollback_plan ?? "");
+    setOwner(change.body.owner ?? "");
+    setScope(change.body.asset_scope ?? "");
+    setStart(change.body.window_start ? change.body.window_start.slice(0, 16) : "");
+    setEnd(change.body.window_end ? change.body.window_end.slice(0, 16) : "");
+    setStop(change.body.stop_conditions ?? "");
+    setCases((change.body.cases ?? []).join("\n"));
+  }
+
+  async function create() {
+    if (!canWrite || busy || !title.trim()) return;
+    const body: SecurityChangeBody = kind === "proposal"
+      ? { title: title.trim(), change_summary: changeSummary.trim(), test_plan: testPlan.trim(), rollback_plan: rollbackPlan.trim() }
+      : { title: title.trim(), owner: owner.trim(), asset_scope: scope.trim(),
+          window_start: start ? new Date(start).toISOString() : undefined,
+          window_end: end ? new Date(end).toISOString() : undefined,
+          stop_conditions: stop.trim(), cases: cases.split("\n").map((v) => v.trim()).filter(Boolean) };
+    setBusy(true);
+    try {
+      await api.securityCreateRevision(kind, body, previousID);
+      setRevisions(await api.securityChangeRevisions(kind));
+      setPreviousID(undefined);
+      setTitle("");
+      setChangeSummary("");
+      setTestPlan("");
+      setRollbackPlan("");
+      setOwner("");
+      setScope("");
+      setStart("");
+      setEnd("");
+      setStop("");
+      setCases("");
+      toast.success(t("securityReview.saved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decide(id: number, approve: boolean) {
+    if (!canApprove || busy) return;
+    setBusy(true);
+    try {
+      const result = await api.securityDecideRevision(kind, id, approve);
+      setRevisions(await api.securityChangeRevisions(kind));
+      toast.success(t("securityReview.voteSaved", { count: result.vote.approvals, required: result.vote.required }));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!canRead) return null;
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-xl font-semibold">{t("securityReview.title")}</h1>
+      <p className="text-muted-foreground text-sm">{t("securityReview.inertHint")}</p>
+      <Select value={kind} onValueChange={(v) => { setKind(v as Kind); setPreviousID(undefined); }}>
+        <SelectTrigger aria-label={t("securityReview.kind")} className="w-64"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="proposal">{t("securityReview.proposal")}</SelectItem>
+          <SelectItem value="validation_plan">{t("securityReview.plan")}</SelectItem>
+        </SelectContent>
+      </Select>
+      {canWrite && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{previousID ? t("securityReview.newRevision", { id: previousID }) : t("securityReview.create")}</CardTitle>
+            <CardDescription>{t("securityReview.immutableHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <Label htmlFor="review-title">{t("securityReview.name")}</Label>
+            <Input id="review-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
+            {kind === "proposal" ? (
+              <>
+                <Label htmlFor="review-change">{t("securityReview.change")}</Label>
+                <Input id="review-change" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} disabled={busy} />
+                <Label htmlFor="review-test">{t("securityReview.testPlan")}</Label>
+                <Input id="review-test" value={testPlan} onChange={(e) => setTestPlan(e.target.value)} disabled={busy} />
+                <Label htmlFor="review-rollback">{t("securityReview.rollback")}</Label>
+                <Input id="review-rollback" value={rollbackPlan} onChange={(e) => setRollbackPlan(e.target.value)} disabled={busy} />
+              </>
+            ) : (
+              <>
+                <Label htmlFor="review-owner">{t("securityReview.owner")}</Label>
+                <Input id="review-owner" value={owner} onChange={(e) => setOwner(e.target.value)} disabled={busy} />
+                <Label htmlFor="review-scope">{t("securityReview.scope")}</Label>
+                <Input id="review-scope" value={scope} onChange={(e) => setScope(e.target.value)} disabled={busy} />
+                <Label htmlFor="review-start">{t("securityReview.windowStart")}</Label>
+                <Input id="review-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} disabled={busy} />
+                <Label htmlFor="review-end">{t("securityReview.windowEnd")}</Label>
+                <Input id="review-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} disabled={busy} />
+                <Label htmlFor="review-stop">{t("securityReview.stop")}</Label>
+                <Input id="review-stop" value={stop} onChange={(e) => setStop(e.target.value)} disabled={busy} />
+                <Label htmlFor="review-cases">{t("securityReview.cases")}</Label>
+                <textarea id="review-cases" className="min-h-20 rounded-md border bg-background p-2 text-sm"
+                  value={cases} onChange={(e) => setCases(e.target.value)} disabled={busy} />
+              </>
+            )}
+            <Button type="button" onClick={() => void create()} disabled={busy || !title.trim()}>
+              {t("common.save")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {revisions.map((change) => (
+        <Card key={change.id}>
+          <CardHeader>
+            <CardTitle className="text-base">{change.body.title} · #{change.id} v{change.revision}</CardTitle>
+            <CardDescription>{change.status} · {change.group_id}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex gap-2">
+            {canWrite && userID === change.author_id &&
+              !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => loadRevision(change)}>
+                {t("securityReview.revise")}
+              </Button>
+            )}
+            {canApprove && userID !== change.author_id &&
+              (change.status === "draft" || change.status === "pending_approval") && (
+                <>
+                  <Button type="button" disabled={busy} onClick={() => void decide(change.id, true)}>
+                    {t("securityReview.approve")}
+                  </Button>
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => void decide(change.id, false)}>
+                    {t("securityReview.reject")}
+                  </Button>
+                </>
+              )}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}

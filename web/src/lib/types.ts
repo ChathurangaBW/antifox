@@ -479,6 +479,31 @@ export interface SecuritySource {
   auth_token_set: boolean;
 }
 
+export interface SecurityChangeBody {
+  title: string;
+  change_summary?: string;
+  test_plan?: string;
+  rollback_plan?: string;
+  owner?: string;
+  asset_scope?: string;
+  window_start?: string;
+  window_end?: string;
+  stop_conditions?: string;
+  cases?: string[];
+}
+
+export interface SecurityChangeRevision {
+  id: number;
+  subject_kind: "proposal" | "validation_plan";
+  group_id: string;
+  revision: number;
+  author_id: string;
+  body: SecurityChangeBody;
+  status: "draft" | "pending_approval" | "approved" | "rejected" | "superseded";
+  created_at: string;
+  decided_at?: string;
+}
+
 // ---- One Key Update ----
 export interface UpdateCheck {
   current: string; // Current Run Version ("dev"=Develop build, disable one key update)

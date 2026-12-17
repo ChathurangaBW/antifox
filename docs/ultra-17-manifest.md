@@ -29,11 +29,11 @@ bulk-merge.
 | 11 | Optional task namespace sandbox | `security/sandbox/` | No qualified task namespace sandbox |
 | 12 | Credential isolation | `security/policy/env.go`, `security/sandbox/` | Partial inherited-env filtering; filesystem/remaining launches unqualified |
 | 16 | Emergency stop/session revocation | `guard/emergency_test.go`, `server/security_runtime.go` | No six-node stop/revocation |
-| 19 | Seven roles and two-person approval | `db/security_evolution.go`, `server/security_evolution.go` | Roles/vote ledger partial; no subject handlers |
+| 19 | Seven roles and two-person approval | `db/security_evolution.go`, `server/security_evolution.go` | Revisioned proposal/plan subject handlers and 2-approver API test; release/run activation unimplemented |
 | 20 | Auditable security decisions | `security/audit/`, `server/security_audit.go` | Approval votes partial; decision events missing |
 | 21 | Hash-chained behaviour timeline | `security/audit/hash.go`, `security/audit/recorder.go` | No append-only event timeline |
 | 26 | Approved detection validation | `db/security_validation.go`, `server/security_validation.go` | No real validation plan/results |
-| 28 | Security evolution workflow | `db/security_evolution.go`, `server/security_evolution.go` | No proposal/activation workflow |
+| 28 | Security evolution workflow | `db/security_evolution.go`, `server/security_evolution.go` | Inert reviewed proposal records only; release/activation workflow missing |
 | 30 | Signed policy bundle and key rotation | `security/release/` | No separate policy trust/verification |
 
 The remaining ledger items (6, 7, 13–15, 17–18, 22–25, 27, 29) are **not

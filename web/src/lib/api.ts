@@ -19,6 +19,7 @@ import type {
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
   SecuritySource,
+  SecurityChangeBody, SecurityChangeRevision,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -123,6 +124,18 @@ export const api = {
     post<SecuritySource>("/v1/security/intel/sources", source),
   securityReplaceSourceCredential: (id: number, authToken: string) =>
     put<SecuritySource>(`/v1/security/intel/sources/${id}/credential`, { auth_token: authToken }),
+  securityChangeRevisions: (kind: "proposal" | "validation_plan") =>
+    get<{ revisions: SecurityChangeRevision[] }>(kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans")
+      .then((r) => arr(r.revisions)),
+  securityCreateRevision: (kind: "proposal" | "validation_plan", body: SecurityChangeBody, previousID?: number) => {
+    const base = kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans";
+    return post<SecurityChangeRevision>(previousID ? `${base}/${previousID}/revision` : base, body);
+  },
+  securityDecideRevision: (kind: "proposal" | "validation_plan", id: number, approve: boolean) => {
+    const base = kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans";
+    return post<{ revision: SecurityChangeRevision; vote: { status: string; approvals: number; required: number; mode: string } }>(
+      `${base}/${id}/${approve ? "approve" : "reject"}`);
+  },
   // ---- auth ----
   authStatus: () => get<{ initialized: boolean }>("/auth/status"),
   login: (username: string, password: string) =>

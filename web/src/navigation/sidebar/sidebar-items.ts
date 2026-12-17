@@ -83,6 +83,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "tools", title: "Tools", url: "/system/tools", icon: Wrench },
       { id: "intercept", title: "Interception rules", url: "/system/intercept", icon: ShieldAlert },
       { id: "approvals", title: "Approval records", url: "/system/intercept/approvals", icon: ClipboardList },
+      { id: "securityReview", title: "Security review", url: "/system/security-review", icon: ShieldAlert },
       { id: "rbac", title: "User Management", url: "/system/rbac", icon: UsersRound },
       { id: "reports", title: "Reporting management", url: "/system/reports", icon: FileText },
       { id: "knowledge", title: "Knowledge base", url: "/system/knowledge", icon: Brain },
