@@ -1404,7 +1404,10 @@
       "saved": "已儲存執行期風險門檻",
       "artifactApproval": "執行工作區產物前需要核准",
       "artifactHint": "工作區中的腳本與執行檔會在執行前受到攔截；無人代理會被封鎖。",
-      "artifactSaved": "已儲存產物核准政策"
+      "artifactSaved": "已儲存產物核准政策",
+      "sandbox": "在每個任務沙箱中執行工作代理",
+      "sandboxHint": "每個任務會在資料根目錄下取得 0700 目錄作為程序隔離邊界。對新的工作執行生效。",
+      "sandboxSaved": "已儲存任務沙箱政策"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

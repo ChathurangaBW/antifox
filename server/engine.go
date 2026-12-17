@@ -13,6 +13,7 @@ import (
 	"antifox/db"
 	"antifox/engine/harness"
 	"antifox/engine/llm"
+	actool "antifox/engine/tool"
 	"antifox/intercept"
 )
 
@@ -511,6 +512,11 @@ func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
 			emit(a)
 		}
 		workCtx = intercept.WithTaskContext(workCtx, t.ID, fmt.Sprintf("%s · #%d", name, iid), taskEmit)
+		if isolation, err := e.m.TaskIsolation(t.ID); err != nil {
+			log.Printf("[isolation] task %s sandbox unavailable: %v", t.ID, err)
+		} else if isolation != nil {
+			workCtx = actool.WithProcessIsolation(workCtx, isolation)
+		}
 		hooks := steerHooks{inner: t.Guard.Hooks(), drain: func() (string, bool) { return e.drainSteer(iid) }}
 		wTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
 		e.incInflight(t.ID) // Counting on running.,For closing order drain Wait

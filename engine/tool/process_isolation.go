@@ -63,6 +63,14 @@ func ProcessIsolationFrom(ctx context.Context) *ProcessIsolation {
 	return isolation
 }
 
+// Workspace returns the boundary root, or "" when uninitialized.
+func (isolation *ProcessIsolation) Workspace() string {
+	if isolation == nil {
+		return ""
+	}
+	return isolation.workspace
+}
+
 // ValidateWorkspace checks that a worker is configured for this boundary's
 // exact workspace, not the application data directory or another engagement.
 func (isolation *ProcessIsolation) ValidateWorkspace(workspace string) error {

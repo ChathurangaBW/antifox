@@ -1404,7 +1404,10 @@
       "saved": "已保存运行时风险阈值",
       "artifactApproval": "运行工作区产物前需要批准",
       "artifactHint": "工作区中的脚本与可执行文件会在运行前受到拦截；无人代理会被阻止。",
-      "artifactSaved": "已保存产物批准政策"
+      "artifactSaved": "已保存产物批准政策",
+      "sandbox": "在每个任务沙箱中运行工作代理",
+      "sandboxHint": "每个任务会在数据根目录下获得 0700 目录作为进程隔离边界。对新的工作运行生效。",
+      "sandboxSaved": "已保存任务沙箱政策"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

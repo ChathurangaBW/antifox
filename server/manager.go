@@ -104,6 +104,7 @@ const (
 	settingFirstContact     = "read_only_first_contact"
 	settingRiskThreshold    = "runtime_risk_threshold"
 	settingArtifactApproval = "require_artifact_approval"
+	settingTaskSandbox      = "task_namespace_sandbox"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// defaultWorkers is the concurrent work-agent count when the setting is unset.
@@ -151,6 +152,32 @@ func (m *Manager) RuntimeRiskThreshold() int {
 // an operator. Defaults to true (least privilege).
 func (m *Manager) RequireArtifactApproval() bool {
 	return m.pg.GetBool(settingArtifactApproval, true)
+}
+
+// TaskSandboxEnabled reports whether workers run inside per-task directories.
+func (m *Manager) TaskSandboxEnabled() bool {
+	return m.pg.GetBool(settingTaskSandbox, false)
+}
+
+// TaskIsolation returns the optional per-task namespace sandbox. It is rooted
+// at <data>/sandboxes/<task id>, created 0700 and symlink-resolved by
+// NewProcessIsolation. Disabled returns nil, preserving the shared work dir.
+func (m *Manager) TaskIsolation(taskID string) (*actool.ProcessIsolation, error) {
+	if !m.TaskSandboxEnabled() {
+		return nil, nil
+	}
+	id, err := strconv.ParseInt(taskID, 10, 64)
+	if err != nil || id <= 0 {
+		return nil, fmt.Errorf("invalid task id for sandbox")
+	}
+	root := filepath.Join(m.dir, "sandboxes", strconv.FormatInt(id, 10))
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(root, 0o700); err != nil {
+		return nil, err
+	}
+	return actool.NewProcessIsolation(root)
 }
 
 // EgressRules returns the current outbound allowlist snapshot.

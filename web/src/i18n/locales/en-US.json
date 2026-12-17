@@ -1404,7 +1404,10 @@
       "saved": "Runtime risk threshold saved",
       "artifactApproval": "Require approval to run workspace artifacts",
       "artifactHint": "Scripts and binaries in the workspace are gated before execution; unattended agents are blocked.",
-      "artifactSaved": "Artifact-approval policy saved"
+      "artifactSaved": "Artifact-approval policy saved",
+      "sandbox": "Run workers in per-task sandboxes",
+      "sandboxHint": "Each task gets a 0700 directory under the data root as its process-isolation boundary. Takes effect for new worker runs.",
+      "sandboxSaved": "Task sandbox policy saved"
     },
     "title": "System Settings",
     "subtitle": "Global runtime switches",

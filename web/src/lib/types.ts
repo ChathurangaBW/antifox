@@ -474,6 +474,7 @@ export interface Settings {
   read_only_first_contact?: boolean;
   runtime_risk_threshold?: number;
   require_artifact_approval?: boolean;
+  task_namespace_sandbox?: boolean;
 }
 
 export interface SecurityIntelDecision {

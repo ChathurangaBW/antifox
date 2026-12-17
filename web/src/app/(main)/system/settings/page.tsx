@@ -54,6 +54,8 @@ export default function SystemSettingsPage() {
   const [savingRisk, setSavingRisk] = React.useState(false);
   const [artifactApproval, setArtifactApproval] = React.useState(true);
   const [savingArtifact, setSavingArtifact] = React.useState(false);
+  const [taskSandbox, setTaskSandbox] = React.useState(false);
+  const [savingSandbox, setSavingSandbox] = React.useState(false);
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
@@ -73,6 +75,7 @@ export default function SystemSettingsPage() {
     setFirstContact(!!s.read_only_first_contact);
     setRiskThreshold(String(s.runtime_risk_threshold ?? 0));
     setArtifactApproval(s.require_artifact_approval ?? true);
+    setTaskSandbox(!!s.task_namespace_sandbox);
   }, []);
 
   const saveGlobalProxy = () => {
@@ -141,6 +144,18 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => toast.error((e as Error).message))
       .finally(() => setSavingArtifact(false));
+  };
+
+  const saveSandbox = () => {
+    setSavingSandbox(true);
+    api
+      .setSettings({ task_namespace_sandbox: taskSandbox })
+      .then((s) => {
+        apply(s);
+        toast.success(t("settings.risk.sandboxSaved"));
+      })
+      .catch((e) => toast.error((e as Error).message))
+      .finally(() => setSavingSandbox(false));
   };
 
   const testGlobalProxy = () => {
@@ -366,6 +381,14 @@ export default function SystemSettingsPage() {
           <p className="text-muted-foreground text-xs">{t("settings.risk.artifactHint")}</p>
           <Button type="button" data-testid="save-artifact-approval" disabled={savingArtifact} onClick={saveArtifact}>
             {savingArtifact ? t("common.saving") : t("common.save")}
+          </Button>
+          <div className="flex items-center gap-3 border-t pt-3">
+            <Switch id="task-sandbox" data-testid="task-sandbox" checked={taskSandbox} onCheckedChange={setTaskSandbox} />
+            <Label htmlFor="task-sandbox" className="cursor-pointer">{t("settings.risk.sandbox")}</Label>
+          </div>
+          <p className="text-muted-foreground text-xs">{t("settings.risk.sandboxHint")}</p>
+          <Button type="button" data-testid="save-task-sandbox" disabled={savingSandbox} onClick={saveSandbox}>
+            {savingSandbox ? t("common.saving") : t("common.save")}
           </Button>
         </CardContent>
       </Card>

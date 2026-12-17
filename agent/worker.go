@@ -3,8 +3,10 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"antifox/db"
@@ -229,13 +231,13 @@ func renderWorkerGraphOverview(data map[string]any) string {
 // explored but persisted nothing isn't mistaken for done, and the engine can log
 // facts/assets/findings separately instead of lumping them under "facts").
 func (w *Worker) Execute(ctx context.Context, name string, taskID int64, as *db.AssetStore, ts *db.ExplorationStore, intent *db.Node, hooks harness.HookRunner, emit func(db.Activity), enr EnrichTrigger) (harness.TerminalReason, WriteCounts, error) {
-	if isolation := actool.ProcessIsolationFrom(ctx); w.requireProcessIsolation || isolation != nil {
-		if err := isolation.ValidateWorkspace(w.workDir); err != nil {
-			return harness.ReasonHookStopped, WriteCounts{}, err
-		}
-		if w.proxyAddr != "" {
-			return harness.ReasonHookStopped, WriteCounts{}, fmt.Errorf("worker startup refused: the configured recorder is outside the process isolation boundary")
-		}
+	isolation := actool.ProcessIsolationFrom(ctx)
+	toolDir, err := resolveToolDir(w.workDir, isolation, w.requireProcessIsolation)
+	if err != nil {
+		return harness.ReasonHookStopped, WriteCounts{}, err
+	}
+	if isolation != nil && w.proxyAddr != "" {
+		return harness.ReasonHookStopped, WriteCounts{}, fmt.Errorf("worker startup refused: the configured recorder is outside the process isolation boundary")
 	}
 	tsx := NewToolSet(ts, name)
 	tsx.SetTaskID(taskID)
@@ -258,7 +260,7 @@ func (w *Worker) Execute(ctx context.Context, name string, taskID int64, as *db.
 	// user Input——and planner Put the key postures in. system Unanimously. After the instructions,deferred Block before.
 	// Global situation(graphOverviewData)Also, but only for the greater good; intended to be at the last and most visible.
 	overview := renderWorkerGraphOverview(tsx.graphOverviewData())
-	system, boundary := deferredSystem(workerSystem(w.proxyAddr, w.workDir)+overview+renderIntentTask(intent), def)
+	system, boundary := deferredSystem(workerSystem(w.proxyAddr, toolDir)+overview+renderIntentTask(intent), def)
 	// Task-level deadline (injected via ctx). The work run has its own wall-clock budget, and the run is closed when that budget is exhausted (see taskclock.go).
 	tc := taskClockFrom(ctx)
 	maxDur, clamped := clampMaxDuration(tc.DeadlineUnix, w.runTimeout)
@@ -289,7 +291,7 @@ func (w *Worker) Execute(ctx context.Context, name string, taskID int64, as *db.
 		WebSearchProxy:      w.webSearch.Proxy,
 		// Bash Sub-order. HTTP Default Walk Record Agent + Trust it. CA(Tools not needed -x/-k).
 		BashEnv:    proxyEnv(w.proxyAddr, w.proxyCACert),
-		WorkingDir: w.workDir,
+		WorkingDir: toolDir,
 		MaxTurns:   w.maxTurns, // 0 = unlimited (configurable in agent management)
 		// Wall clock budget,Round border,Don't interrupt.;0 = Unlimited. Task level deadline The clock's coming. min(Self-budget,
 		// remaining until the deadline), the worker run ends when the task ends (see taskclock.go).
@@ -300,7 +302,7 @@ func (w *Worker) Execute(ctx context.Context, name string, taskID int64, as *db.
 		Settlement: settle,
 		// large tool output spills to cmd-output/ with a head + pointer (SDK tool.Capture);
 		// full output preserved on disk. Cut cap SDK Default(30000 Character).
-		ToolOutputDir: filepath.Join(w.workDir, "cmd-output"),
+		ToolOutputDir: filepath.Join(toolDir, "cmd-output"),
 		Compaction:    compactionConfig(w.window), // long tool-heavy runs stay within the window
 		Todos:         actool.NewTodoStore(),      // Session Level Temporary To-doTodoWrite),It's for pure planning.
 	}
@@ -343,4 +345,25 @@ func (w *Worker) Execute(ctx context.Context, name string, taskID int64, as *db.
 	}
 	_, reason, err := captureRunSession(runCtx, s, input, emitWrap)
 	return reason, tsx.Writes(), err
+}
+
+// resolveToolDir returns the tool working directory. An explicit task sandbox
+// must live at or below the worker work dir; a worker that requires isolation
+// and has none refuses to start.
+func resolveToolDir(workDir string, isolation *actool.ProcessIsolation, require bool) (string, error) {
+	if isolation == nil {
+		if require {
+			return "", errors.New("worker process isolation is required but not initialized")
+		}
+		return workDir, nil
+	}
+	workspace := isolation.Workspace()
+	if workspace == "" || !filepath.IsAbs(workspace) {
+		return "", errors.New("task sandbox is not an absolute workspace")
+	}
+	rel, err := filepath.Rel(filepath.Clean(workDir), filepath.Clean(workspace))
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", errors.New("task sandbox is outside the worker work directory")
+	}
+	return workspace, nil
 }
