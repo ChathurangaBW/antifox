@@ -583,7 +583,7 @@ export default function AssetsPage() {
                       <TableCell>
                         {c.scope?.length ? (
                           <div className="flex flex-wrap gap-1">
-                            {c.scope.map((s, i) => (
+                            {c.scope.map((s) => (
                               <Badge key={s.raw} variant="secondary" className="font-mono text-[11px]">{s.raw}</Badge>
                             ))}
                           </div>
@@ -1188,7 +1188,7 @@ function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
   if (clean.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
   return (
     <div className="flex flex-wrap gap-1">
-      {clean.map((s, i) => (
+      {clean.map((s) => (
         <Badge key={s} variant="outline" className={cn("text-[10px]", mono && "font-mono")}>{s}</Badge>
       ))}
     </div>

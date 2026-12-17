@@ -365,7 +365,7 @@ function RolesTab({
                     { v: (r.permissions ?? []).length, l: t("rbac.role.statPerms") },
                     { v: memberCount(r.id), l: t("rbac.role.statMembers") },
                     { v: scopeLabel(r.scope, t), l: t("rbac.role.statScope") },
-                  ].map((s, i) => (
+                  ].map((s) => (
                     <div key={s.l} className="rounded-lg bg-muted/60 p-2">
                       <div className="truncate text-sm font-semibold">{s.v}</div>
                       <div className="mt-0.5 text-[0.68rem] text-muted-foreground">{s.l}</div>

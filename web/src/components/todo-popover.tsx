@@ -72,7 +72,7 @@ export function TodoPopover({
           <p className="text-muted-foreground px-1 text-xs">{tr("common.todo.empty")}</p>
         )}
         <ul className="space-y-0.5">
-          {(todos ?? []).map((t, i) => (
+          {(todos ?? []).map((t) => (
             <li
               key={`${t.status}:${t.content}`}
               className={cn("flex gap-1.5 px-1 text-xs", t.status === "completed" && "text-muted-foreground line-through")}
