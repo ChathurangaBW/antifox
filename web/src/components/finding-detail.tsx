@@ -30,6 +30,13 @@ const SEVERITIES = ["critical", "high", "medium", "low"];
 
 // openPacket opens the exact recorded packet in the Traffic page in a NEW TAB (so the
 // finding stays open for side-by-side screenshotting).
+function statusTone(status: number): string {
+  if (status >= 500) return "text-red-500";
+  if (status >= 400) return "text-amber-500";
+  if (status >= 300) return "text-blue-500";
+  return "text-emerald-500";
+}
+
 function openPacket(exchangeId: string) {
   window.open(`/function/traffic?exchange=${encodeURIComponent(exchangeId)}`, "_blank", "noopener");
 }
@@ -46,6 +53,9 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
   const [analyzing, setAnalyzing] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", target: "", severity: "", status: "open" });
+  let analyzeLabel = t("findings.aiAnalyze");
+  if (analyzing) analyzeLabel = t("findings.analyzing");
+  else if (enr) analyzeLabel = t("findings.reanalyze");
 
   // Load persisted enrichment; also detect an in-flight AI-Analysis job so returning to
   // this finding mid-analysis resumes the spinner (the job runs server-side and is
@@ -160,7 +170,9 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
     if (target) meta.push(`${t("findings.colTarget")}:${target}`);
     if (enr && enr.cvss_score > 0) meta.push(`CVSS ${enr.cvss_score.toFixed(1)}${enr.cvss_vector ? ` ${enr.cvss_vector}` : ""}`);
     L.push(meta.join("　·　"));
-    const desc = enr?.description?.length ? enr.description : finding.summary ? [finding.summary] : [];
+    const desc: string[] = [];
+    if (enr?.description?.length) desc.push(...enr.description);
+    else if (finding.summary) desc.push(finding.summary);
     if (desc.length) L.push(`\n## ${t("findings.descLabel")}`, ...desc);
     if (enr?.risk_analysis?.length) L.push(`\n## ${t("findings.riskAnalysis")}`, ...enr.risk_analysis.map((r, i) => `${i + 1}. ${r}`));
     if (enr?.remediation?.length) L.push(`\n## ${t("findings.remediation")}`, ...enr.remediation.map((r, i) => `${i + 1}. ${r}`));
@@ -264,7 +276,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
               </Button>
               <Button size="sm" onClick={analyze} disabled={analyzing}>
                 {analyzing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-                {analyzing ? t("findings.analyzing") : enr ? t("findings.reanalyze") : t("findings.aiAnalyze")}
+                {analyzeLabel}
               </Button>
             </div>
           </div>
@@ -412,7 +424,7 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
             <span
               className={cn(
                 "shrink-0 font-mono text-xs font-semibold tabular-nums",
-                ex.status >= 500 ? "text-red-500" : ex.status >= 400 ? "text-amber-500" : ex.status >= 300 ? "text-blue-500" : "text-emerald-500",
+                statusTone(ex.status),
               )}
             >
               {ex.status}
