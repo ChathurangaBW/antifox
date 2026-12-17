@@ -127,12 +127,6 @@ VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
 	return id, err
 }
 
-// DecideInterceptPending updates a pending record's status (allowed/denied/timeout).
-func (d *DB) DecideInterceptPending(id int64, status string) error {
-	_, err := d.Exec(`UPDATE intercept_pending SET status=$2, decided_at=NOW() WHERE id=$1`, id, status)
-	return err
-}
-
 const interceptPendingCols = `id, rule_id, conversation_id, task_id, agent_name, tool_name, tool_input, status, decided_at, created_at`
 
 func scanInterceptPending(s interface{ Scan(...any) error }, p *InterceptPending) error {

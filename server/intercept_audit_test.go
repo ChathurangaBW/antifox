@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"antifox/db"
+	"antifox/intercept"
 )
 
 type interceptAuditFixture struct {
@@ -216,5 +217,39 @@ func TestInterceptAuditFailureRollsBackMutation(t *testing.T) {
 	}
 	if pending, err := f.m.pg.GetInterceptPending(pendingID); err != nil || pending == nil || pending.Status != "denied" {
 		t.Fatalf("decision after recovery not persisted: %+v %v", pending, err)
+	}
+}
+
+func TestInterceptTimeoutIsAudited(t *testing.T) {
+	f := newInterceptAuditFixture(t)
+	toolName := fmt.Sprintf("intercept-audit-timeout-%d", time.Now().UnixNano())
+	t.Cleanup(func() {
+		_, _ = f.m.pg.Exec(`DELETE FROM intercept_pending WHERE tool_name=$1`, toolName)
+		_, _ = f.m.pg.Exec(`DELETE FROM audit_logs WHERE actor='system' AND detail->>'tool_name'=$1`, toolName)
+	})
+	ic := intercept.New(f.m.pg)
+	rule, err := f.m.pg.CreateInterceptRule("intercept-audit-timeout-rule", "tool_name", "string",
+		"intercept-audit-inert", "ask", "", 0, false, false, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if allowed := ic.HandleAsk(context.Background(), 0, intercept.Decision{
+		Action: "ask", RuleID: rule.ID, TimeoutEnabled: true, TimeoutSeconds: 1, TimeoutAction: "deny",
+	}, toolName, []byte(`{}`)); allowed {
+		t.Fatal("timeout deny was treated as allowed")
+	}
+	if elapsed := time.Since(start); elapsed < 900*time.Millisecond {
+		t.Fatalf("timeout returned early after %s", elapsed)
+	}
+	var status string
+	if err := f.m.pg.QueryRow(`SELECT status FROM intercept_pending WHERE tool_name=$1`, toolName).Scan(&status); err != nil || status != "timeout" {
+		t.Fatalf("pending timeout status: %q %v", status, err)
+	}
+	var action, decision string
+	if err := f.m.pg.QueryRow(`SELECT action, detail->>'decision' FROM audit_logs
+		WHERE actor='system' AND detail->>'tool_name'=$1`, toolName).Scan(&action, &decision); err != nil ||
+		action != "intercept_decision" || decision != "timeout" {
+		t.Fatalf("timeout audit: %q %q %v", action, decision, err)
 	}
 }

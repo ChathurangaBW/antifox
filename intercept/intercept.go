@@ -376,7 +376,7 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 		case allowed := <-ch:
 			return allowed
 		case <-ctx.Done():
-			_ = i.db.DecideInterceptPending(pendingID, "denied")
+			_ = i.db.DecideInterceptPendingAudited(db.AuditEntry{Actor: "system"}, pendingID, "denied")
 			return false
 		}
 	}
@@ -392,10 +392,10 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 		return allowed
 	case <-timer.C:
 		allowed := dec.TimeoutAction == "allow"
-		_ = i.db.DecideInterceptPending(pendingID, "timeout")
+		_ = i.db.DecideInterceptPendingAudited(db.AuditEntry{Actor: "system"}, pendingID, "timeout")
 		return allowed
 	case <-ctx.Done():
-		_ = i.db.DecideInterceptPending(pendingID, "denied")
+		_ = i.db.DecideInterceptPendingAudited(db.AuditEntry{Actor: "system"}, pendingID, "denied")
 		return false
 	}
 }

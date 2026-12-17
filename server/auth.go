@@ -335,11 +335,12 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// UpdateRBACUserPassword It'll grow. token_version,Cancel this request token All old token.
-	if err := pg.UpdateRBACUserPassword(u.ID, string(newHash)); err != nil {
+	if err := pg.UpdateRBACUserPassword(u.ID, string(newHash),
+		db.AuditEntry{Actor: u.Username, IP: ip, Category: "auth", Action: "change_password",
+			Message: "Change password successfully"}); err != nil {
 		writeErr(w, 500, "Save Failed: "+err.Error())
 		return
 	}
-	pg.RecordAudit(u.Username, "auth", "change_password", "success", ip, "Change password successfully", nil)
 	// Send a new version to the caller token,Avoid being kicked just after the password has been changed; other equipment is old token Still not valid.
 	fresh := ""
 	if nu, e := pg.GetRBACUserByID(u.ID); e == nil && nu != nil {
