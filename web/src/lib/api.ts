@@ -10,10 +10,10 @@ import { mockHandle } from "@/lib/mock/handler";
 import type {
   Task, Stats, Asset, AssetDomainCoverage, Edge, Company, TaskNode, TaskGoalOutcome, Finding, Activity,
   Audit, TrafficResp, TrafficDetail, TrafficExchange, Settings, LLMProfile, LocalGatewayPreset, LLMPoolStatus, Agent, AgentDetail, PromptVar,
-  PromptVersion, MCPServer, MCPStat, MCPStatsResp, MCPTool, SkillItem, SkillStatsResp, TokenUsage, TokenTotal, DailyTokenBucket,
+  PromptVersion, MCPServer, MCPStatsResp, MCPTool, SkillItem, SkillStatsResp, TokenUsage, TokenTotal, DailyTokenBucket,
   Tool, Conversation, AgentTrigger, ToolUsage,
   InterceptRule, InterceptPending, InterceptApprovalRow,
-  TaskAssetView, SSProject, SSTask, ConvTokenSummary,
+  SSProject, SSTask, ConvTokenSummary,
   RBACUser, RBACRole, RBACMe, AuditLog, ReportJob, Enrichment, FindingDetailResp, EnrichJob, FindingEvidenceItem, FindingReviewHistory, FindingReviewVerdict,
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
