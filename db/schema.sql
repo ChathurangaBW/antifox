@@ -782,6 +782,21 @@ CREATE TABLE IF NOT EXISTS security_change_revisions (
 );
 CREATE INDEX IF NOT EXISTS idx_security_changes_kind
     ON security_change_revisions(subject_kind, id DESC);
+
+-- Evaluated release gates. A "ready" gate is review evidence only: it never
+-- issues a release, activates a policy or starts a validation run.
+CREATE TABLE IF NOT EXISTS security_release_gates (
+    id BIGSERIAL PRIMARY KEY,
+    subject_kind TEXT NOT NULL CHECK (subject_kind IN ('proposal','validation_plan')),
+    subject_id BIGINT NOT NULL REFERENCES security_change_revisions(id),
+    revision_id BIGINT NOT NULL REFERENCES security_change_revisions(id),
+    status TEXT NOT NULL CHECK (status IN ('blocked','ready')),
+    checks JSONB NOT NULL,
+    actor_id TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_security_release_gates_subject
+    ON security_release_gates(subject_kind, subject_id, id DESC);
 CREATE OR REPLACE FUNCTION keep_security_change_content_immutable() RETURNS trigger AS $$
 BEGIN
     IF OLD.subject_kind IS DISTINCT FROM NEW.subject_kind OR

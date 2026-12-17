@@ -504,14 +504,30 @@ export interface TaxiiCollection {
   can_write: boolean;
 }
 
-export interface SecurityTimelineSegment {
-  id: number;
+export interface SecurityTimelineSegment {  id: number;
   prev_hash: string;
   hash: string;
   digest: string;
   audit_count: number;
   head_audit_id: number;
   sealed_by: string;
+  created_at: string;
+}
+
+export interface SecurityGateCheck {
+  name: string;
+  passed: boolean;
+  detail?: string;
+}
+
+export interface SecurityReleaseGate {
+  id: number;
+  subject_kind: "proposal" | "validation_plan";
+  subject_id: number;
+  revision_id: number;
+  status: "blocked" | "ready";
+  checks: SecurityGateCheck[];
+  actor_id: string;
   created_at: string;
 }
 

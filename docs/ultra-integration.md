@@ -40,7 +40,7 @@ and documentation are reviewed rather than blindly imported.
 | 25 | Adversarial safety lab | New harmless fixtures against the real guard | Not started |
 | 26 | Approved detection validation | New plans and measured results | **Groundwork only:** in-window offline evidence record with audited close/cancel; no actual execution or measured results |
 | 27 | CSV/JSONL/Syslog connectors and stop conditions | New bounded validation parser | Not started |
-| 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | **Groundwork only:** latest-approved proposal can request release gate review. Signed-bundle verification now exists; gate evaluation, release issuance and policy activation remain blocked |
+| 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | **In progress:** latest-approved proposal can request release gate review; signed-bundle verification and advisory gate evaluation (current approved revision, two-person approval, handoff, unexpired signed bundle, verified audit timeline) are recorded and shown in the UI. Release issuance and policy activation remain blocked. |
 | 29 | Regression gate and signed version diff | Lab, validation and immutable release payloads | Not started |
 | 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | **In progress:** strict ECDSA/Ed25519 detached-signature verification over bounded bundles, with duplicate-key, unknown-field and expiry checks, recorded by a review-only API/UI. Key rotation, node-side trust distribution and policy activation are not implemented. |
 

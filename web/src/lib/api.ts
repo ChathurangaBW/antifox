@@ -18,7 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
-  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, TaxiiCollection, SecurityTimelineSegment,
+  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate,
   SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun,
 } from "@/lib/types";
 
@@ -149,6 +149,12 @@ export const api = {
   securityTimeline: () =>
     get<{ segments: SecurityTimelineSegment[]; verified: boolean }>("/v1/security/timeline"),
   securitySealTimeline: () => post<SecurityTimelineSegment>("/v1/security/timeline/seal"),
+  securityReleaseGates: () =>
+    get<{ gates: SecurityReleaseGate[] }>("/v1/security/release-gates").then((r) => arr(r.gates)),
+  securityEvaluateReleaseGate: (kind: "proposal" | "validation_plan", id: number) =>
+    post<SecurityReleaseGate>(kind === "proposal"
+      ? `/v1/security/proposals/${id}/gate`
+      : `/v1/security/validation/plans/${id}/gate`),
   securityChangeRevisions: (kind: "proposal" | "validation_plan") =>
     get<{ revisions: SecurityChangeRevision[] }>(kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans")
       .then((r) => arr(r.revisions)),

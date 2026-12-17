@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { AuditLog, SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AuditLog, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -27,6 +27,7 @@ export default function SecurityReviewPage() {
   const [handoffs, setHandoffs] = React.useState<SecurityReviewHandoff[]>([]);
   const [runs, setRuns] = React.useState<SecurityValidationRun[]>([]);
   const [auditLogs, setAuditLogs] = React.useState<AuditLog[]>([]);
+  const [gates, setGates] = React.useState<SecurityReleaseGate[]>([]);
   const [closeReasons, setCloseReasons] = React.useState<Record<number, string>>({});
   const [userID, setUserID] = React.useState("");
   const [previousID, setPreviousID] = React.useState<number | undefined>();
@@ -61,6 +62,8 @@ export default function SecurityReviewPage() {
     void api.rbacMe().then((me) => { if (alive) setUserID(me.user.id); })
       .catch(() => { if (alive) setUserID(""); });
     void api.securityAudit().then((r) => { if (alive) setAuditLogs(r.logs); })
+      .catch((err: Error) => { if (alive) toast.error(err.message); });
+    void api.securityReleaseGates().then((rows) => { if (alive) setGates(rows); })
       .catch((err: Error) => { if (alive) toast.error(err.message); });
     return () => { alive = false; };
   }, [canRead, kind]);
@@ -168,8 +171,21 @@ export default function SecurityReviewPage() {
     }
   }
 
-  async function closeEvidence(id: number, cancel: boolean) {
-    if (busy || !canWrite || !closeReasons[id]?.trim()) return;
+  async function evaluateGate(change: SecurityChangeRevision) {
+    if (busy || !canApprove) return;
+    setBusy(true);
+    try {
+      const gate = await api.securityEvaluateReleaseGate(kind, change.id);
+      setGates((prev) => [gate, ...prev]);
+      toast.success(t("securityReview.gateSaved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function closeEvidence(id: number, cancel: boolean) {    if (busy || !canWrite || !closeReasons[id]?.trim()) return;
     setBusy(true);
     try {
       await api.securityCloseOfflineEvidence(id, closeReasons[id], cancel);
@@ -264,6 +280,13 @@ export default function SecurityReviewPage() {
               )}
             {change.status === "approved" &&
               !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
+              canApprove && (
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void evaluateGate(change)}>
+                  {t("securityReview.gate")}
+                </Button>
+              )}
+            {change.status === "approved" &&
+              !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
               kind === "validation_plan" && canWrite &&
               !runs.some((run) => run.revision_id === change.id) && (
                 <Button type="button" disabled={busy} onClick={() => void execute(change)}>
@@ -279,6 +302,22 @@ export default function SecurityReviewPage() {
                 </Button>
               )}
           </CardContent>
+          {gates.filter((gate) => gate.revision_id === change.id).slice(0, 1).map((gate) => (
+            <CardContent key={`gate-${gate.id}`} className="flex flex-col gap-1">
+              <p className={gate.status === "ready" ? "text-sm text-emerald-500" : "text-sm text-amber-500"}>
+                {gate.status === "ready" ? t("securityReview.gateReady") : t("securityReview.gateBlocked")}
+              </p>
+              {gate.checks.map((check) => (
+                <p key={check.name} className="text-muted-foreground text-xs">
+                  {t("securityReview.gateCheck", {
+                    name: check.name,
+                    status: check.passed ? t("securityReview.gatePass") : t("securityReview.gateFail"),
+                  })}
+                  {check.detail && ` · ${check.detail}`}
+                </p>
+              ))}
+            </CardContent>
+          ))}
         </Card>
       ))}
       {canExport && (
