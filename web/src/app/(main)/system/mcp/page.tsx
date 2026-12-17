@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import type { MCPServer, MCPStat, MCPStatsResp, MCPTool, Agent } from "@/lib/types";
+import type { MCPServer, MCPStatsResp, MCPTool, Agent } from "@/lib/types";
 
 type Transport = "stdio" | "http";
 type FormState = {

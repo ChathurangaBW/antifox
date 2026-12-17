@@ -26,7 +26,6 @@ import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
-import { SidebarSupportCard } from "./sidebar-support-card";
 
 
 // nav Item → The required read permissions (no mapping items are always shown). Use to hide unauthorized pages by character.

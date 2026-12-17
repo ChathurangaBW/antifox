@@ -8,7 +8,7 @@ import { COOKIE_MAX_AGE, TOKEN_KEY } from "@/lib/auth";
 import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
 import type {
-  Task, Stats, Asset, AssetDomainCoverage, AssetNode, Edge, Company, TaskNode, TaskGoalOutcome, Finding, Activity,
+  Task, Stats, Asset, AssetDomainCoverage, Edge, Company, TaskNode, TaskGoalOutcome, Finding, Activity,
   Audit, TrafficResp, TrafficDetail, TrafficExchange, Settings, LLMProfile, LocalGatewayPreset, LLMPoolStatus, Agent, AgentDetail, PromptVar,
   PromptVersion, MCPServer, MCPStat, MCPStatsResp, MCPTool, SkillItem, SkillStatsResp, TokenUsage, TokenTotal, DailyTokenBucket,
   Tool, Conversation, AgentTrigger, ToolUsage,

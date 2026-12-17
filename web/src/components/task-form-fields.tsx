@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
