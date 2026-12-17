@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -213,11 +214,18 @@ for line in sys.stdin:
 				t.Fatal("missing recorder fixture address")
 			}
 			proxyEnv := []string{"http_proxy=" + proxy, "HTTPS_PROXY=" + proxy}
-			replay := json.RawMessage(`{"command":"curl --fail --silent --show-error --noproxy '' --max-time 2 http://recorder-fixture.invalid/"}`)
-			baseline, err := tool.NewBash().Call(baselineCtx, replay, &tool.ToolContext{WorkingDir: workspace, Env: proxyEnv})
-			if err != nil || baseline.IsError || baseline.Flatten() != "local fixture" {
-				t.Fatalf("unisolated client did not reach the local proxy fixture: %v %q", err, baseline.Flatten())
+			curl, err := exec.LookPath("curl")
+			if err != nil {
+				t.Fatal(err)
 			}
+			baseline := exec.Command(curl, "--fail", "--silent", "--show-error", "--noproxy", "", "--max-time", "2", "http://recorder-fixture.invalid/")
+			baseline.Dir = workspace
+			baseline.Env = append(os.Environ(), proxyEnv...)
+			out, err := baseline.Output()
+			if err != nil || strings.TrimSpace(string(out)) != "local fixture" {
+				t.Fatalf("unisolated client did not reach the local proxy fixture: %v %q", err, out)
+			}
+			_ = baselineCtx
 			command, err := json.Marshal(map[string]string{"command": "printf started > recorder-fallback.txt"})
 			if err != nil {
 				t.Fatal(err)

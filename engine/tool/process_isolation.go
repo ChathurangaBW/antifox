@@ -11,6 +11,10 @@ import (
 	"strings"
 )
 
+// ErrProcessIsolationRequired is returned when a child would otherwise run as
+// the controller. Environment filtering is not a filesystem boundary.
+var ErrProcessIsolationRequired = errors.New("child process requires a filesystem isolation boundary")
+
 // ProcessIsolation restricts subprocesses to an engagement workspace and a
 // read-only system runtime. It does not constrain Go code in the controller.
 type ProcessIsolation struct {
@@ -89,7 +93,7 @@ func pathWithin(root, path string) bool {
 // constructed by the tool for this call, not copied from the host environment.
 func (isolation *ProcessIsolation) PrepareProcess(cmd *exec.Cmd, parameters ...string) error {
 	if isolation == nil {
-		return nil
+		return ErrProcessIsolationRequired
 	}
 	if isolation.launcher == "" || isolation.workspace == "" {
 		return errors.New("worker isolation was not initialized")

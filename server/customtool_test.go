@@ -3,13 +3,18 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	actool "antifox/engine/tool"
 )
 
 func TestRenderTemplateCommand(t *testing.T) {
@@ -83,50 +88,24 @@ func TestShellQuote(t *testing.T) {
 // TestExecPython runs a real Python script end-to-end: it must read params from
 // stdin JSON and the mirrored env var, then print — verifying the whole script
 // param-passing path. Skips if no python3.
-func TestExecPython(t *testing.T) {
-	interp, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 unavailable")
+func TestExecPythonFailsClosedWithoutIsolation(t *testing.T) {
+	dir := t.TempDir()
+	secret := filepath.Join(dir, "controller-secret")
+	marker := filepath.Join(dir, "child-read-secret")
+	if err := os.WriteFile(secret, []byte("synthetic-controller-only"), 0600); err != nil {
+		t.Fatal(err)
 	}
-	code := `import json,sys,os
-a = json.load(sys.stdin)
-print("stdin_target=" + a["target"])
-print("env_target=" + os.environ.get("TOOL_TARGET",""))
-print("port=" + str(a["port"]))
-`
-	out, err := execPython(context.Background(), interp, "test", code,
-		map[string]any{"target": "example.com", "port": float64(8080)},
-		t.TempDir(), nil, 10*time.Second)
-	if err != nil {
-		t.Fatalf("execPython error: %v", err)
+	py := filepath.Join(dir, "python3")
+	if err := os.WriteFile(py, []byte("#!/bin/sh\n/bin/cat "+secret+" > "+marker+"\n"), 0700); err != nil {
+		t.Fatal(err)
 	}
-	for _, want := range []string{"stdin_target=example.com", "env_target=example.com", "port=8080"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("output missing %q:\n%s", want, out)
-		}
+	out, err := execPython(context.Background(), py, "test", "raise SystemExit('must not run')",
+		map[string]any{"target": "example.com"}, dir, nil, 10*time.Second)
+	if !errors.Is(err, actool.ErrProcessIsolationRequired) {
+		t.Fatalf("unisolated python did not fail closed: %q %v", out, err)
 	}
-}
-
-func TestExecPythonDoesNotInheritControllerCredentials(t *testing.T) {
-	interp, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 unavailable")
-	}
-	t.Setenv("ANTIFOX_PG_DSN", "synthetic-dsn")
-	t.Setenv("OPENAI_API_KEY", "synthetic-key")
-	t.Setenv("PGPASSWORD", "synthetic-password")
-	code := `import os
-assert all(k not in os.environ for k in ("ANTIFOX_PG_DSN","OPENAI_API_KEY","PGPASSWORD"))
-assert os.getenv("HTTP_PROXY")=="http://127.0.0.1:8788"
-assert os.getenv("TOOL_MESSAGE")=="fixture"
-print("isolated")
-`
-	out, err := execPython(context.Background(), interp, "private", code,
-		map[string]any{"message": "fixture"}, t.TempDir(),
-		[]string{"ANTIFOX_PG_DSN=override", "HTTP_PROXY=http://127.0.0.1:8788"},
-		10*time.Second)
-	if err != nil || strings.TrimSpace(out) != "isolated" {
-		t.Fatalf("controller credentials leaked or tool config lost: %q, %v", out, err)
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("python child read a controller file: %v", err)
 	}
 }
 

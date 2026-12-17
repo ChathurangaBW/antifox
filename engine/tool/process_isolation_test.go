@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -28,5 +29,40 @@ func TestIsolationLaunchFailureDoesNotRunHostCommand(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "marker.txt")); !os.IsNotExist(err) {
 		t.Fatalf("host command ran despite the isolation launch failure: %v", err)
+	}
+}
+
+func TestUnisolatedBashAndPTYFailClosedBeforeChild(t *testing.T) {
+	dir := t.TempDir()
+	secret := filepath.Join(dir, "controller-secret")
+	marker := filepath.Join(dir, "child-read-secret")
+	if err := os.WriteFile(secret, []byte("synthetic-controller-only"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	command, err := json.Marshal(map[string]string{
+		"command": "cat " + secret + " > " + marker,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewBash().Call(context.Background(), command, &ToolContext{WorkingDir: dir})
+	if err != nil || !res.IsError || !strings.Contains(res.Flatten(), ErrProcessIsolationRequired.Error()) {
+		t.Fatalf("unisolated bash did not fail closed: %v %s", err, res.Flatten())
+	}
+	manager, err := NewManager("canary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Cleanup()
+	res, err = NewBash().Call(context.Background(), command, &ToolContext{WorkingDir: dir, Tasks: manager})
+	if err != nil || !res.IsError || !strings.Contains(res.Flatten(), ErrProcessIsolationRequired.Error()) {
+		t.Fatalf("unisolated managed bash did not fail closed: %v %s", err, res.Flatten())
+	}
+	res, err = NewShellOpen().Call(context.Background(), command, &ToolContext{WorkingDir: dir, Tasks: manager})
+	if err != nil || !res.IsError || !strings.Contains(res.Flatten(), ErrProcessIsolationRequired.Error()) {
+		t.Fatalf("unisolated PTY did not fail closed: %v %s", err, res.Flatten())
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("unisolated child read a controller file: %v", err)
 	}
 }

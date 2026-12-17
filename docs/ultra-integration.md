@@ -24,7 +24,7 @@ and documentation are reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
-| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP and legacy installation child paths. Runtime tool install/update, catalog version probes, unisolated grep/npm, python document extraction and python-docx rendering fail closed. Update smoke tests run only inside a Linux namespace (bubblewrap); missing isolation fails closed. Inert `-race` canaries confirm those children cannot read controller files. Stdio MCP and Bash/PTY without an engagement boundary still have controller filesystem access: no complete isolation or all-platform parity. |
+| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** child launch now requires a process isolation boundary. `PrepareProcess` fails closed when none is present, so Bash, managed Bash, PTY, stdio MCP and custom Python do not start as the controller. Runtime install/update, version probes, unisolated grep/npm, python extract/docx also fail closed. Update smoke tests run only inside bubblewrap. Inert `-race` canaries confirm those children cannot read controller files. This makes the previously optional worker namespace mandatory for those tools; Windows and hosts without bubblewrap cannot run them. Not all-platform parity. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
@@ -86,11 +86,15 @@ and documentation are reviewed rather than blindly imported.
   independently on disposable schema/RBAC-data clones of all five worker
   databases. The portal database was not available for inventory. **No live
   database was migrated.**
-- Item 12, partial: `TestWithEnvExcludesControllerCredentials`,
-  `TestExecPythonDoesNotInheritControllerCredentials`, and
-  `TestStdioEnvironmentDoesNotInheritCredentials` use synthetic inherited
-  secrets and verify explicit proxy/MCP settings survive. Targeted tests pass
-  with `-race`; `go vet` passes for the changed packages. Non-secret AWS region
+- Item 12, partial: `TestWithEnvExcludesControllerCredentials` still
+  verifies inherited secrets are filtered when a child is allowed to run.
+  Unisolated Bash, managed Bash, PTY, stdio MCP and custom Python now fail
+  closed: `TestUnisolatedBashAndPTYFailClosedBeforeChild`,
+  `TestUnisolatedStdioClientFailsClosedBeforeChild`, and
+  `TestExecPythonFailsClosedWithoutIsolation` use inert file-access canaries
+  with `-race`. Targeted tests pass with `-race`; `go vet` passes for the
+  changed packages. This is an intentional behavior change: those tools need
+  a verified engagement boundary (Linux + bubblewrap). Non-secret AWS region
   and Google project settings remain available; secret credential variables
   are filtered. Document extraction and DOCX rendering no longer spawn python
   from the controller; text uploads and Markdown reports remain available.
