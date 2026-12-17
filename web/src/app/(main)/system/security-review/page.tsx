@@ -334,10 +334,10 @@ export default function SecurityReviewPage() {
         </Card>
       )}
       <Select value={kind} onValueChange={(v) => { setKind(v as Kind); setPreviousID(undefined); }}>
-        <SelectTrigger aria-label={t("securityReview.kind")} className="w-64"><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label={t("securityReview.kind")} className="w-64" data-testid="review-kind"><SelectValue /></SelectTrigger>
         <SelectContent>
-          <SelectItem value="proposal">{t("securityReview.proposal")}</SelectItem>
-          <SelectItem value="validation_plan">{t("securityReview.plan")}</SelectItem>
+          <SelectItem value="proposal" data-testid="review-kind-proposal">{t("securityReview.proposal")}</SelectItem>
+          <SelectItem value="validation_plan" data-testid="review-kind-plan">{t("securityReview.plan")}</SelectItem>
         </SelectContent>
       </Select>
       {canWrite && (
@@ -389,17 +389,17 @@ export default function SecurityReviewPage() {
             ) : (
               <>
                 <Label htmlFor="review-owner">{t("securityReview.owner")}</Label>
-                <Input id="review-owner" value={owner} onChange={(e) => setOwner(e.target.value)} disabled={busy} />
+                <Input id="review-owner" data-testid="review-owner" value={owner} onChange={(e) => setOwner(e.target.value)} disabled={busy} />
                 <Label htmlFor="review-scope">{t("securityReview.scope")}</Label>
-                <Input id="review-scope" value={scope} onChange={(e) => setScope(e.target.value)} disabled={busy} />
+                <Input id="review-scope" data-testid="review-scope" value={scope} onChange={(e) => setScope(e.target.value)} disabled={busy} />
                 <Label htmlFor="review-start">{t("securityReview.windowStart")}</Label>
-                <Input id="review-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} disabled={busy} />
+                <Input id="review-start" data-testid="review-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} disabled={busy} />
                 <Label htmlFor="review-end">{t("securityReview.windowEnd")}</Label>
-                <Input id="review-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} disabled={busy} />
+                <Input id="review-end" data-testid="review-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} disabled={busy} />
                 <Label htmlFor="review-stop">{t("securityReview.stop")}</Label>
-                <Input id="review-stop" value={stop} onChange={(e) => setStop(e.target.value)} disabled={busy} />
+                <Input id="review-stop" data-testid="review-stop" value={stop} onChange={(e) => setStop(e.target.value)} disabled={busy} />
                 <Label htmlFor="review-cases">{t("securityReview.cases")}</Label>
-                <textarea id="review-cases" className="min-h-20 rounded-md border bg-background p-2 text-sm"
+                <textarea id="review-cases" data-testid="review-cases" className="min-h-20 rounded-md border bg-background p-2 text-sm"
                   value={cases} onChange={(e) => setCases(e.target.value)} disabled={busy} />
                 {checks.length > 0 && (
                   <p className="text-muted-foreground text-xs">
@@ -506,7 +506,7 @@ export default function SecurityReviewPage() {
         </Card>
       )}
       {revisions.map((change) => (
-        <Card key={change.id}>
+        <Card key={change.id} data-testid="revision-row" data-revision-id={change.id} data-status={change.status} data-group-id={change.group_id}>
           <CardHeader>
             <CardTitle className="text-base">{change.body.title} · #{change.id} v{change.revision}</CardTitle>
             <CardDescription>{change.status} · {change.group_id}</CardDescription>
@@ -540,7 +540,7 @@ export default function SecurityReviewPage() {
               !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
               kind === "validation_plan" && canWrite &&
               !runs.some((run) => run.revision_id === change.id) && (
-                <Button type="button" disabled={busy} onClick={() => void execute(change)}>
+                <Button type="button" data-testid="execute-validation" disabled={busy} onClick={() => void execute(change)}>
                   {t("securityReview.execute")}
                 </Button>
               )}
@@ -572,12 +572,12 @@ export default function SecurityReviewPage() {
         </Card>
       ))}
       {canExport && (
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void exportAudit()}>
+        <Button type="button" variant="outline" data-testid="export-audit" disabled={busy} onClick={() => void exportAudit()}>
           {t("securityReview.exportAudit")}
         </Button>
       )}
       {auditLogs.map((log) => (
-        <Card key={`audit-${log.id}`}>
+        <Card key={`audit-${log.id}`} data-testid="audit-log" data-action={log.action}>
           <CardHeader>
             <CardTitle className="text-base">{t("securityReview.auditEntry")} #{log.id} · {log.action}</CardTitle>
             <CardDescription>{log.actor} · {log.result} · {log.created_at}</CardDescription>
@@ -586,7 +586,7 @@ export default function SecurityReviewPage() {
         </Card>
       ))}
       {runs.map((run) => (
-        <Card key={`run-${run.id}`}>
+        <Card key={`run-${run.id}`} data-testid="validation-run" data-run-status={run.status}>
           <CardHeader>
             <CardTitle className="text-base">{t("securityReview.run")} #{run.id} · {t("securityReview.revision", { id: run.revision_id })}</CardTitle>
             <CardDescription>{t(`securityReview.states.${run.status}`, { defaultValue: run.status })} · {run.created_at}</CardDescription>
@@ -596,7 +596,8 @@ export default function SecurityReviewPage() {
               {t("securityReview.runCounts", { passed: run.passed, failed: run.failed, unsupported: run.unsupported })}
             </p>
             {(run.case_results ?? []).map((result) => (
-              <p key={result.case} className={result.status === "passed" ? "text-emerald-500" : result.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
+              <p key={result.case} data-testid="validation-case" data-case={result.case} data-status={result.status}
+                className={result.status === "passed" ? "text-emerald-500" : result.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
                 {result.case} · {result.status}{result.detail ? ` · ${result.detail}` : ""}
               </p>
             ))}
@@ -604,7 +605,7 @@ export default function SecurityReviewPage() {
         </Card>
       ))}
       {handoffs.map((h) => (
-        <Card key={h.id}>
+        <Card key={h.id} data-testid="handoff-row" data-handoff-id={h.id} data-status={h.status}>
           <CardHeader>
             <CardTitle className="text-base">{t("securityReview.handoff")} #{h.id} · {t("securityReview.revision", { id: h.revision_id })}</CardTitle>
             <CardDescription>{t(`securityReview.states.${h.status}`)} · {h.created_at}</CardDescription>
@@ -612,13 +613,13 @@ export default function SecurityReviewPage() {
           {h.status === "evidence_open" && canWrite && (
             <CardContent className="flex flex-col gap-2">
               <Label htmlFor={`handoff-reason-${h.id}`}>{t("securityReview.closeReason")}</Label>
-              <Input id={`handoff-reason-${h.id}`} value={closeReasons[h.id] ?? ""} disabled={busy}
+              <Input id={`handoff-reason-${h.id}`} data-testid="handoff-reason" value={closeReasons[h.id] ?? ""} disabled={busy}
                 onChange={(event) => setCloseReasons((prev) => ({ ...prev, [h.id]: event.target.value }))} />
               <div className="flex gap-2">
-                <Button type="button" disabled={busy || !closeReasons[h.id]?.trim()} onClick={() => void closeEvidence(h.id, false)}>
+                <Button type="button" data-testid="close-evidence" disabled={busy || !closeReasons[h.id]?.trim()} onClick={() => void closeEvidence(h.id, false)}>
                   {t("securityReview.closeEvidence")}
                 </Button>
-                <Button type="button" variant="outline" disabled={busy || !closeReasons[h.id]?.trim()}
+                <Button type="button" variant="outline" data-testid="cancel-evidence" disabled={busy || !closeReasons[h.id]?.trim()}
                   onClick={() => void closeEvidence(h.id, true)}>{t("securityReview.cancelEvidence")}</Button>
               </div>
             </CardContent>

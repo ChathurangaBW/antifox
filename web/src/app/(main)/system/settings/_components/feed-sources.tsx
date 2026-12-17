@@ -224,36 +224,37 @@ export function FeedSources() {
         {canWrite && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="feed-name">{t("settings.feedSources.name")}</Label>
-            <Input id="feed-name" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
+            <Input id="feed-name" data-testid="feed-name" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
             <Label htmlFor="feed-uri">{t("settings.feedSources.uri")}</Label>
-            <Input id="feed-uri" type="url" value={uri} onChange={(e) => setUri(e.target.value)} disabled={busy} />
+            <Input id="feed-uri" data-testid="feed-uri" type="url" value={uri} onChange={(e) => setUri(e.target.value)} disabled={busy} />
             <Label htmlFor="feed-type">{t("settings.feedSources.type")}</Label>
             <Select value={sourceType} onValueChange={(v) => setSourceType(v as SecuritySource["source_type"])} disabled={busy}>
-              <SelectTrigger id="feed-type"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="feed-type" data-testid="feed-type"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="http">HTTP</SelectItem>
-                <SelectItem value="taxii">TAXII 2.1</SelectItem>
-                <SelectItem value="misp">MISP</SelectItem>
+                <SelectItem value="http" data-testid="feed-type-http">HTTP</SelectItem>
+                <SelectItem value="taxii" data-testid="feed-type-taxii">TAXII 2.1</SelectItem>
+                <SelectItem value="misp" data-testid="feed-type-misp">MISP</SelectItem>
               </SelectContent>
             </Select>
             {sourceType === "taxii" && (
               <>
                 <Label htmlFor="feed-collection">{t("settings.feedSources.collection")}</Label>
-                <Input id="feed-collection" value={collectionId} onChange={(e) => setCollectionId(e.target.value)} disabled={busy} placeholder={t("settings.feedSources.collectionHint")} />
+                <Input id="feed-collection" data-testid="feed-collection" value={collectionId} onChange={(e) => setCollectionId(e.target.value)} disabled={busy} placeholder={t("settings.feedSources.collectionHint")} />
               </>
             )}
             <Label htmlFor="feed-token">{t("settings.feedSources.token")}</Label>
-            <Input id="feed-token" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} disabled={busy} />
-            <Button type="button" disabled={busy || !name.trim() || !uri.trim() || (sourceType === "misp" && !token.trim())} onClick={() => void createSource()}>
+            <Input id="feed-token" data-testid="feed-token" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} disabled={busy} />
+            <Button type="button" data-testid="feed-add" disabled={busy || !name.trim() || !uri.trim() || (sourceType === "misp" && !token.trim())} onClick={() => void createSource()}>
               {t("settings.feedSources.add")}
             </Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void runDue()}>
+            <Button type="button" variant="outline" data-testid="feed-run-due" disabled={busy} onClick={() => void runDue()}>
               {t("settings.feedSources.runDue")}
             </Button>
           </div>
         )}
         {sources.map((source) => (
-          <div key={source.id} className="flex flex-col gap-2 border-t pt-3">
+          <div key={source.id} className="flex flex-col gap-2 border-t pt-3"
+            data-testid="feed-source-row" data-source-id={source.id} data-enabled={source.enabled} data-type={source.source_type}>
             <p className="text-sm font-medium">{source.name} · {source.source_type}</p>
             <p className="text-muted-foreground break-all text-xs">{source.source_uri}</p>
             <p className="text-muted-foreground text-xs">
@@ -278,11 +279,11 @@ export function FeedSources() {
                 </p>
                 {canWrite && (
                   <>
-                    <Button type="button" variant="outline" disabled={busy || source.auth_token_unreadable} onClick={() => void discover(source)}>
+                    <Button type="button" variant="outline" data-testid="feed-discover" disabled={busy || source.auth_token_unreadable} onClick={() => void discover(source)}>
                       {t("settings.feedSources.discover")}
                     </Button>
                     {(collections[source.id] ?? []).map((collection) => (
-                      <Button key={collection.id} type="button" variant="ghost" size="sm" disabled={busy || !collection.can_read}
+                      <Button key={collection.id} type="button" variant="ghost" size="sm" data-testid="feed-collection-option" data-collection-id={collection.id} disabled={busy || !collection.can_read}
                         onClick={() => void chooseCollection(source, collection.id)}>
                         {collection.title || collection.id} · {collection.id}
                       </Button>
@@ -293,15 +294,15 @@ export function FeedSources() {
             )}
             {canWrite && (
               <div className="flex gap-2">
-                <Input type="password" autoComplete="off" aria-label={t("settings.feedSources.replace")} placeholder={t("settings.feedSources.replace")}
+                <Input type="password" autoComplete="off" data-testid="feed-rotate-input" aria-label={t("settings.feedSources.replace")} placeholder={t("settings.feedSources.replace")}
                   value={rotation[source.id] ?? ""} onChange={(e) => setRotation((prev) => ({ ...prev, [source.id]: e.target.value }))} disabled={busy} />
-                <Button type="button" disabled={busy || !rotation[source.id]?.trim()} onClick={() => void replaceToken(source)}>
+                <Button type="button" data-testid="feed-rotate-save" disabled={busy || !rotation[source.id]?.trim()} onClick={() => void replaceToken(source)}>
                   {t("common.save")}
                 </Button>
-                <Button type="button" variant="outline" disabled={busy || source.auth_token_unreadable} onClick={() => void pullSource(source)}>
+                <Button type="button" variant="outline" data-testid="feed-pull" disabled={busy || source.auth_token_unreadable} onClick={() => void pullSource(source)}>
                   {t("settings.feedSources.pull")}
                 </Button>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => void toggleSource(source)}>
+                <Button type="button" variant="outline" data-testid="feed-toggle" disabled={busy} onClick={() => void toggleSource(source)}>
                   {source.enabled ? t("settings.feedSources.disable") : t("settings.feedSources.enable")}
                 </Button>
               </div>
@@ -309,29 +310,36 @@ export function FeedSources() {
           </div>
         ))}
         {decisions.map((row) => (
-          <div key={row.id} className="flex flex-col gap-2 border-t pt-3">
+          <div key={row.id} className="flex flex-col gap-2 border-t pt-3"
+            data-testid="feed-decision-row" data-decision-id={row.id} data-kind={row.kind}
+            data-verdict={row.verdict} data-subject={row.subject}>
             <p className="text-sm">{row.subject} · {row.kind} · {row.verdict}
               {row.kind === "import" && row.indicator_count > 0 && " · " + t("settings.feedSources.indicators", { count: row.indicator_count })}
             </p>
             {row.kind === "import" && row.indicator_count > 0 && (
               <div className="flex flex-col gap-1">
-                <Button type="button" size="sm" variant="ghost" className="self-start" disabled={busy}
+                <Button type="button" size="sm" variant="ghost" className="self-start" data-testid="show-indicators" disabled={busy}
                   onClick={() => void showIndicators(row)}>
                   {t("settings.feedSources.showIndicators")}
                 </Button>
-                {(indicators[row.id] ?? []).map((indicator) => (
-                  <div key={indicator.id} className="flex flex-wrap items-center gap-2">
-                    <p className="text-muted-foreground break-all font-mono text-xs">
-                      {indicator.kind} · {indicator.value}
-                    </p>
-                    <Input className="h-7 w-48 text-xs" value={tagDrafts[indicator.id] ?? ""} disabled={busy}
-                      onChange={(event) => setTagDrafts((prev) => ({ ...prev, [indicator.id]: event.target.value }))} />
-                    <Button type="button" size="sm" variant="ghost" disabled={busy}
-                      onClick={() => void saveTags(indicator)}>
-                      {t("common.save")}
-                    </Button>
+                {(indicators[row.id] ?? []).length > 0 && (
+                  <div className="flex flex-col gap-1" data-testid="feed-indicators">
+                    {(indicators[row.id] ?? []).map((indicator) => (
+                      <div key={indicator.id} className="flex flex-wrap items-center gap-2"
+                        data-testid="indicator-row" data-indicator-id={indicator.id} data-tags={indicator.tags.join(",")}>
+                        <p className="text-muted-foreground break-all font-mono text-xs">
+                          {indicator.kind} · {indicator.value}
+                        </p>
+                        <Input className="h-7 w-48 text-xs" data-testid="indicator-tags-input" value={tagDrafts[indicator.id] ?? ""} disabled={busy}
+                          onChange={(event) => setTagDrafts((prev) => ({ ...prev, [indicator.id]: event.target.value }))} />
+                        <Button type="button" size="sm" variant="ghost" data-testid="indicator-tags-save" disabled={busy}
+                          onClick={() => void saveTags(indicator)}>
+                          {t("common.save")}
+                        </Button>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             )}
             {canWrite && (row.kind === "import" || row.kind === "verdict") &&
@@ -339,16 +347,16 @@ export function FeedSources() {
               <div className="flex gap-2">
                 {row.verdict !== "rolled_back" && (
                   <>
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => void verdict(row.id, "allow")}>{t("settings.feedSources.allow")}</Button>
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => void verdict(row.id, "deny")}>{t("settings.feedSources.deny")}</Button>
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => void verdict(row.id, "promote")}>{t("settings.feedSources.promote")}</Button>
+                    <Button type="button" variant="outline" data-testid="verdict-allow" disabled={busy} onClick={() => void verdict(row.id, "allow")}>{t("settings.feedSources.allow")}</Button>
+                    <Button type="button" variant="outline" data-testid="verdict-deny" disabled={busy} onClick={() => void verdict(row.id, "deny")}>{t("settings.feedSources.deny")}</Button>
+                    <Button type="button" variant="outline" data-testid="verdict-promote" disabled={busy} onClick={() => void verdict(row.id, "promote")}>{t("settings.feedSources.promote")}</Button>
                   </>
                 )}
                 {row.kind === "verdict" && (
-                  <Button type="button" variant="outline" disabled={busy} onClick={() => void rollback(row.id)}>{t("settings.feedSources.rollback")}</Button>
+                  <Button type="button" variant="outline" data-testid="verdict-rollback" disabled={busy} onClick={() => void rollback(row.id)}>{t("settings.feedSources.rollback")}</Button>
                 )}
                 <label className="flex items-center gap-1 text-xs">
-                  <input type="checkbox" checked={overrideTags} onChange={(event) => setOverrideTags(event.target.checked)} />
+                  <input type="checkbox" data-testid="verdict-override" checked={overrideTags} onChange={(event) => setOverrideTags(event.target.checked)} />
                   {t("settings.feedSources.overrideTags")}
                 </label>
               </div>
