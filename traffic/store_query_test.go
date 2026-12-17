@@ -1,9 +1,13 @@
 package traffic
 
 import (
+	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
+
+	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
 // fixtureStore opens a real traffic store and inserts exchanges with matching
@@ -199,5 +203,55 @@ func TestStoreExposesRuntimeHandles(t *testing.T) {
 	}
 	if got := tr.ProxyAddr(); got != "http://127.0.0.1:0" {
 		t.Fatalf("proxy address: %q", got)
+	}
+}
+
+func TestRequestBodySearchUsesTrigramIndex(t *testing.T) {
+	tr := fixtureStore(t)
+	if !tr.ftsOK {
+		t.Skip("sqlite build has no FTS5 trigram support")
+	}
+	if _, err := tr.db.Exec(`INSERT INTO bodies(id, req, resp) VALUES('a1', 'contains a needle here', ''), ('b1', 'ordinary beta request', '')`); err != nil {
+		t.Fatal(err)
+	}
+	rows, total, err := tr.Page("", "", "", TrafficFilter{Body: "needle"}, 0, 10)
+	if err != nil || total != 1 || len(rows) != 1 || rows[0].ID != "a1" {
+		t.Fatalf("body search: %v %d %v", ids(rows), total, err)
+	}
+	// Shorter than the trigram minimum: the body condition is not applied.
+	if _, total, err := tr.Page("", "", "", TrafficFilter{Body: "ne"}, 0, 10); err != nil || total != 3 {
+		t.Fatalf("short keyword must not filter: %d %v", total, err)
+	}
+	snippets := tr.BodyMatchSnippets([]string{"a1"}, "needle")
+	if snippet, ok := snippets["a1"]; !ok || snippet == "" {
+		t.Fatalf("expected a highlighted snippet, got %v", snippets)
+	}
+	if len(tr.BodyMatchSnippets(nil, "needle")) != 0 {
+		t.Fatal("empty id set must return no snippets")
+	}
+}
+
+func TestRequestErrorOnlyFlagsProxyCausedFailures(t *testing.T) {
+	tr := fixtureStore(t)
+	s := &sink{t: tr}
+	flow := func(raw string) *mproxy.Flow {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &mproxy.Flow{Request: &mproxy.Request{Method: "GET", URL: u}}
+	}
+	s.RequestError(flow("https://fixture.test/x"), errors.New("connection refused"))
+	if _, ok := tr.pass.Load("fixture.test"); ok {
+		t.Fatal("a target-side failure must not enable passthrough")
+	}
+	s.RequestError(flow("https://fixture.test/x"), errors.New("malformed HTTP response"))
+	if _, ok := tr.pass.Load("fixture.test"); !ok {
+		t.Fatal("a proxy-caused failure must enable passthrough")
+	}
+	s.RequestError(nil, errors.New("protocol error"))
+	s.RequestError(flow("https://fixture.test/y"), nil)
+	if _, ok := tr.pass.Load(""); ok {
+		t.Fatal("an empty host must not be stored")
 	}
 }
