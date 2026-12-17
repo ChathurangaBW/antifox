@@ -11,7 +11,10 @@ const { splitSearchSnippet } = await import(`data:text/javascript;base64,${Buffe
 function previousParser(text) {
   const parts = [];
   let last = 0;
-  for (const match of text.matchAll(/\x01([^\x02]*)\x02/g)) {
+  const start = String.fromCharCode(1);
+  const end = String.fromCharCode(2);
+  const pattern = new RegExp(`${start}([^${end}]*)${end}`, "g");
+  for (const match of text.matchAll(pattern)) {
     if (match.index > last) parts.push({ text: text.slice(last, match.index), highlighted: false });
     parts.push({ text: match[1], highlighted: true });
     last = match.index + match[0].length;
