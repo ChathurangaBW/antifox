@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,7 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := s.Handler()
+	var observed []snapshotContract
 	call := func(method, path, body string, authenticated bool) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -45,6 +47,10 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		t.Logf("%s %s authenticated=%t status=%d", method, path, authenticated, rec.Code)
+		observed = append(observed, snapshotContract{
+			Method: method, Path: normalizeContractPath(path), Status: rec.Code,
+			Schema: jsonShape(rec.Body.Bytes()),
+		})
 		return rec
 	}
 	for _, path := range []string{"/api/settings", "/api/intercept/rules", "/api/intercept/pending", "/api/intercept/tool-config"} {
@@ -151,7 +157,7 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer call("PUT", "/api/intercept/tool-config", string(restoreTools), true)
+	restoreToolConfig := func() { call("PUT", "/api/intercept/tool-config", string(restoreTools), true) }
 	if object(call("PUT", "/api/intercept/tool-config", `{"enabled_tools":["http-parity-inert"]}`, true))["ok"] != true {
 		t.Fatal("tool-config response missing ok")
 	}
@@ -273,5 +279,110 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		if entry.(map[string]any)["id"] == id {
 			t.Fatal("deleted rule remains in list")
 		}
+	}
+	restoreToolConfig()
+	writeContractSnapshot(t, observed)
+}
+
+// snapshotContract mirrors the signed version-diff snapshot schema. It is
+// declared locally so the identical test file also compiles on dc8acd3.
+type snapshotContract struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	Status int    `json:"status"`
+	Schema string `json:"schema"`
+}
+
+// normalizeContractPath drops query strings and replaces numeric ids so both
+// builds describe the same route.
+func normalizeContractPath(path string) string {
+	path = strings.SplitN(path, "?", 2)[0]
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		if part == "" {
+			continue
+		}
+		numeric := true
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				numeric = false
+				break
+			}
+		}
+		if numeric {
+			parts[i] = "{id}"
+		}
+	}
+	return strings.Join(parts, "/")
+}
+
+// jsonShape is a deterministic one-level-deep type signature. Key sets are
+// sorted so additive fields are visible as schema changes.
+func jsonShape(raw []byte) string {
+	var value any
+	if len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
+		return "invalid"
+	}
+	return shapeOf(value)
+}
+
+func shapeOf(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return "null"
+	case bool:
+		return "bool"
+	case float64:
+		return "number"
+	case string:
+		return "string"
+	case []any:
+		if len(v) == 0 {
+			return "array"
+		}
+		return "array[" + shapeOf(v[0]) + "]"
+	case map[string]any:
+		keys := make([]string, 0, len(v))
+		for key := range v {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		parts := make([]string, 0, len(keys))
+		for _, key := range keys {
+			parts = append(parts, key+":"+shapeOf(v[key]))
+		}
+		return "object{" + strings.Join(parts, ",") + "}"
+	default:
+		return "unknown"
+	}
+}
+
+func writeContractSnapshot(t *testing.T, observed []snapshotContract) {
+	t.Helper()
+	target := os.Getenv("ANTIFOX_HTTP_SNAPSHOT")
+	if target == "" {
+		return
+	}
+	index := map[string]int{}
+	unique := make([]snapshotContract, 0, len(observed))
+	for _, contract := range observed {
+		key := contract.Method + " " + contract.Path
+		if position, ok := index[key]; ok {
+			unique[position] = contract
+			continue
+		}
+		index[key] = len(unique)
+		unique = append(unique, contract)
+	}
+	version := os.Getenv("ANTIFOX_HTTP_SNAPSHOT_VERSION")
+	if version == "" {
+		version = "unknown"
+	}
+	raw, err := json.MarshalIndent(map[string]any{"version": version, "contracts": unique}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, raw, 0600); err != nil {
+		t.Fatal(err)
 	}
 }

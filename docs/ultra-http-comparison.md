@@ -146,3 +146,34 @@ current:          PASS; ok antifox/server 1.477s
 Raw local evidence: `/tmp/opencode/http-contracts.kpodc7` (baseline),
 `/tmp/opencode/http-contracts.8lrsZ9` (current). This is broader contract
 coverage, still not full runtime parity across every route, role and mutation.
+
+## Signed version-diff gate
+
+Running the shared fixture with `ANTIFOX_HTTP_SNAPSHOT=<file>` (and optional
+`ANTIFOX_HTTP_SNAPSHOT_VERSION`) writes a normalized contract snapshot:
+numeric path ids become `{id}`, query strings are dropped, each response gets a
+deterministic one-level JSON shape, and repeated routes keep their last
+observation. The same file runs on both trees.
+
+`cmd/versiondiff` strictly parses both snapshots (bounded, unique routes,
+unknown/duplicate keys rejected), can verify detached ECDSA signatures over the
+inputs, compares them, signs the report, and exits nonzero on regressions
+(removed contract or changed status). `-strict` also fails on schema changes.
+
+Fixture run with a throwaway P-256 key:
+
+```text
+openssl dgst -sha256 -sign key.pem -out baseline.sig baseline.json
+openssl dgst -sha256 -sign key.pem -out current.sig  current.json
+go run ./cmd/versiondiff -baseline baseline.json -baseline-sig baseline.sig \
+  -current current.json -current-sig current.sig -verify-key pub.pem \
+  -report report.json -sign-key key.pem
+baseline=22 current=22 changes=1 regressions=0
+openssl dgst -sha256 -verify pub.pem -signature report.json.sig report.json
+Verified OK
+schema GET /api/settings 200 -> 200
+```
+
+The single schema change is the additive settings fields; there was no removed
+contract or status regression. This covers the selected contracts emitted by the
+comparison fixture, not the entire API.
