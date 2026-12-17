@@ -112,6 +112,24 @@ func TestSecuritySourceCredentialLifecycleAndAuthorization(t *testing.T) {
 	if got, err := wrong.SourceAuthToken(source.ID); err == nil || got != "" {
 		t.Fatal("wrong per-instance key yielded a usable feed token")
 	}
+	wrongList := httptest.NewRecorder()
+	(&Server{m: wrong}).securityListSources(wrongList,
+		httptest.NewRequest(http.MethodGet, path, nil))
+	if wrongList.Code != http.StatusOK {
+		t.Fatalf("wrong-key source metadata unavailable: %d", wrongList.Code)
+	}
+	var wrongPayload struct {
+		Sources []db.SecuritySource `json:"sources"`
+	}
+	if err := json.Unmarshal(wrongList.Body.Bytes(), &wrongPayload); err != nil {
+		t.Fatal(err)
+	}
+	if len(wrongPayload.Sources) != 1 || !wrongPayload.Sources[0].AuthTokenSet ||
+		!wrongPayload.Sources[0].AuthTokenUnreadable || wrongPayload.Sources[0].Enabled ||
+		strings.Contains(wrongList.Body.String(), stored) ||
+		strings.Contains(wrongList.Body.String(), "synthetic-feed-key") {
+		t.Fatalf("unreadable feed credential status leaked or concealed: %s", wrongList.Body.String())
+	}
 	rotation := fmt.Sprintf("%s/%d/credential", path, source.ID)
 	if rec := send(http.MethodPut, rotation, viewerToken, `{"auth_token":"not-allowed"}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("viewer rotated credential: %d", rec.Code)
@@ -145,6 +163,10 @@ func TestSecuritySourceCredentialLifecycleAndAuthorization(t *testing.T) {
 	}
 	if got, err := m.SourceAuthToken(source.ID); err != nil || got != "synthetic-rotated-key" {
 		t.Fatalf("rotation not effective: %v", err)
+	}
+	if rec := send(http.MethodGet, path, adminToken, ""); rec.Code != http.StatusOK ||
+		strings.Contains(rec.Body.String(), `"auth_token_unreadable":true`) {
+		t.Fatalf("readable feed reported recovery after rotation: %d %s", rec.Code, rec.Body.String())
 	}
 	var auditCount int
 	if err := m.pg.QueryRow(`SELECT count(*) FROM public.audit_logs

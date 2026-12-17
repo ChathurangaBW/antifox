@@ -22,7 +22,7 @@ bulk-merge.
 | 2 | Scheduled feed pulls and cursors | `security/intel/fetch.go`, `db/security_intel.go` | No feed scheduler/cursors |
 | 3 | MISP intake and TAXII discovery | `security/intel/misp.go`, `server/security_intel.go` | No intake/discovery endpoints |
 | 4 | Indicator tags affect verdicts | `guard/risk_intel_test.go`, `db/security_intel.go` | No intelligence verdict wiring |
-| 5 | Encrypted feed/search credentials | `security/secretbox/`, `security/intel/` | Search sealed; inactive feed registry token lifecycle tested, active feed integration missing |
+| 5 | Encrypted feed/search credentials | `security/secretbox/`, `security/intel/` | Search sealed; inactive feed recovery browser E2E passed; active feed integration missing |
 | 8 | IOC normalization | `db/security_intel.go`, `security/intel/` | No normalized indicator store |
 | 9 | Runtime risk guard | `guard/guard.go`, `guard/risk.go` | No runtime guard |
 | 10 | Target-artifact execution approval | `security/policy/assess.go`, `guard/` | No artifact approval transition |

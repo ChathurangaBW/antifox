@@ -477,6 +477,7 @@ export interface SecuritySource {
   source_uri: string;
   enabled: boolean;
   auth_token_set: boolean;
+  auth_token_unreadable: boolean;
 }
 
 export interface SecurityChangeBody {

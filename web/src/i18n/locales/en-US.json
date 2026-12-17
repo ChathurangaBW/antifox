@@ -1261,6 +1261,8 @@
       "type": "Source type",
       "token": "Credential (write-only; required for MISP)",
       "tokenSet": "Credential saved",
+      "tokenUnreadable": "Saved credential cannot be decrypted",
+      "recoveryHint": "Restore this instance's original secret.key or replace the credential. The source stays inactive.",
       "tokenMissing": "No credential",
       "inactive": "Inactive: no puller configured",
       "replace": "Replace saved credential",

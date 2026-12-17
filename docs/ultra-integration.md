@@ -17,7 +17,7 @@ and documentation are reviewed rather than blindly imported.
 | 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | Not started |
 | 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | Not started |
 | 4 | Indicator tags affect verdicts | Intelligence store and `guard/` | Not started |
-| 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. An optional, disabled-only feed registry stores HTTP/TAXII/MISP tokens with the same per-instance key; list/get responses expose only `auth_token_set`. No active feed puller, schedule, complete reference source model or browser E2E qualification exists. |
+| 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. The optional disabled-only feed registry stores HTTP/TAXII/MISP tokens with the same key; source-list responses expose only `auth_token_set` and `auth_token_unreadable`. A disposable-PostgreSQL Playwright E2E proves wrong-key warnings, recovery and failed-agent-preflight retry through the actual settings UI. No active feed puller, schedule, complete reference source model or live rollout qualification exists. |
 | 6 | Sigma/YARA/Suricata intake | New parser-only quarantine path | Not started |
 | 7 | STIX 2.1 intake | New object-level quarantine path | Not started |
 | 8 | IOC normalization | New intelligence store | Not started |
@@ -156,7 +156,16 @@ and documentation are reviewed rather than blindly imported.
   and token rotation now commit together with verified-actor audit rows
   containing only source/actor IDs: an injected audit-write failure rolls
   back the token update. This is a focused #20 audit path, not full audit
-  coverage. Frontend typecheck/i18n checks pass; browser UI E2E remains open.
+  coverage. The source list now checks decryption per instance and reports
+  `auth_token_unreadable` without exposing the stored token; the disabled
+  settings card offers write-only replacement and key-restore guidance.
+  `TestDisposableBrowserSearchAndFeedCredentialRecovery` (opt-in
+  `browserintegration`, static export, local Chromium, disposable PostgreSQL)
+  exercises actual GET/PUT handlers in the browser: unreadable search/feed
+  warnings, successful repair without automatic re-enable, explicit re-enable,
+  feed rotation without activation, failed active-agent-provider preflight
+  preserving ciphertext and form input, and successful retry after fixing the
+  provider. It passed with `-race`; it sends no search or feed traffic.
 - Do **not** treat registering a source as intelligence ingestion: no puller,
   quarantine, scheduling, verdict or approval transition is wired yet. The
   pinned reference source has more metadata and formats; this work is only

@@ -24,6 +24,12 @@ func (s *Server) securityListSources(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "security sources unavailable")
 		return
 	}
+	for i := range sources {
+		if sources[i].AuthTokenSet {
+			_, err := s.m.SourceAuthToken(sources[i].ID)
+			sources[i].AuthTokenUnreadable = err != nil
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"sources": sources})
 }
 

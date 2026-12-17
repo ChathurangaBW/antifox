@@ -18,6 +18,8 @@ type SecuritySource struct {
 	SourceURI    string `json:"source_uri"`
 	Enabled      bool   `json:"enabled"`
 	AuthTokenSet bool   `json:"auth_token_set"`
+	// Computed by the API at read time; never persisted or returned as a token.
+	AuthTokenUnreadable bool `json:"auth_token_unreadable"`
 }
 
 var ErrSecuritySourceNotFound = errors.New("security source not found")

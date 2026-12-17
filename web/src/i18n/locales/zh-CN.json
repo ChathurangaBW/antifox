@@ -1261,6 +1261,8 @@
       "type": "来源类型",
       "token": "凭证（仅供写入；MISP 必填）",
       "tokenSet": "已保存凭证",
+      "tokenUnreadable": "无法解密已保存的凭证",
+      "recoveryHint": "请还原此实例原来的 secret.key 或替换凭证。来源仍未启用。",
       "tokenMissing": "无凭证",
       "inactive": "未启用：尚未配置拉取服务",
       "replace": "替换已保存凭证",

@@ -98,9 +98,13 @@ export function FeedSources() {
             <p className="text-sm font-medium">{source.name} · {source.source_type}</p>
             <p className="text-muted-foreground break-all text-xs">{source.source_uri}</p>
             <p className="text-muted-foreground text-xs">
-              {source.auth_token_set ? t("settings.feedSources.tokenSet") : t("settings.feedSources.tokenMissing")}
+              {source.auth_token_unreadable ? t("settings.feedSources.tokenUnreadable") :
+                source.auth_token_set ? t("settings.feedSources.tokenSet") : t("settings.feedSources.tokenMissing")}
               {" · "}{t("settings.feedSources.inactive")}
             </p>
+            {source.auth_token_unreadable && (
+              <p role="alert" className="text-xs text-amber-500">{t("settings.feedSources.recoveryHint")}</p>
+            )}
             {canWrite && (
               <div className="flex gap-2">
                 <Input type="password" autoComplete="off" aria-label={t("settings.feedSources.replace")} placeholder={t("settings.feedSources.replace")}

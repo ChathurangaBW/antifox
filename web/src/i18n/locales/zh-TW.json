@@ -1261,6 +1261,8 @@
       "type": "來源類型",
       "token": "憑證（僅供寫入；MISP 必填）",
       "tokenSet": "已儲存憑證",
+      "tokenUnreadable": "無法解密已儲存的憑證",
+      "recoveryHint": "請還原此執行個體原本的 secret.key 或替換憑證。來源仍未啟用。",
       "tokenMissing": "無憑證",
       "inactive": "未啟用：尚未設定擷取服務",
       "replace": "替換已儲存憑證",
