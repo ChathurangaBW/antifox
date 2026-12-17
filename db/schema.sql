@@ -257,11 +257,13 @@ CREATE TABLE IF NOT EXISTS security_intel_indicators (
     kind TEXT NOT NULL CHECK (kind IN ('ipv4','ipv6','domain','url','email','md5','sha1','sha256')),
     value TEXT NOT NULL CHECK (char_length(value) BETWEEN 1 AND 2048),
     fingerprint TEXT NOT NULL,
+    tags TEXT[] NOT NULL DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (source_id, kind, fingerprint)
 );
 CREATE INDEX IF NOT EXISTS idx_security_intel_indicators_import
     ON security_intel_indicators(import_id);
+ALTER TABLE security_intel_indicators ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
 
 -- Signature-verified policy bundles awaiting human review. Status never means
 -- active: no row here installs a policy or enables a tool.

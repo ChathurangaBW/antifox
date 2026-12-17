@@ -1345,7 +1345,8 @@
       "allow": "Allow",
       "deny": "Deny",
       "promote": "Promote",
-      "rollback": "Roll back verdict"
+      "rollback": "Roll back verdict",
+      "overrideTags": "Override tag conflict"
     },
     "policyBundles": {
       "title": "Signed policy bundles",

@@ -138,10 +138,12 @@ export const api = {
     get<{ decisions: SecurityIntelDecision[] }>("/v1/security/intel/decisions").then((r) => arr(r.decisions)),
   securityIntelIndicators: (importId: number) =>
     get<{ indicators: SecurityIntelIndicator[]; total: number }>(`/v1/security/intel/indicators?import_id=${importId}`),
+  securitySetIndicatorTags: (id: number, tags: string[]) =>
+    put<SecurityIntelIndicator>(`/v1/security/intel/indicators/${id}/tags`, { tags }),
   securityImportIntel: (sourceId: number, subject: string) =>
     post<SecurityIntelDecision>("/v1/security/intel/imports", { source_id: sourceId, subject }),
-  securityIntelVerdict: (id: number, verdict: "allow" | "deny" | "promote") =>
-    post<SecurityIntelDecision>(`/v1/security/intel/decisions/${id}/verdict`, { verdict }),
+  securityIntelVerdict: (id: number, verdict: "allow" | "deny" | "promote", override = false) =>
+    post<SecurityIntelDecision>(`/v1/security/intel/decisions/${id}/verdict`, { verdict, override }),
   securityIntelRollback: (id: number) =>
     post<SecurityIntelDecision>(`/v1/security/intel/decisions/${id}/rollback`),
   securityPolicyBundles: () =>

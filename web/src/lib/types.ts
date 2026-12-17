@@ -574,6 +574,7 @@ export interface SecurityIntelIndicator {
   import_id: number;
   kind: string;
   value: string;
+  tags: string[];
   created_at: string;
 }
 

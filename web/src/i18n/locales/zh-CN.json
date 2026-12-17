@@ -1345,7 +1345,8 @@
       "allow": "允许",
       "deny": "拒绝",
       "promote": "晋升",
-      "rollback": "回滚判定"
+      "rollback": "回滚判定",
+      "overrideTags": "覆盖标签冲突"
     },
     "policyBundles": {
       "title": "已签名政策包",

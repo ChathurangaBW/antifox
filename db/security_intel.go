@@ -93,7 +93,7 @@ func (d *DB) ImportSecurityIntelIndicators(sourceID int64, subject, actorID, act
 		return nil, err
 	}
 	dec.IndicatorCount = inserted
-	if err := auditIntelDecision(tx, actorName, "intel_imported", dec, inserted); err != nil {
+	if err := auditIntelDecision(tx, actorName, "intel_imported", dec, inserted, false); err != nil {
 		return nil, err
 	}
 	return dec, tx.Commit()
@@ -132,18 +132,21 @@ func insertIntelIndicators(tx *sql.Tx, sourceID, importID int64, indicators []In
 	return int(n), err
 }
 
-func (d *DB) RecordSecurityIntelVerdict(priorID int64, verdict, actorID, actorName string) (*SecurityIntelDecision, error) {
+// ErrSecurityIntelTagConflict reports a verdict that contradicts operator tags.
+var ErrSecurityIntelTagConflict = errors.New("verdict conflicts with indicator tags")
+
+func (d *DB) RecordSecurityIntelVerdict(priorID int64, verdict, actorID, actorName string, override bool) (*SecurityIntelDecision, error) {
 	if verdict != "allow" && verdict != "deny" && verdict != "promote" {
 		return nil, ErrSecurityIntelState
 	}
-	return d.appendIntelDecision(priorID, "verdict", verdict, actorID, actorName, "intel_verdict")
+	return d.appendIntelDecision(priorID, "verdict", verdict, actorID, actorName, "intel_verdict", override)
 }
 
 func (d *DB) RollbackSecurityIntel(priorID int64, actorID, actorName string) (*SecurityIntelDecision, error) {
-	return d.appendIntelDecision(priorID, "rollback", "rolled_back", actorID, actorName, "intel_rolled_back")
+	return d.appendIntelDecision(priorID, "rollback", "rolled_back", actorID, actorName, "intel_rolled_back", false)
 }
 
-func (d *DB) appendIntelDecision(priorID int64, kind, verdict, actorID, actorName, action string) (*SecurityIntelDecision, error) {
+func (d *DB) appendIntelDecision(priorID int64, kind, verdict, actorID, actorName, action string, override bool) (*SecurityIntelDecision, error) {
 	if priorID <= 0 || actorID == "" || actorName == "" {
 		return nil, ErrSecurityIntelState
 	}
@@ -181,24 +184,79 @@ func (d *DB) appendIntelDecision(priorID int64, kind, verdict, actorID, actorNam
 	if latest != priorID {
 		return nil, ErrSecurityIntelState
 	}
+	if kind == "verdict" && verdict != "promote" {
+		root, err := intelImportRoot(tx, priorID)
+		if err != nil {
+			return nil, err
+		}
+		conflicts, err := intelConflictingTags(tx, root, verdict)
+		if err != nil {
+			return nil, err
+		}
+		if len(conflicts) > 0 && !override {
+			return nil, fmt.Errorf("%w: %s", ErrSecurityIntelTagConflict, strings.Join(conflicts, ","))
+		}
+	}
 	dec, err := scanIntelDecision(tx.QueryRow(`INSERT INTO security_intel_decisions
 		(source_id,kind,subject,verdict,prior_id,actor_id) VALUES ($1,$2,$3,$4,$5,$6)
 		RETURNING `+intelDecisionCols, prior.SourceID, kind, prior.Subject, verdict, priorID, actorID))
 	if err != nil {
 		return nil, err
 	}
-	if err := auditIntelDecision(tx, actorName, action, dec, 0); err != nil {
+	if err := auditIntelDecision(tx, actorName, action, dec, 0, override); err != nil {
 		return nil, err
 	}
 	return dec, tx.Commit()
 }
 
-func auditIntelDecision(tx *sql.Tx, actorName, action string, dec *SecurityIntelDecision, indicatorCount int) error {
+// intelImportRoot walks a decision's predecessor chain to its import record.
+func intelImportRoot(tx *sql.Tx, decisionID int64) (int64, error) {
+	current := decisionID
+	for i := 0; i < 100; i++ {
+		var kind string
+		var prior *int64
+		if err := tx.QueryRow(`SELECT kind,prior_id FROM security_intel_decisions WHERE id=$1`,
+			current).Scan(&kind, &prior); err != nil {
+			return 0, ErrSecurityIntelState
+		}
+		if kind == "import" {
+			return current, nil
+		}
+		if prior == nil {
+			return 0, ErrSecurityIntelState
+		}
+		current = *prior
+	}
+	return 0, ErrSecurityIntelState
+}
+
+// intelConflictingTags returns tags that contradict the requested verdict.
+func intelConflictingTags(tx *sql.Tx, importID int64, verdict string) ([]string, error) {
+	rows, err := tx.Query(`SELECT DISTINCT tag FROM security_intel_indicators, unnest(tags) AS tag
+		WHERE import_id=$1 ORDER BY tag`, importID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var conflicts []string
+	for rows.Next() {
+		var tag string
+		if err := rows.Scan(&tag); err != nil {
+			return nil, err
+		}
+		if (verdict == "allow" && tag == "malicious") || (verdict == "deny" && tag == "benign") {
+			conflicts = append(conflicts, tag)
+		}
+	}
+	return conflicts, rows.Err()
+}
+
+func auditIntelDecision(tx *sql.Tx, actorName, action string, dec *SecurityIntelDecision, indicatorCount int, override bool) error {
 	_, err := tx.Exec(`INSERT INTO audit_logs(actor,category,action,result,message,detail)
 		VALUES ($1,'security',$2,'success','intelligence decision recorded',
 		jsonb_build_object('decision_id',$3::bigint,'kind',$4::text,'verdict',$5::text,
-			'subject',$6::text,'actor_id',$7::text,'indicator_count',$8::int))`,
-		actorName, action, dec.ID, dec.Kind, dec.Verdict, dec.Subject, dec.ActorID, indicatorCount)
+			'subject',$6::text,'actor_id',$7::text,'indicator_count',$8::int,'tag_override',$9::bool))`,
+		actorName, action, dec.ID, dec.Kind, dec.Verdict, dec.Subject, dec.ActorID, indicatorCount, override)
 	return err
 }
 
@@ -229,7 +287,18 @@ type SecurityIntelIndicator struct {
 	ImportID  int64     `json:"import_id"`
 	Kind      string    `json:"kind"`
 	Value     string    `json:"value"`
+	Tags      []string  `json:"tags"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+func splitTags(raw string) []string {
+	out := []string{}
+	for _, tag := range strings.Split(raw, ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			out = append(out, tag)
+		}
+	}
+	return out
 }
 
 // ListSecurityIntelIndicators returns review values filtered by source and/or
@@ -256,7 +325,7 @@ func (d *DB) ListSecurityIntelIndicators(sourceID, importID int64, limit, offset
 		return nil, 0, err
 	}
 	args = append(args, limit, offset)
-	rows, err := d.Query(`SELECT id,source_id,import_id,kind,value,created_at
+	rows, err := d.Query(`SELECT id,source_id,import_id,kind,value,COALESCE(array_to_string(tags, ','),''),created_at
 		FROM security_intel_indicators `+where+fmt.Sprintf(` ORDER BY id DESC LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
 	if err != nil {
 		return nil, 0, err
@@ -265,10 +334,78 @@ func (d *DB) ListSecurityIntelIndicators(sourceID, importID int64, limit, offset
 	out := []*SecurityIntelIndicator{}
 	for rows.Next() {
 		var ind SecurityIntelIndicator
-		if err := rows.Scan(&ind.ID, &ind.SourceID, &ind.ImportID, &ind.Kind, &ind.Value, &ind.CreatedAt); err != nil {
+		var tags string
+		if err := rows.Scan(&ind.ID, &ind.SourceID, &ind.ImportID, &ind.Kind, &ind.Value, &tags, &ind.CreatedAt); err != nil {
 			return nil, 0, err
 		}
+		ind.Tags = splitTags(tags)
 		out = append(out, &ind)
 	}
 	return out, total, rows.Err()
+}
+
+// SetSecurityIntelIndicatorTags replaces operator tags on one indicator and
+// records the change atomically. Tags are review metadata, never detections.
+func (d *DB) SetSecurityIntelIndicatorTags(id int64, tags []string, actorID, actorName string) (*SecurityIntelIndicator, error) {
+	if id <= 0 || actorID == "" || actorName == "" {
+		return nil, ErrSecurityIntelState
+	}
+	normalized, err := normalizeIndicatorTags(tags)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := d.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var ind SecurityIntelIndicator
+	var stored string
+	err = tx.QueryRow(`UPDATE security_intel_indicators SET tags=$2 WHERE id=$1
+		RETURNING id,source_id,import_id,kind,value,COALESCE(array_to_string(tags, ','),''),created_at`,
+		id, normalized).Scan(&ind.ID, &ind.SourceID, &ind.ImportID, &ind.Kind, &ind.Value, &stored, &ind.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrSecurityIntelState
+	}
+	if err != nil {
+		return nil, err
+	}
+	ind.Tags = splitTags(stored)
+	if err := insertAuditTx(tx, AuditEntry{
+		Actor: actorName, Category: "security", Action: "intel_indicator_tagged",
+		Message: "indicator review tags changed",
+		Detail: map[string]any{"indicator_id": ind.ID, "import_id": ind.ImportID,
+			"tags": ind.Tags, "actor_id": actorID},
+	}); err != nil {
+		return nil, err
+	}
+	return &ind, tx.Commit()
+}
+
+// normalizeIndicatorTags lowercases, deduplicates and bounds review tags.
+func normalizeIndicatorTags(tags []string) ([]string, error) {
+	if len(tags) > 16 {
+		return nil, ErrSecurityIntelState
+	}
+	out := []string{}
+	seen := map[string]bool{}
+	for _, raw := range tags {
+		tag := strings.ToLower(strings.TrimSpace(raw))
+		if tag == "" {
+			continue
+		}
+		if len(tag) > 64 {
+			return nil, ErrSecurityIntelState
+		}
+		for _, r := range tag {
+			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '_' {
+				return nil, ErrSecurityIntelState
+			}
+		}
+		if !seen[tag] {
+			seen[tag] = true
+			out = append(out, tag)
+		}
+	}
+	return out, nil
 }

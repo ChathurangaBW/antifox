@@ -70,6 +70,34 @@ func (s *Server) securityListIntelIndicators(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, map[string]any{"indicators": rows, "total": total})
 }
 
+// securitySetIndicatorTags replaces review tags on a quarantined indicator.
+func (s *Server) securitySetIndicatorTags(w http.ResponseWriter, r *http.Request) {
+	actor := CurrentAccess(r)
+	if actor == nil {
+		writeErr(w, http.StatusForbidden, "verified operator required")
+		return
+	}
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid indicator id")
+		return
+	}
+	var in struct {
+		Tags []string `json:"tags"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if err := decode(r, &in); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid tags")
+		return
+	}
+	indicator, err := s.m.pg.SetSecurityIntelIndicatorTags(id, in.Tags, actor.User.ID, actor.User.Username)
+	if err != nil {
+		writeErr(w, http.StatusConflict, "tags rejected or indicator not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, indicator)
+}
+
 func (s *Server) securityImportIntel(w http.ResponseWriter, r *http.Request) {
 	actor := CurrentAccess(r)
 	if actor == nil {
@@ -118,14 +146,19 @@ func (s *Server) appendIntelDecision(w http.ResponseWriter, r *http.Request, rol
 		dec, err = s.m.pg.RollbackSecurityIntel(id, actor.User.ID, actor.User.Username)
 	} else {
 		var in struct {
-			Verdict string `json:"verdict"`
+			Verdict  string `json:"verdict"`
+			Override bool   `json:"override"`
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1024)
 		if err := decode(r, &in); err != nil {
 			writeErr(w, http.StatusBadRequest, "invalid verdict")
 			return
 		}
-		dec, err = s.m.pg.RecordSecurityIntelVerdict(id, in.Verdict, actor.User.ID, actor.User.Username)
+		dec, err = s.m.pg.RecordSecurityIntelVerdict(id, in.Verdict, actor.User.ID, actor.User.Username, in.Override)
+	}
+	if errors.Is(err, db.ErrSecurityIntelTagConflict) {
+		writeErr(w, http.StatusConflict, "verdict conflicts with indicator tags; resubmit with override")
+		return
 	}
 	if err != nil {
 		writeErr(w, http.StatusConflict, "intelligence decision rejected")

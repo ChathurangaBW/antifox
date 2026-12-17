@@ -21,6 +21,8 @@ export function FeedSources() {
   const [sources, setSources] = React.useState<SecuritySource[]>([]);
   const [decisions, setDecisions] = React.useState<SecurityIntelDecision[]>([]);
   const [indicators, setIndicators] = React.useState<Record<number, SecurityIntelIndicator[]>>({});
+  const [tagDrafts, setTagDrafts] = React.useState<Record<number, string>>({});
+  const [overrideTags, setOverrideTags] = React.useState(false);
   const [name, setName] = React.useState("");
   const [sourceType, setSourceType] = React.useState<SecuritySource["source_type"]>("http");
   const [uri, setUri] = React.useState("");
@@ -75,7 +77,7 @@ export function FeedSources() {
     if (!canWrite || busy) return;
     setBusy(true);
     try {
-      await api.securityIntelVerdict(id, value);
+      await api.securityIntelVerdict(id, value, overrideTags);
       setDecisions(await api.securityIntelDecisions());
       toast.success(t("settings.feedSources.decided"));
     } catch (error) {
@@ -134,6 +136,32 @@ export function FeedSources() {
     try {
       const page = await api.securityIntelIndicators(row.id);
       setIndicators((prev) => ({ ...prev, [row.id]: page.indicators }));
+      setTagDrafts((prev) => {
+        const next = { ...prev };
+        for (const indicator of page.indicators) next[indicator.id] = indicator.tags.join(", ");
+        return next;
+      });
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveTags(indicator: SecurityIntelIndicator) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const tags = (tagDrafts[indicator.id] ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+      const updated = await api.securitySetIndicatorTags(indicator.id, tags);
+      setIndicators((prev) => {
+        const next: Record<number, SecurityIntelIndicator[]> = {};
+        for (const [importID, rows] of Object.entries(prev)) {
+          next[Number(importID)] = rows.map((row) => row.id === updated.id ? updated : row);
+        }
+        return next;
+      });
+      setTagDrafts((prev) => ({ ...prev, [updated.id]: updated.tags.join(", ") }));
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -292,9 +320,17 @@ export function FeedSources() {
                   {t("settings.feedSources.showIndicators")}
                 </Button>
                 {(indicators[row.id] ?? []).map((indicator) => (
-                  <p key={indicator.id} className="text-muted-foreground break-all font-mono text-xs">
-                    {indicator.kind} · {indicator.value}
-                  </p>
+                  <div key={indicator.id} className="flex flex-wrap items-center gap-2">
+                    <p className="text-muted-foreground break-all font-mono text-xs">
+                      {indicator.kind} · {indicator.value}
+                    </p>
+                    <Input className="h-7 w-48 text-xs" value={tagDrafts[indicator.id] ?? ""} disabled={busy}
+                      onChange={(event) => setTagDrafts((prev) => ({ ...prev, [indicator.id]: event.target.value }))} />
+                    <Button type="button" size="sm" variant="ghost" disabled={busy}
+                      onClick={() => void saveTags(indicator)}>
+                      {t("common.save")}
+                    </Button>
+                  </div>
                 ))}
               </div>
             )}
@@ -311,6 +347,10 @@ export function FeedSources() {
                 {row.kind === "verdict" && (
                   <Button type="button" variant="outline" disabled={busy} onClick={() => void rollback(row.id)}>{t("settings.feedSources.rollback")}</Button>
                 )}
+                <label className="flex items-center gap-1 text-xs">
+                  <input type="checkbox" checked={overrideTags} onChange={(event) => setOverrideTags(event.target.checked)} />
+                  {t("settings.feedSources.overrideTags")}
+                </label>
               </div>
             )}
           </div>
