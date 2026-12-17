@@ -3,7 +3,9 @@ package report
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"io"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -69,8 +71,14 @@ func TestGoalOutcomeExports(t *testing.T) {
 		}
 	})
 	t.Run("docx", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			if _, err := GenerateDocx(context.Background(), nil, input, t.TempDir(), "fixture"); !errors.Is(err, ErrRendererIsolationUnavailable) {
+				t.Fatalf("unsupported renderer must fail closed: %v", err)
+			}
+			return
+		}
 		if !PythonAvailable() {
-			t.Skip("python-docx unavailable")
+			t.Fatal("isolated python-docx renderer unavailable; provision bubblewrap and system python-docx")
 		}
 		path, err := GenerateDocx(context.Background(), nil, input, t.TempDir(), "fixture")
 		if err != nil {
