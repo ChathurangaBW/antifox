@@ -238,7 +238,7 @@ export default function SecurityReviewPage() {
 
   if (!canRead) return null;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-testid="security-review">
       <h1 className="text-xl font-semibold">{t("securityReview.title")}</h1>
       <p className="text-muted-foreground text-sm">{t("securityReview.inertHint")}</p>
       <p className="text-muted-foreground text-sm">{t("securityReview.executeHint")}</p>
@@ -274,13 +274,13 @@ export default function SecurityReviewPage() {
             <CardDescription>{t("securityReview.evidenceHint")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <textarea className="min-h-24 rounded-md border bg-background p-2 font-mono text-xs"
+            <textarea className="min-h-24 rounded-md border bg-background p-2 font-mono text-xs" data-testid="evidence-input"
               value={evidenceText} onChange={(e) => setEvidenceText(e.target.value)} disabled={busy} />
-            <Button type="button" variant="outline" disabled={busy || !evidenceText.trim()} onClick={() => void parseEvidence()}>
+            <Button type="button" variant="outline" data-testid="parse-evidence" disabled={busy || !evidenceText.trim()} onClick={() => void parseEvidence()}>
               {t("securityReview.parseEvidence")}
             </Button>
             {parsedEvidence && (
-              <div className="flex flex-col gap-1 text-xs">
+              <div className="flex flex-col gap-1 text-xs" data-testid="evidence-records">
                 <p className="text-muted-foreground">
                   {t("securityReview.parsedEvidence", { format: parsedEvidence.format, count: parsedEvidence.records.length })}
                 </p>

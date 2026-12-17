@@ -49,7 +49,7 @@ export function PolicyBundles() {
 
   if (!canRead) return null;
   return (
-    <Card className="max-w-2xl lg:max-w-none">
+    <Card className="max-w-2xl lg:max-w-none" data-testid="policy-bundles">
       <CardHeader>
         <CardTitle className="text-base">{t("settings.policyBundles.title")}</CardTitle>
         <CardDescription>{t("settings.policyBundles.hint")}</CardDescription>

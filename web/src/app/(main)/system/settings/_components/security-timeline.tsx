@@ -48,7 +48,7 @@ export function SecurityTimeline() {
 
   if (!canRead) return null;
   return (
-    <Card className="max-w-2xl lg:max-w-none">
+    <Card className="max-w-2xl lg:max-w-none" data-testid="security-timeline">
       <CardHeader>
         <CardTitle className="text-base">{t("settings.timeline.title")}</CardTitle>
         <CardDescription>{t("settings.timeline.hint")}</CardDescription>

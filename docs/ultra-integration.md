@@ -32,7 +32,7 @@ and documentation are reviewed rather than blindly imported.
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
 | 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and two-person votes are tested on real proposal/plan handlers. An approved in-window validation plan now measures harmless in-process control checks and persists per-case results; the review UI exposes the control and supported check ids. No target-facing execution, signed release or six-node behavior exists. |
-| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** votes, revisions, handoffs, recorded validation execution and intercept pending decisions write actor-attributed rows. Intelligence review-ledger import, verdict and rollback, intercept rule/scope/decision (including automatic timeout/cancel as `system`), RBAC user/role mutations and password changes now commit their audit row in the same transaction; a failed audit insert rolls the mutation back. Query/export and review controls exist. These records do not activate runtime detection policy; browser E2E remains unqualified. |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** votes, revisions, handoffs, recorded validation execution and intercept pending decisions write actor-attributed rows. Intelligence review-ledger import, verdict and rollback, intercept rule/scope/decision (including automatic timeout/cancel as `system`), RBAC user/role mutations and password changes now commit their audit row in the same transaction; a failed audit insert rolls the mutation back. Query/export and review controls exist. These records do not activate runtime detection policy; a browser E2E harness covers settings rendering and evidence parsing, while approval/gate browser flows remain unqualified. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | **In progress:** sealed segments chain digests of security audit rows; verification detects edited or deleted rows and broken segments; a review UI lists segments and chain status. Details are never copied into the chain, and sealing never changes or replays policy. Automatic sealing and agent-behaviour events are not implemented. |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
@@ -61,7 +61,21 @@ and documentation are reviewed rather than blindly imported.
 - `security/intel` unit tests cover plain IOC lists, STIX bundles, MISP events,
   defanging, deduplication and the indicator bound.
 - `TestFeedHashRejectsRedirectAndOversizedResponse` verifies the fetch limits.
-  UI controls are typechecked; no browser E2E for these controls is claimed.
+  UI controls are typechecked, and the browser E2E below covers settings
+  rendering and evidence parsing; feed pull/verdict controls are not
+  browser-tested.
+
+### Browser E2E harness
+
+`web/e2e/run-security-review.sh` builds and starts the real Go API and Next web
+server against a disposable PostgreSQL database, logs in through the browser,
+asserts the feed/policy/timeline settings cards render, and sends CSV evidence
+through the real parser endpoint, asserting the displayed records.
+`scripts/verify.sh` runs it when `ANTIFOX_E2E_PG_DSN` points at a disposable
+empty database (`npm --prefix web install` and
+`npx --prefix web playwright install chromium` once). It does **not** cover
+approval votes, release gates, policy submission or emergency stop in a
+browser. Raw local run: `browser E2E: PASS`.
 - Full signed-release, all-platform isolation, measured validation execution,
   and complete baseline `dc8acd3` runtime parity gates remain open.
 
