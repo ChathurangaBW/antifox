@@ -5,7 +5,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -520,7 +519,7 @@ func TestInstallBundledSQLMap(t *testing.T) {
 			t.Fatalf("sqlmap launcher is not a shell script:\n%s", wrapper)
 		}
 		if _, err := exec.LookPath("python3"); err == nil {
-			out, err := installerCommand(context.Background(), filepath.Join(binDir, wrapperRel), "--version").CombinedOutput()
+			out, err := exec.Command(filepath.Join(binDir, wrapperRel), "--version").CombinedOutput()
 			if err != nil || !strings.Contains(string(out), "sqlmap-fake-1.10") {
 				t.Fatalf("sqlmap launcher did not run the tree entry point: out=%q err=%v", out, err)
 			}

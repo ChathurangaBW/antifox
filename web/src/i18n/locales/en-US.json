@@ -62,14 +62,19 @@
     "closeEvidence": "Close evidence session",
     "cancelEvidence": "Cancel evidence session",
     "handoffSaved": "Handoff recorded",
+    "execute": "Record validation execution",
+    "executeSaved": "Validation execution recorded",
+    "executeHint": "Execution records that an approved plan was carried out as a review step. It does not start scanners, agents, or network tests.",
+    "run": "Validation run",
     "states": {
       "awaiting_release_gates": "Awaiting release gates (not signed or deployed)",
       "evidence_open": "Recording manual evidence (no test traffic)",
       "evidence_closed": "Manual evidence session closed (not a validated run)",
       "evidence_cancelled": "Manual evidence session cancelled",
-      "superseded": "Superseded by a new revision"
+      "superseded": "Superseded by a new revision",
+      "recorded": "Execution recorded (no tools started)"
     },
-    "inertHint": "Approved records are review evidence only. No policy is activated and no validation run begins until a separate signed release or executor is implemented.",
+    "inertHint": "Approved records are review evidence. Recording execution does not start tools or activate policy. Signed releases remain a separate path.",
     "kind": "Review subject type",
     "proposal": "Proposal",
     "plan": "Validation plan",

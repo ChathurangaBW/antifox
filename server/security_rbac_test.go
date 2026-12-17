@@ -21,6 +21,8 @@ func TestSecurityRoutePermissions(t *testing.T) {
 		{http.MethodPost, "/api/v1/security/releases/3", "security:approve"},
 		{http.MethodPost, "/api/v1/security/proposals/3/release-request", "security:approve"},
 		{http.MethodPost, "/api/v1/security/validation/plans/3/evidence", "security:write"},
+		{http.MethodPost, "/api/v1/security/validation/plans/3/execute", "security:write"},
+		{http.MethodGet, "/api/v1/security/validation/runs", "security:read"},
 		{http.MethodPost, "/api/v1/security/validation/evidence/3/close", "security:write"},
 		{http.MethodGet, "/api/v1/security/review-handoffs", "security:read"},
 		{http.MethodGet, "/api/v1/security/audit/export", "security:export"},

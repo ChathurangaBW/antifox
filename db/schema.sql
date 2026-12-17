@@ -745,6 +745,19 @@ CREATE TABLE IF NOT EXISTS security_review_handoffs (
 CREATE INDEX IF NOT EXISTS idx_security_review_handoffs_kind
     ON security_review_handoffs(subject_kind, id DESC);
 
+-- Recorded validation execution. This row is a review ledger only: no agent,
+-- scanner, or network session is started when it is inserted.
+CREATE TABLE IF NOT EXISTS security_validation_runs (
+    id BIGSERIAL PRIMARY KEY,
+    revision_id BIGINT NOT NULL REFERENCES security_change_revisions(id),
+    started_by TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('recorded')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (revision_id)
+);
+CREATE INDEX IF NOT EXISTS idx_security_validation_runs_revision
+    ON security_validation_runs(revision_id DESC);
+
 -- §P Finding completion: AI-generated or manually edited structured finding data, covering the payload of the original finding node above (the node itself is not modified).
 -- Here. exploration Nodes id is the norm key; the report is shared with the discovery page.source: ai | manual.
 CREATE TABLE IF NOT EXISTS finding_enrichment (

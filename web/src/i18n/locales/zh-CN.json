@@ -62,14 +62,19 @@
     "closeEvidence": "结束证据会话",
     "cancelEvidence": "取消证据会话",
     "handoffSaved": "已记录交接",
+    "execute": "记录验证执行",
+    "executeSaved": "已记录验证执行",
+    "executeHint": "执行记录表示已批准计划完成审核步骤，不会启动扫描器、代理或网络测试。",
+    "run": "验证执行",
     "states": {
       "awaiting_release_gates": "等待发布门槛（未签名或部署）",
       "evidence_open": "记录人工证据（无测试流量）",
       "evidence_closed": "人工证据会话已结束（非已验证运行）",
       "evidence_cancelled": "人工证据会话已取消",
-      "superseded": "已由新版本取代"
+      "superseded": "已由新版本取代",
+      "recorded": "已记录执行（未启动工具）"
     },
-    "inertHint": "批准记录仅作为审核证据。未实现独立的签名发布或执行器前，不会启用策略或运行验证。",
+    "inertHint": "批准记录仅作为审核证据。记录执行不会启动工具或启用策略。签名发布仍为独立路径。",
     "kind": "审核项目类型",
     "proposal": "变更提案",
     "plan": "验证计划",

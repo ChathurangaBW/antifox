@@ -62,14 +62,19 @@
     "closeEvidence": "結束證據工作階段",
     "cancelEvidence": "取消證據工作階段",
     "handoffSaved": "已記錄交接",
+    "execute": "記錄驗證執行",
+    "executeSaved": "已記錄驗證執行",
+    "executeHint": "執行紀錄表示已核准計畫完成審核步驟，不會啟動掃描器、代理或網路測試。",
+    "run": "驗證執行",
     "states": {
       "awaiting_release_gates": "等待發行門檻（未簽署或部署）",
       "evidence_open": "記錄人工證據（無測試流量）",
       "evidence_closed": "人工證據工作階段已結束（非已驗證執行）",
       "evidence_cancelled": "人工證據工作階段已取消",
-      "superseded": "已由新版本取代"
+      "superseded": "已由新版本取代",
+      "recorded": "已記錄執行（未啟動工具）"
     },
-    "inertHint": "核准紀錄僅作為審核證據。未實作獨立的簽署發行或執行器前，不會啟用政策或執行驗證。",
+    "inertHint": "核准紀錄僅作為審核證據。記錄執行不會啟動工具或啟用政策。簽署發行仍為獨立路徑。",
     "kind": "審核項目類型",
     "proposal": "變更提案",
     "plan": "驗證計畫",

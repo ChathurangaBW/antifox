@@ -505,6 +505,14 @@ export interface SecurityChangeRevision {
   decided_at?: string;
 }
 
+export interface SecurityValidationRun {
+  id: number;
+  revision_id: number;
+  started_by: string;
+  status: "recorded";
+  created_at: string;
+}
+
 export interface SecurityReviewHandoff {
   id: number;
   revision_id: number;

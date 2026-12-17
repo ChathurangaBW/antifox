@@ -32,6 +32,8 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 				AND detail->>'group_id'=$1`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM audit_logs WHERE category='security'
 				AND detail->>'subject_id' IN (SELECT id::text FROM security_change_revisions WHERE group_id=$1)`, groupID)
+			_, _ = m.pg.Exec(`DELETE FROM security_validation_runs
+				WHERE revision_id IN (SELECT id FROM security_change_revisions WHERE group_id=$1)`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM security_review_handoffs
 				WHERE revision_id IN (SELECT id FROM security_change_revisions WHERE group_id=$1)`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM security_approval_votes
@@ -217,6 +219,21 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 	}
 	vote(fmt.Sprintf("%s/%d/approve", plans, windowPlan.ID), first, http.StatusOK, "pending_approval")
 	vote(fmt.Sprintf("%s/%d/approve", plans, windowPlan.ID), second, http.StatusOK, "approved")
+	executePath := fmt.Sprintf("%s/%d/execute", plans, windowPlan.ID)
+	if rec := send(http.MethodPost, executePath, viewer, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer executed validation: %d", rec.Code)
+	}
+	executed := send(http.MethodPost, executePath, author, "")
+	if executed.Code != http.StatusCreated || !strings.Contains(executed.Body.String(), `"recorded"`) {
+		t.Fatalf("approved validation execute: %d %s", executed.Code, executed.Body.String())
+	}
+	if rec := send(http.MethodPost, executePath, author, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate validation execute: %d", rec.Code)
+	}
+	if rec := send(http.MethodGet, "/api/v1/security/validation/runs", viewer, ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"revision_id":`+fmt.Sprint(windowPlan.ID)) {
+		t.Fatalf("validation runs listing: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := send(http.MethodPost, evidencePath, viewer, ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("viewer opened validation evidence: %d", rec.Code)
 	}
@@ -242,7 +259,7 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 	if rec := send(http.MethodPost, closePath, author, `{"reason":"again"}`); rec.Code != http.StatusConflict {
 		t.Fatalf("closed evidence was changed: %d", rec.Code)
 	}
-	for _, action := range []string{"release_gates_requested", "validation_evidence_opened", "validation_evidence_closed"} {
+	for _, action := range []string{"release_gates_requested", "validation_executed", "validation_evidence_opened", "validation_evidence_closed"} {
 		var count int
 		if err := m.pg.QueryRow(`SELECT count(*) FROM audit_logs WHERE category='security' AND action=$1
 			AND detail->>'actor_id' <> '' AND detail->>'status' <> ''`, action).Scan(&count); err != nil || count != 1 {

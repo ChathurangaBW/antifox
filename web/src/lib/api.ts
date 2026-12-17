@@ -19,7 +19,7 @@ import type {
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
   SecuritySource,
-  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff,
+  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -143,6 +143,10 @@ export const api = {
     post<SecurityReviewHandoff>(`/v1/security/proposals/${id}/release-request`),
   securityOpenOfflineEvidence: (id: number) =>
     post<SecurityReviewHandoff>(`/v1/security/validation/plans/${id}/evidence`),
+  securityExecuteValidation: (id: number) =>
+    post<SecurityValidationRun>(`/v1/security/validation/plans/${id}/execute`),
+  securityValidationRuns: () =>
+    get<{ runs: SecurityValidationRun[] }>("/v1/security/validation/runs").then((r) => arr(r.runs)),
   securityCloseOfflineEvidence: (id: number, reason: string, cancel: boolean) =>
     post<SecurityReviewHandoff>(`/v1/security/validation/evidence/${id}/${cancel ? "cancel" : "close"}`, { reason }),
   // ---- auth ----

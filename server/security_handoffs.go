@@ -38,6 +38,34 @@ func (s *Server) securityCreateHandoff(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, h)
 }
 
+func (s *Server) securityExecuteValidation(w http.ResponseWriter, r *http.Request) {
+	actor := CurrentAccess(r)
+	if actor == nil {
+		writeErr(w, http.StatusForbidden, "verified operator required")
+		return
+	}
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid revision id")
+		return
+	}
+	run, err := s.m.pg.ExecuteSecurityValidation(id, actor.User.ID)
+	if err != nil {
+		writeErr(w, http.StatusConflict, "approved in-window plan and eligible operator required")
+		return
+	}
+	writeJSON(w, http.StatusCreated, run)
+}
+
+func (s *Server) securityListValidationRuns(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.m.pg.ListSecurityValidationRuns()
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "validation runs unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"runs": rows})
+}
+
 func (s *Server) securityCloseEvidence(w http.ResponseWriter, r *http.Request) {
 	actor := CurrentAccess(r)
 	if actor == nil {

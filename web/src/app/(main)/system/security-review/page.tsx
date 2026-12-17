@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff } from "@/lib/types";
+import type { SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -24,6 +24,7 @@ export default function SecurityReviewPage() {
   const [kind, setKind] = React.useState<Kind>("proposal");
   const [revisions, setRevisions] = React.useState<SecurityChangeRevision[]>([]);
   const [handoffs, setHandoffs] = React.useState<SecurityReviewHandoff[]>([]);
+  const [runs, setRuns] = React.useState<SecurityValidationRun[]>([]);
   const [closeReasons, setCloseReasons] = React.useState<Record<number, string>>({});
   const [userID, setUserID] = React.useState("");
   const [previousID, setPreviousID] = React.useState<number | undefined>();
@@ -48,6 +49,13 @@ export default function SecurityReviewPage() {
     void api.securityReviewHandoffs(kind).then((rows) => {
       if (alive) setHandoffs(rows);
     }).catch((err: Error) => { if (alive) toast.error(err.message); });
+    if (kind === "validation_plan") {
+      void api.securityValidationRuns().then((rows) => {
+        if (alive) setRuns(rows);
+      }).catch((err: Error) => { if (alive) toast.error(err.message); });
+    } else if (alive) {
+      setRuns([]);
+    }
     void api.rbacMe().then((me) => { if (alive) setUserID(me.user.id); })
       .catch(() => { if (alive) setUserID(""); });
     return () => { alive = false; };
@@ -128,6 +136,20 @@ export default function SecurityReviewPage() {
     }
   }
 
+  async function execute(change: SecurityChangeRevision) {
+    if (busy || !canWrite || kind !== "validation_plan") return;
+    setBusy(true);
+    try {
+      await api.securityExecuteValidation(change.id);
+      setRuns(await api.securityValidationRuns());
+      toast.success(t("securityReview.executeSaved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function closeEvidence(id: number, cancel: boolean) {
     if (busy || !canWrite || !closeReasons[id]?.trim()) return;
     setBusy(true);
@@ -148,6 +170,7 @@ export default function SecurityReviewPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">{t("securityReview.title")}</h1>
       <p className="text-muted-foreground text-sm">{t("securityReview.inertHint")}</p>
+      <p className="text-muted-foreground text-sm">{t("securityReview.executeHint")}</p>
       <p className="text-muted-foreground text-sm">{t("securityReview.handoffHint")}</p>
       <Select value={kind} onValueChange={(v) => { setKind(v as Kind); setPreviousID(undefined); }}>
         <SelectTrigger aria-label={t("securityReview.kind")} className="w-64"><SelectValue /></SelectTrigger>
@@ -223,6 +246,14 @@ export default function SecurityReviewPage() {
               )}
             {change.status === "approved" &&
               !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
+              kind === "validation_plan" && canWrite &&
+              !runs.some((run) => run.revision_id === change.id) && (
+                <Button type="button" disabled={busy} onClick={() => void execute(change)}>
+                  {t("securityReview.execute")}
+                </Button>
+              )}
+            {change.status === "approved" &&
+              !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
               !handoffs.some((h) => h.revision_id === change.id) &&
               (kind === "proposal" ? canApprove : canWrite) && (
                 <Button type="button" variant="outline" disabled={busy} onClick={() => void handoff(change)}>
@@ -230,6 +261,14 @@ export default function SecurityReviewPage() {
                 </Button>
               )}
           </CardContent>
+        </Card>
+      ))}
+      {runs.map((run) => (
+        <Card key={`run-${run.id}`}>
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.run")} #{run.id} · {t("securityReview.revision", { id: run.revision_id })}</CardTitle>
+            <CardDescription>{t("securityReview.states.recorded")} · {run.created_at}</CardDescription>
+          </CardHeader>
         </Card>
       ))}
       {handoffs.map((h) => (
