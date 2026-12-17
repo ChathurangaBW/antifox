@@ -584,7 +584,7 @@ export default function AssetsPage() {
                         {c.scope?.length ? (
                           <div className="flex flex-wrap gap-1">
                             {c.scope.map((s, i) => (
-                              <Badge key={i} variant="secondary" className="font-mono text-[11px]">{s.raw}</Badge>
+                              <Badge key={s.raw} variant="secondary" className="font-mono text-[11px]">{s.raw}</Badge>
                             ))}
                           </div>
                         ) : (
@@ -1060,7 +1060,7 @@ function TabSearchBox({
             {suggestions.map((s, i) => (
               <button
                 type="button"
-                key={i}
+                key={`${s.kind}:${s.label}`}
                 tabIndex={-1}
                 className={cn(
                   "flex w-full cursor-pointer items-center gap-3 px-3 py-1.5 text-left",
@@ -1189,7 +1189,7 @@ function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
   return (
     <div className="flex flex-wrap gap-1">
       {clean.map((s, i) => (
-        <Badge key={i} variant="outline" className={cn("text-[10px]", mono && "font-mono")}>{s}</Badge>
+        <Badge key={s} variant="outline" className={cn("text-[10px]", mono && "font-mono")}>{s}</Badge>
       ))}
     </div>
   );

@@ -74,7 +74,7 @@ export function TodoPopover({
         <ul className="space-y-0.5">
           {(todos ?? []).map((t, i) => (
             <li
-              key={`${i}:${t.content}`}
+              key={`${t.status}:${t.content}`}
               className={cn("flex gap-1.5 px-1 text-xs", t.status === "completed" && "text-muted-foreground line-through")}
             >
               <span className="shrink-0">{MARK[t.status] ?? "☐"}</span>
