@@ -159,10 +159,34 @@ results do not qualify the new code or prove complete live functionality.
 - `f5938d8`, `8b23a84`, `312e32e`, `1c246a8` remove unused private bindings,
   preserve dashboard refresh requests, use equivalent nullish defaults, and
   stabilize hooks without discarding editor contents on language changes.
-- Current strict lint: **38 errors, 120 warnings**, with TypeScript passing.
-  `/tmp/opencode/qa-hooks-lint.json` records remaining findings. No claim of
-  strict-lint completion, comprehensive coverage, or live authenticated QA is
-  made.
+- `0ab855b`, `2a08a3d`, `7617e26` make MCP cards, asset suggestions and the
+  skill tree operable without nested controls, with a real browser fixture that
+  drives the skill tree only by keyboard.
+- `ce6e768`, `8d4f076`, `050e38f` resolved every nullish-coalescing finding with
+  behavior-preserving rewrites and removed translator dependencies that were
+  already covered by `t`'s identity.
+- Current strict lint: **15 hook-dependency errors and 120 warnings**, with
+  TypeScript passing. No claim of strict-lint completion, comprehensive
+  coverage, or live authenticated QA is made.
 - A harmless live namespace trace creates its isolated namespaces and mounts
   other filesystems successfully, but the private procfs mount returns EPERM.
   No procfs masking, container privileges or sandbox checks were relaxed.
+
+### Live redeploy of the validated build
+
+- `/tmp/opencode/finalqa-verify.log` records the full repository gate on
+  `050e38f`: `verify: OK` with browser E2E PASS.
+- Six live containers were redeployed from `050e38f` (binary SHA-256
+  `3cf0a42469fe4a8fa12e1aaf5c4ae9c047e00bf0155290c7aa90fbb43952e0be`) after
+  an inode-preserving swap and a verified pre-deploy backup.
+- All six serve `/` 200, `/api/health` 200 and `/system/security-review` 200;
+  unauthenticated security APIs return 401 and the served UI matches the
+  embedded export. All six databases retain 63 tables, 7 roles and 42
+  permissions with the portal account and audit history preserved.
+- Web search settings are unchanged and all five workers returned 20 local
+  SearXNG results. Worker egress retains 11 accept rules. Logs show no panics.
+- stdio MCP autodiscovery still fails closed because bubblewrap cannot mount
+  `/proc` in these containers; no restriction was relaxed. Authenticated live
+  browser QA still requires the operator's portal credential.
+- Deployment record:
+  `/home/sniffer/.antifox-release-backups/live-deploy-050e38f-20261217T185553Z.txt`.
