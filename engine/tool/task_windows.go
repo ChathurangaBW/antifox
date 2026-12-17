@@ -5,10 +5,7 @@ package tool
 import (
 	"os"
 	"os/exec"
-	"strconv"
 	"syscall"
-
-	"antifox/security/processenv"
 )
 
 // createNewProcessGroup isolates the child from our console so it survives the
@@ -22,9 +19,11 @@ func setDetached(cmd *exec.Cmd) {
 	cmd.SysProcAttr.CreationFlags |= createNewProcessGroup
 }
 
-// treeKill terminates the process and its descendants via taskkill.
+// treeKill does not spawn taskkill. That helper would run as the controller
+// without a filesystem boundary. Descendants may survive; only this process is
+// signalled.
 func treeKill(p *os.Process) {
-	cmd := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(p.Pid))
-	cmd.Env = processenv.Inherited(os.Environ())
-	_ = cmd.Run()
+	if p != nil {
+		_ = p.Kill()
+	}
 }

@@ -25,6 +25,7 @@ func TestInstallerChildFiltersControllerCredentials(t *testing.T) {
 	fixture := filepath.Join(t.TempDir(), "env-fixture")
 	content := `#!/bin/sh
 set -eu
+echo ran > "$FIXTURE_MARKER"
 test -z "${ANTIFOX_PG_DSN+x}"
 test -z "${ANTIFOX_SECRET_KEY_PATH+x}"
 test -z "${PGPASSWORD+x}"
@@ -44,6 +45,8 @@ printf "inert fixture version 1\n"
 		!strings.Contains(status.Message, "version probe unavailable") {
 		t.Fatalf("unisolated version probe was not refused: %+v", status)
 	}
+	marker := filepath.Join(t.TempDir(), "installer-ran")
+	t.Setenv("FIXTURE_MARKER", marker)
 	for _, stage := range []string{"post-install", "git", "pip", "apt"} {
 		t.Run(stage, func(t *testing.T) {
 			cmd := installerCommand(context.Background(), fixture, "--version")
@@ -54,8 +57,11 @@ printf "inert fixture version 1\n"
 				}
 			}
 			out, err := cmd.CombinedOutput()
-			if err != nil || string(out) != "inert fixture version 1\n" {
-				t.Fatalf("filtered child fixture failed: %v %q", err, out)
+			if !errors.Is(err, ErrInstallerIsolationUnavailable) || len(out) != 0 {
+				t.Fatalf("installer helper started a child: %v %q", err, out)
+			}
+			if _, err := os.Stat(marker); !os.IsNotExist(err) {
+				t.Fatalf("installer child ran: %v", err)
 			}
 		})
 	}

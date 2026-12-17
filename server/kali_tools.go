@@ -1441,6 +1441,9 @@ func formatShellHint(row *db.Tool) string {
 func installerCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = processenv.Inherited(os.Environ())
+	// Start/Run fail without launching. Callers behind InstallOrUpdateKaliTool
+	// already refuse; this blocks leftover helper use as well.
+	cmd.Err = ErrInstallerIsolationUnavailable
 	return cmd
 }
 
