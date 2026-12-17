@@ -68,8 +68,8 @@ import type { Task, TaskStatus, LLMProfile } from "@/lib/types";
 
 // fmtTokens renders a compact token count (1234 → 1.2k, 2_000_000 → 2M).
 function fmtTokens(n: number): string {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1) + "M";
-  if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
   return String(n);
 }
 
@@ -256,7 +256,7 @@ export default function TasksPage() {
       <CardContent className="flex flex-col gap-4 px-0 pt-6">
         <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
           <div className="relative w-full sm:max-w-xs">
-            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t("tasks.searchPlaceholder")}
               value={query}
@@ -268,7 +268,7 @@ export default function TasksPage() {
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label={t("tasks.clearSearch")}
-                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
+                className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <XIcon className="size-4" />
               </button>
@@ -326,12 +326,12 @@ export default function TasksPage() {
         </div>
 
         {tasks.length === 0 && (
-          <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
+          <div className="mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-muted-foreground text-sm lg:mx-6">
             {t("tasks.emptyNoTasks")}
           </div>
         )}
         {tasks.length > 0 && filtered.length === 0 && (
-          <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
+          <div className="mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-muted-foreground text-sm lg:mx-6">
             {t("tasks.emptyNoMatch")}
           </div>
         )}
@@ -354,7 +354,7 @@ export default function TasksPage() {
               {paginated.map((task) => (
                 <TableRow key={task.id} className="group border-border/60">
                   <TableCell>
-                    <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{task.id}</code>
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{task.id}</code>
                   </TableCell>
                   <TableCell className="font-medium">
                     <div className="flex max-w-xs items-center gap-2">
@@ -366,19 +366,19 @@ export default function TasksPage() {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground max-w-xs truncate">{task.goal}</TableCell>
+                  <TableCell className="max-w-xs truncate text-muted-foreground">{task.goal}</TableCell>
                   <TableCell>
                     <StatusBadge domain="task" value={task.status} dot />
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-center text-xs tabular-nums">
+                  <TableCell className="text-center text-muted-foreground text-xs tabular-nums">
                     {typeof task.goals_total === "number" && task.goals_total > 0
                       ? `${task.goals_met}/${task.goals_total}`
                       : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-right text-xs whitespace-nowrap tabular-nums">
+                  <TableCell className="whitespace-nowrap text-right text-muted-foreground text-xs tabular-nums">
                     {fmtDateTime(task.created_unix)}
                   </TableCell>
-                  <TableCell className="text-right text-xs whitespace-nowrap tabular-nums">
+                  <TableCell className="whitespace-nowrap text-right text-xs tabular-nums">
                     {(() => {
                       const secs = taskDuration(task, nowSec);
                       if (secs <= 0) return <span className="text-muted-foreground">—</span>;
@@ -390,7 +390,7 @@ export default function TasksPage() {
                     })()}
                   </TableCell>
                   <TableCell
-                    className="text-right text-xs whitespace-nowrap tabular-nums"
+                    className="whitespace-nowrap text-right text-xs tabular-nums"
                     title={
                       task.tokens
                         ? t("tasks.tokenTooltip", {

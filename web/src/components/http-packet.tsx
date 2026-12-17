@@ -252,7 +252,7 @@ export function HttpPacket({ raw, className }: { raw: string; className?: string
               data-line={index + 1}
               className="grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)] before:sticky before:left-0 before:self-stretch before:border-r before:bg-muted/20 before:px-1 before:text-right before:text-[11px] before:text-muted-foreground/50 before:content-[attr(data-line)]"
             >
-              <code className={cn("min-h-[1lh] min-w-0 pr-14 pl-2 [tab-size:4]", wrap ? "break-words whitespace-pre-wrap" : "whitespace-pre")}>
+              <code className={cn("min-h-[1lh] min-w-0 pr-14 pl-2 [tab-size:4]", wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre")}>
                 {renderLine(line, index)}
               </code>
             </div>

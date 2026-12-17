@@ -245,7 +245,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
         <div className="flex flex-col gap-2">
           {/* row 1: name + severity + interactive status pill + actions */}
           <div className="flex items-center gap-2.5">
-            <span className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight" title={name}>
+            <span className="min-w-0 flex-1 truncate font-semibold text-base tracking-tight" title={name}>
               {name}
             </span>
             <StatusBadge domain="severity" value={severity} dot />
@@ -286,7 +286,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
           </div>
           {/* row 2: target + CVSS (wraps freely, never affects the actions) */}
           {(target || (enr && enr.cvss_score > 0) || finding.verification_status) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
               {target && <code className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono">{target}</code>}
               {enr && enr.cvss_score > 0 && (
                 <span className="break-all">
@@ -312,7 +312,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {descriptionParagraphs.length > 0 && (
         <Section label={t("findings.descLabel")}>
           {stableEntries(descriptionParagraphs, (p) => p).map(({ item: p, key }) => (
-            <p key={key} className="text-sm leading-relaxed break-words">
+            <p key={key} className="break-words text-sm leading-relaxed">
               {p}
             </p>
           ))}
@@ -324,7 +324,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {/* ── risk analysis ── */}
       {enr?.risk_analysis?.length ? (
         <Section label={t("findings.riskAnalysis")}>
-          <ol className="ml-4 list-decimal space-y-1 text-sm break-words">
+          <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
             {stableEntries(enr.risk_analysis, (r) => r).map(({ item: r, key }) => (
               <li key={key}>{r}</li>
             ))}
@@ -335,7 +335,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {/* ── remediation ── */}
       {enr?.remediation?.length ? (
         <Section label={t("findings.remediation")}>
-          <ol className="ml-4 list-decimal space-y-1 text-sm break-words">
+          <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
             {stableEntries(enr.remediation, (r) => r).map(({ item: r, key }) => (
               <li key={key}>{r}</li>
             ))}
@@ -353,14 +353,14 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {(() => {
         const hasRepro = (repro?.steps?.length ?? 0) > 0 || !!repro?.entry_point;
         const pre = (
-          <pre className="max-w-full min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
+          <pre className="min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 font-mono text-xs">
             {finding.evidence || "—"}
           </pre>
         );
         if (hasRepro) {
           return (
             <details className="min-w-0">
-              <summary className="cursor-pointer text-muted-foreground text-xs font-medium hover:text-foreground">
+              <summary className="cursor-pointer font-medium text-muted-foreground text-xs hover:text-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldAlertIcon className="size-3.5" />
                   {t("findings.rawEvidence")}
@@ -427,7 +427,7 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{ex.method}</span>
             <span
               className={cn(
-                "shrink-0 font-mono text-xs font-semibold tabular-nums",
+                "shrink-0 font-mono font-semibold text-xs tabular-nums",
                 statusTone(ex.status),
               )}
             >
@@ -435,7 +435,7 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
             </span>
             <button
               type="button"
-              className="min-w-0 flex-1 truncate text-left font-mono text-xs text-muted-foreground hover:text-primary hover:underline"
+              className="min-w-0 flex-1 truncate text-left font-mono text-muted-foreground text-xs hover:text-primary hover:underline"
               title={t("findings.jumpTrafficHint")}
               onClick={() => openPacket(ex.id)}
             >
@@ -450,7 +450,7 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
             <button
               type="button"
               aria-label={t("findings.unlinkTraffic")}
-              className="shrink-0 rounded p-1 text-destructive opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10"
+              className="shrink-0 rounded p-1 text-destructive opacity-0 transition hover:bg-destructive/10 group-hover:opacity-100"
               onClick={() => unlink(ex)}
             >
               <Trash2Icon className="size-3.5" />
@@ -535,10 +535,10 @@ function ReproductionSection({
               return (
                 <div key={n} className="rounded-md border px-3 py-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary tabular-nums">
+                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-primary text-xs tabular-nums">
                       {t("findings.reproStep")} {n}
                     </span>
-                    {desc && <span className="min-w-0 flex-1 text-sm break-words">{desc}</span>}
+                    {desc && <span className="min-w-0 flex-1 break-words text-sm">{desc}</span>}
                     {st.exchange_id && (
                       <Button
                         variant="ghost"
@@ -553,14 +553,14 @@ function ReproductionSection({
                   </div>
                   {/* Critical requests/Responseagent Standard of recording HTTP Key part of the message; complete flow pack jumps on the head of the step "see the flow pack". */}
                   {st.request?.trim() && (
-                    <pre className="mt-1.5 max-w-full min-w-0 overflow-x-auto rounded bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
+                    <pre className="mt-1.5 min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted px-3 py-2 font-mono text-xs">
                       {st.request}
                     </pre>
                   )}
                   {st.response?.trim() && (
                     <>
-                      <div className="mt-1.5 text-[11px] font-medium text-muted-foreground">{t("findings.reproResponse")}</div>
-                      <pre className="mt-0.5 max-w-full min-w-0 overflow-x-auto rounded bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
+                      <div className="mt-1.5 font-medium text-[11px] text-muted-foreground">{t("findings.reproResponse")}</div>
+                      <pre className="mt-0.5 min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted px-3 py-2 font-mono text-xs">
                         {st.response}
                       </pre>
                     </>
@@ -581,13 +581,13 @@ function ReproductionSection({
               );
             })}
             {repro?.provenance && (
-              <p className="text-xs text-muted-foreground break-words">
+              <p className="break-words text-muted-foreground text-xs">
                 {t("findings.reproProvenance")}:{repro.provenance}
               </p>
             )}
             {/* Overview/Evidence not attributed */}
             <div className="rounded-md border border-dashed px-3 py-2">
-              <div className="mb-1 text-xs font-medium text-muted-foreground">{t("findings.reproOverviewShots")}</div>
+              <div className="mb-1 font-medium text-muted-foreground text-xs">{t("findings.reproOverviewShots")}</div>
               <EvidenceStrip nodeId={nodeId} stepIndex={0} items={byStep.get(0) ?? []} onZoom={setLightbox} onChanged={load} />
             </div>
           </>
@@ -598,11 +598,11 @@ function ReproductionSection({
               <div className="min-w-0 space-y-1.5">
                 {stableEntries(blocks, (b) => `${b.type}:${b.content}`).map(({ item: b, key }) =>
                   b.type === "code" ? (
-                    <pre key={key} className="max-w-full min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
+                    <pre key={key} className="min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 font-mono text-xs">
                       {b.content}
                     </pre>
                   ) : (
-                    <p key={key} className="text-sm leading-relaxed break-words">
+                    <p key={key} className="break-words text-sm leading-relaxed">
                       {b.content}
                     </p>
                   ),
@@ -610,7 +610,7 @@ function ReproductionSection({
               </div>
             )}
             <div className="rounded-md border border-dashed px-3 py-2">
-              <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <div className="mb-1 inline-flex items-center gap-1.5 font-medium text-muted-foreground text-xs">
                 <ImagePlusIcon className="size-3.5" />
                 {t("findings.evidenceShots")}
               </div>
@@ -738,7 +738,7 @@ function EvidenceStrip({
           <button
             type="button"
             aria-label={t("findings.deleteShot")}
-            className="absolute top-1 right-1 rounded bg-background/80 p-1 text-destructive opacity-0 shadow-sm transition group-hover:opacity-100 hover:bg-background focus-visible:opacity-100"
+            className="absolute top-1 right-1 rounded bg-background/80 p-1 text-destructive opacity-0 shadow-sm transition hover:bg-background focus-visible:opacity-100 group-hover:opacity-100"
             onClick={() => remove(it)}
           >
             <Trash2Icon className="size-3.5" />
@@ -783,7 +783,7 @@ function EvidenceStrip({
 function Section({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-w-0 space-y-2">
-      <div className="flex items-center gap-2 border-b border-border/60 pb-1 text-sm font-semibold tracking-tight text-foreground">
+      <div className="flex items-center gap-2 border-border/60 border-b pb-1 font-semibold text-foreground text-sm tracking-tight">
         <span className="h-3.5 w-1 rounded-full bg-primary/70" />
         {label}
       </div>

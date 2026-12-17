@@ -180,10 +180,10 @@ function TaskDetailInner({ id }: { id: string }) {
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <h1 className="max-w-md truncate text-sm font-semibold" title={task.description}>
+          <h1 className="max-w-md truncate font-semibold text-sm" title={task.description}>
             {task.description}
           </h1>
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
             {task.id}
           </code>
           <Separator orientation="vertical" className="mx-1 h-4" />
@@ -215,7 +215,7 @@ function TaskDetailInner({ id }: { id: string }) {
             <LayoutControls />
           </div>
         </div>
-        <p className="truncate text-xs text-muted-foreground">{task.goal}</p>
+        <p className="truncate text-muted-foreground text-xs">{task.goal}</p>
         <TaskObservationFreshness observation={observation} />
         {/* Tabs */}
         <TabsList variant="default">
@@ -223,7 +223,7 @@ function TaskDetailInner({ id }: { id: string }) {
             <TabsTrigger key={v} value={v}>
               {tr(`taskDetail.tabs.${v}`)}
               {v === "intercept" && interceptPendingCount > 0 && (
-                <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
+                <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 font-semibold text-[10px] text-white leading-none">
                   {interceptPendingCount > 99 ? "99+" : interceptPendingCount}
                 </span>
               )}

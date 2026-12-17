@@ -60,7 +60,7 @@ function fmtBytes(n: number) {
   if (n <= 0) return "0 B";
   const units = ["B", "KB", "MB"];
   const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), units.length - 1);
-  const v = n / Math.pow(1024, i);
+  const v = n / 1024 ** i;
   return `${i === 0 ? v : v.toFixed(1)} ${units[i]}`;
 }
 
@@ -78,7 +78,7 @@ function SnippetText({ text }: { text: string }) {
   const parts = splitSearchSnippet(text);
   let offset = 0;
   return (
-    <span className="font-mono text-[11px] leading-relaxed break-all text-muted-foreground">
+    <span className="break-all font-mono text-[11px] text-muted-foreground leading-relaxed">
       {parts.map((part) => {
         const key = offset;
         offset += part.text.length + (part.highlighted ? 2 : 0);
@@ -231,7 +231,7 @@ export default function TrafficPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{t("traffic.title")}</h1>
+          <h1 className="font-semibold text-xl tracking-tight">{t("traffic.title")}</h1>
           <p className="text-muted-foreground text-sm">
             {t("traffic.subtitle")}
           </p>
@@ -239,7 +239,7 @@ export default function TrafficPage() {
         <div className="flex items-center gap-4 text-sm">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium",
+              "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-medium text-xs",
               traffic?.enabled
                 ? "border-emerald-500/20 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                 : "border-transparent bg-muted text-muted-foreground",
@@ -249,11 +249,11 @@ export default function TrafficPage() {
             {traffic?.enabled ? t("traffic.recording") : t("traffic.stopped")}
           </span>
           {traffic?.proxy && (
-            <span className="font-mono text-xs text-muted-foreground">
+            <span className="font-mono text-muted-foreground text-xs">
               {traffic.proxy}
             </span>
           )}
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {t("traffic.totalCount", { count: traffic?.count ?? 0 })}
           </span>
         </div>
@@ -317,7 +317,7 @@ export default function TrafficPage() {
           </SelectContent>
         </Select>
 
-        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="ml-auto flex items-center gap-2 text-muted-foreground text-xs">
           <span className="tabular-nums">
             {rangeStart}–{rangeEnd} / {total}
           </span>
@@ -347,9 +347,9 @@ export default function TrafficPage() {
 
       {/* Advanced Filter: Path / Status barrel / Response length range305k+ Where exactly is the package?*/}
       <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5">
-        <span className="pl-1 text-xs font-medium text-muted-foreground">{t("traffic.advFilter")}</span>
+        <span className="pl-1 font-medium text-muted-foreground text-xs">{t("traffic.advFilter")}</span>
         <div className="relative">
-          <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder={t("traffic.advBody")}
             value={body}
@@ -376,7 +376,7 @@ export default function TrafficPage() {
             <SelectItem value="5xx">5xx</SelectItem>
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1 text-muted-foreground text-xs">
           <span>{t("traffic.respLen")}</span>
           <Input type="number" min={0} placeholder={t("traffic.minB")} value={respMin} onChange={(e) => setRespMin(e.target.value)} className="h-8 w-24" />
           <span>–</span>
@@ -401,13 +401,13 @@ export default function TrafficPage() {
       </div>
 
       {taskFilter !== "all" && (
-        <p className="text-xs text-muted-foreground">{t("traffic.taskHint")}</p>
+        <p className="text-muted-foreground text-xs">{t("traffic.taskHint")}</p>
       )}
 
       {/* Check flow -> linked to findings (source of evidence) */}
       {selectedFlows.size > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">{t("traffic.selectedN", { count: selectedFlows.size })}</span>
+          <span className="text-muted-foreground text-sm">{t("traffic.selectedN", { count: selectedFlows.size })}</span>
           <Button size="sm" className="h-8" onClick={() => setLinkOpen(true)}>
             {t("traffic.linkToFinding")}
           </Button>
@@ -474,7 +474,7 @@ export default function TrafficPage() {
                         }
                       />
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="text-muted-foreground text-xs tabular-nums">
                       {fmtTime(e.ts)}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{e.host}</TableCell>
@@ -491,14 +491,14 @@ export default function TrafficPage() {
                     <TableCell>
                       <span
                         className={cn(
-                          "font-mono text-xs font-semibold tabular-nums",
+                          "font-mono font-semibold text-xs tabular-nums",
                           statusTone(e.status),
                         )}
                       >
                         {e.status}
                       </span>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-muted-foreground text-xs">
                       {e.content_type}
                     </TableCell>
                     <TableCell className="text-right text-xs tabular-nums">
@@ -522,7 +522,7 @@ export default function TrafficPage() {
                   <TableRow>
                     <TableCell
                       colSpan={8}
-                      className="py-12 text-center text-sm text-muted-foreground"
+                      className="py-12 text-center text-muted-foreground text-sm"
                     >
                       {traffic === null ? t("common.loading") : t("traffic.empty")}
                     </TableCell>
@@ -545,15 +545,15 @@ export default function TrafficPage() {
               <Badge variant="outline" className="shrink-0 font-mono text-xs">
                 {selected.method}
               </Badge>
-              <span className="max-w-[16rem] shrink-0 truncate font-mono text-xs font-semibold" title={selected.host}>
+              <span className="max-w-[16rem] shrink-0 truncate font-mono font-semibold text-xs" title={selected.host}>
                 {selected.host}
               </span>
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" title={selected.url}>
+              <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs" title={selected.url}>
                 {selected.url}
               </span>
               <span
                 className={cn(
-                  "shrink-0 font-mono text-xs font-semibold tabular-nums",
+                  "shrink-0 font-mono font-semibold text-xs tabular-nums",
                   statusTone(selected.status),
                 )}
               >
@@ -598,9 +598,9 @@ export default function TrafficPage() {
                 ] as const
               ).map(([key, label, body]) => (
                 <div key={key} className="flex min-h-0 min-w-0 flex-col gap-1">
-                  <span className="px-1 text-[11px] font-medium text-muted-foreground">{label}</span>
+                  <span className="px-1 font-medium text-[11px] text-muted-foreground">{label}</span>
                   {detailLoading ? (
-                    <div className="flex items-center gap-2 p-3 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2 p-3 text-muted-foreground text-xs">
                       <Loader2Icon className="size-3.5 animate-spin" />
                       {t("traffic.loadingBody")}
                     </div>

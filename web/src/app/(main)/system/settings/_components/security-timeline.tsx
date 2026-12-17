@@ -59,7 +59,7 @@ export function SecurityTimeline() {
         <CardDescription>{t("settings.timeline.hint")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <p className={verified ? "text-xs text-emerald-500" : "text-xs text-amber-500"} data-testid="timeline-status">
+        <p className={verified ? "text-emerald-500 text-xs" : "text-amber-500 text-xs"} data-testid="timeline-status">
           {timelineStatus(segments.length, verified, t)}
         </p>
         {canWrite && (

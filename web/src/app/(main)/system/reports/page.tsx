@@ -336,7 +336,7 @@ export default function ReportsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{t("reports.title")}</h1>
+        <h1 className="font-semibold text-xl tracking-tight">{t("reports.title")}</h1>
         <p className="text-muted-foreground text-sm">{t("reports.subtitle")}</p>
       </div>
 
@@ -381,7 +381,7 @@ export default function ReportsPage() {
                 {s.logo_path && (
                   <button
                     type="button"
-                    className="text-muted-foreground hover:text-destructive text-left text-xs"
+                    className="text-left text-muted-foreground text-xs hover:text-destructive"
                     onClick={() => setS({ ...s, logo_path: "" })}
                   >
                     {t("reports.clearLogo")}
@@ -465,17 +465,17 @@ export default function ReportsPage() {
                   <TableCell className="text-muted-foreground text-xs">{localeName(t, tpl.locale)}</TableCell>
                   <TableCell className="text-right">
                     <Button size="icon" variant="ghost" onClick={() => openEditTemplate(tpl)}>
-                      <PencilIcon className="text-muted-foreground size-4" />
+                      <PencilIcon className="size-4 text-muted-foreground" />
                     </Button>
                     <Button size="icon" variant="ghost" onClick={() => delTemplate(tpl.id)}>
-                      <TrashIcon className="text-muted-foreground size-4" />
+                      <TrashIcon className="size-4 text-muted-foreground" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
               {templates.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground py-8 text-center text-sm">
+                  <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
                     {t("reports.templatesEmpty")}
                   </TableCell>
                 </TableRow>
@@ -515,7 +515,7 @@ export default function ReportsPage() {
                   <TableCell className="max-w-xs truncate" title={reportTaskLabel(r)}>{reportTaskLabel(r)}</TableCell>
                   <TableCell className="font-mono text-xs">{r.filename}</TableCell>
                   <TableCell className="text-muted-foreground">{r.company || "—"}</TableCell>
-                  <TableCell className="tabular-nums text-xs">{fmtSize(r.size)}</TableCell>
+                  <TableCell className="text-xs tabular-nums">{fmtSize(r.size)}</TableCell>
                   <TableCell className="text-muted-foreground text-xs tabular-nums">{fmtTime(r.created_at)}</TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end gap-1.5">
@@ -539,7 +539,7 @@ export default function ReportsPage() {
               ))}
               {reports.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground py-12 text-center text-sm">
+                  <TableCell colSpan={6} className="py-12 text-center text-muted-foreground text-sm">
                     <FileTextIcon className="mx-auto mb-2 size-8 opacity-40" />
                     {t("reports.empty")}
                   </TableCell>
@@ -631,7 +631,7 @@ export default function ReportsPage() {
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label>{t("reports.selectFindings")}</Label>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 text-muted-foreground text-xs">
                     <span>{t("reports.findingsSelected", { n: selFindings.size, total: visibleFindings.length })}</span>
                     {visibleFindings.length > 0 && (
                       <>
@@ -661,12 +661,12 @@ export default function ReportsPage() {
                     </button>
                   </div>
                 </div>
-                {loadingFindings && <div className="text-sm text-muted-foreground py-2">{t("reports.findingsLoading")}</div>}
+                {loadingFindings && <div className="py-2 text-muted-foreground text-sm">{t("reports.findingsLoading")}</div>}
                 {!loadingFindings && taskFindings.length === 0 && (
-                  <div className="text-sm text-muted-foreground py-2">{t("reports.findingsEmpty")}</div>
+                  <div className="py-2 text-muted-foreground text-sm">{t("reports.findingsEmpty")}</div>
                 )}
                 {!loadingFindings && taskFindings.length > 0 && visibleFindings.length === 0 && (
-                  <div className="rounded-md border border-dashed py-6 text-center text-sm text-muted-foreground">
+                  <div className="rounded-md border border-dashed py-6 text-center text-muted-foreground text-sm">
                     {t("reports.findingsNoConfirmed")}
                   </div>
                 )}
@@ -685,7 +685,7 @@ export default function ReportsPage() {
                             <label
                               key={key}
                               htmlFor={`report-finding-${key}`}
-                              className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/40 cursor-pointer"
+                              className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/40"
                             >
                               <Checkbox id={`report-finding-${key}`} checked={selFindings.has(key)} onCheckedChange={() => toggleFinding(key)} />
                               <StatusBadge domain="severity" value={f.severity} dot className="shrink-0" />
@@ -693,7 +693,7 @@ export default function ReportsPage() {
                                 {f.enr_name || f.vulnclass || f.summary}
                               </span>
                               {typeof f.cvss_score === "number" && f.cvss_score > 0 && (
-                                <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
+                                <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                                   CVSS {f.cvss_score.toFixed(1)}
                                 </span>
                               )}

@@ -71,7 +71,7 @@ export default function RbacPage() {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <div className="flex items-center gap-3">
         <UsersRound className="size-6" />
-        <h1 className="text-xl font-semibold">{t("rbac.title")}</h1>
+        <h1 className="font-semibold text-xl">{t("rbac.title")}</h1>
       </div>
 
       {/* Top Summary */}
@@ -356,7 +356,7 @@ function RolesTab({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-semibold">{r.name}</h3>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{r.description || t("rbac.role.noDesc")}</p>
+                    <p className="mt-0.5 line-clamp-2 text-muted-foreground text-xs">{r.description || t("rbac.role.noDesc")}</p>
                   </div>
                   <Badge variant="outline" className={r.is_system ? "" : "border-violet-500/40 text-violet-600 dark:text-violet-400"}>
                     {r.is_system ? t("rbac.role.system") : t("rbac.role.custom")}
@@ -369,7 +369,7 @@ function RolesTab({
                     { v: scopeLabel(r.scope, t), l: t("rbac.role.statScope") },
                   ].map((s) => (
                     <div key={s.l} className="rounded-lg bg-muted/60 p-2">
-                      <div className="truncate text-sm font-semibold">{s.v}</div>
+                      <div className="truncate font-semibold text-sm">{s.v}</div>
                       <div className="mt-0.5 text-[0.68rem] text-muted-foreground">{s.l}</div>
                     </div>
                   ))}
@@ -522,7 +522,7 @@ function RoleDialog({
                 return (
                   <div key={mod} className="rounded-lg border bg-background p-2.5">
                     <div className="mb-2 flex items-center gap-2">
-                      <span className="text-sm font-medium text-primary">{moduleLabel(mod, t)}</span>
+                      <span className="font-medium text-primary text-sm">{moduleLabel(mod, t)}</span>
                     </div>
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {items.map((k) => (

@@ -321,7 +321,7 @@ export default function SecurityReviewPage() {
   if (!canRead) return null;
   return (
     <div className="flex flex-col gap-4" data-testid="security-review">
-      <h1 className="text-xl font-semibold">{t("securityReview.title")}</h1>
+      <h1 className="font-semibold text-xl">{t("securityReview.title")}</h1>
       <p className="text-muted-foreground text-sm">{t("securityReview.inertHint")}</p>
       <p className="text-muted-foreground text-sm">{t("securityReview.executeHint")}</p>
       <p className="text-muted-foreground text-sm">{t("securityReview.handoffHint")}</p>
@@ -367,7 +367,7 @@ export default function SecurityReviewPage() {
                   {t("securityReview.parsedEvidence", { format: parsedEvidence.format, count: parsedEvidence.records.length })}
                 </p>
                 {parsedEvidence.records.slice(0, 20).map((record) => (
-                  <p key={`${record.timestamp}|${record.host}|${record.severity}|${record.message}`} className="text-muted-foreground break-all">
+                  <p key={`${record.timestamp}|${record.host}|${record.severity}|${record.message}`} className="break-all text-muted-foreground">
                     {[record.timestamp, record.host, record.severity].filter(Boolean).join(" · ")}
                     {record.message ? ` · ${record.message}` : ""}
                   </p>
@@ -455,7 +455,7 @@ export default function SecurityReviewPage() {
             )}
             <div className="flex flex-col gap-1 text-xs" data-testid="rule-quarantine-list">
               {ruleQuarantine.map((row) => (
-                <p key={row.id} className="text-muted-foreground break-all">
+                <p key={row.id} className="break-all text-muted-foreground">
                   {row.engine} · {row.rules[0]?.name ?? t("securityReview.unnamedRule")} · {row.rule_count} · {row.digest.slice(0, 16)}…
                 </p>
               ))}
@@ -564,7 +564,7 @@ export default function SecurityReviewPage() {
           </CardContent>
           {gates.filter((gate) => gate.revision_id === change.id).slice(0, 1).map((gate) => (
             <CardContent key={`gate-${gate.id}`} className="flex flex-col gap-1" data-testid="gate-result" data-status={gate.status}>
-              <p className={gate.status === "ready" ? "text-sm text-emerald-500" : "text-sm text-amber-500"}>
+              <p className={gate.status === "ready" ? "text-emerald-500 text-sm" : "text-amber-500 text-sm"}>
                 {gate.status === "ready" ? t("securityReview.gateReady") : t("securityReview.gateBlocked")}
               </p>
               {gate.checks.map((check) => (
@@ -591,7 +591,7 @@ export default function SecurityReviewPage() {
             <CardTitle className="text-base">{t("securityReview.auditEntry")} #{log.id} · {log.action}</CardTitle>
             <CardDescription>{log.actor} · {log.result} · {log.created_at}</CardDescription>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">{log.message}</CardContent>
+          <CardContent className="text-muted-foreground text-sm">{log.message}</CardContent>
         </Card>
       ))}
       {runs.map((run) => (
@@ -633,7 +633,7 @@ export default function SecurityReviewPage() {
               </div>
             </CardContent>
           )}
-          {h.close_reason && <CardContent className="text-sm text-muted-foreground">{h.close_reason}</CardContent>}
+          {h.close_reason && <CardContent className="text-muted-foreground text-sm">{h.close_reason}</CardContent>}
         </Card>
       ))}
     </div>

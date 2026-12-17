@@ -25,7 +25,7 @@ function SourceCell({ row }: { row: InterceptApprovalRow }) {
   if (row.task_id) {
     return (
       <div className="space-y-0.5">
-        <div className="font-mono text-xs font-medium">{row.task_id}</div>
+        <div className="font-medium font-mono text-xs">{row.task_id}</div>
         <div className="text-[11px] text-muted-foreground">{row.agent_name || "—"}</div>
       </div>
     );
@@ -54,7 +54,7 @@ function StatusBadge({ status }: { status: string }) {
 function InputPreview({ input }: { input: Record<string, unknown> }) {
   const full = JSON.stringify(input, null, 2);
   const s = JSON.stringify(input);
-  const short = s.length > 120 ? s.slice(0, 120) + "…" : s;
+  const short = s.length > 120 ? `${s.slice(0, 120)}…` : s;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -123,7 +123,7 @@ export default function ApprovalsPage() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ClipboardListIcon className="h-5 w-5 text-muted-foreground" />
-          <h1 className="text-xl font-semibold">{t("approvals.title")}</h1>
+          <h1 className="font-semibold text-xl">{t("approvals.title")}</h1>
           {pending.length > 0 && (
             <Badge className="rounded-full bg-destructive text-destructive-foreground">{t("approvals.pendingBadge", { count: pending.length })}</Badge>
           )}
@@ -137,7 +137,7 @@ export default function ApprovalsPage() {
       {/* pending section */}
       {pending.length > 0 && (
         <section className="rounded-lg border border-amber-400/40 bg-amber-50/30 dark:bg-amber-950/10">
-          <div className="flex items-center gap-2 border-b border-amber-400/30 px-4 py-3 text-sm font-medium text-amber-700 dark:text-amber-400">
+          <div className="flex items-center gap-2 border-amber-400/30 border-b px-4 py-3 font-medium text-amber-700 text-sm dark:text-amber-400">
             <ShieldAlertIcon className="h-4 w-4" />
             {t("approvals.pendingSection", { count: pending.length })}
           </div>
@@ -158,7 +158,7 @@ export default function ApprovalsPage() {
                 <TableRow key={row.id}>
                   <TableCell className="text-muted-foreground">{row.id}</TableCell>
                   <TableCell>
-                    <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">{row.tool_name}</code>
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{row.tool_name}</code>
                   </TableCell>
                   <TableCell><SourceCell row={row} /></TableCell>
                   <TableCell>
@@ -167,7 +167,7 @@ export default function ApprovalsPage() {
                       : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                   <TableCell className="w-48 max-w-[12rem]"><InputPreview input={row.tool_input} /></TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmtTime(row.created_at)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground text-xs">{fmtTime(row.created_at)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1.5">
                       <Button
@@ -200,11 +200,11 @@ export default function ApprovalsPage() {
 
       {/* history section */}
       <section className="rounded-lg border">
-        <div className="border-b px-4 py-3 text-sm font-medium text-muted-foreground">
+        <div className="border-b px-4 py-3 font-medium text-muted-foreground text-sm">
           {t("approvals.allSection", { count: rows.length })}
         </div>
         {rows.length === 0 && !loading ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">{t("approvals.empty")}</div>
+          <div className="py-16 text-center text-muted-foreground text-sm">{t("approvals.empty")}</div>
         ) : (
           <Table>
             <TableHeader>
@@ -224,7 +224,7 @@ export default function ApprovalsPage() {
                 <TableRow key={row.id} className={row.status === "pending" ? "opacity-40" : ""}>
                   <TableCell className="text-muted-foreground">{row.id}</TableCell>
                   <TableCell>
-                    <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">{row.tool_name}</code>
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{row.tool_name}</code>
                   </TableCell>
                   <TableCell><SourceCell row={row} /></TableCell>
                   <TableCell>
@@ -234,8 +234,8 @@ export default function ApprovalsPage() {
                   </TableCell>
                   <TableCell className="w-48 max-w-[12rem]"><InputPreview input={row.tool_input} /></TableCell>
                   <TableCell><StatusBadge status={row.status} /></TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmtTime(row.created_at)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                  <TableCell className="whitespace-nowrap text-muted-foreground text-xs">{fmtTime(row.created_at)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                     {row.decided_at ? fmtTime(row.decided_at) : "—"}
                   </TableCell>
                 </TableRow>

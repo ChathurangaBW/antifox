@@ -61,8 +61,8 @@ function statusIcon(status: SessionStatus) {
 
 // fmtTokens renders a compact token count (1234 → 1.2k, 2_000_000 → 2M).
 function fmtTokens(n: number): string {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1) + "M";
-  if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
   return String(n);
 }
 
@@ -171,7 +171,7 @@ function SessionItem({
     >
       {icon}
       {s.intent_id && (
-        <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+        <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
           #{s.intent_id}
         </span>
       )}
@@ -180,7 +180,7 @@ function SessionItem({
         <ShieldAlertIcon className="size-3.5 shrink-0 text-amber-500" />
       )}
       {s.live && (
-        <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+        <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 font-medium text-[10px] text-blue-600 dark:text-blue-400">
           <span className="size-1 animate-pulse rounded-full bg-blue-500" />
           Real time
         </span>
@@ -563,10 +563,10 @@ export function SessionsTab({ taskId }: { taskId: string }) {
       {/* Left: session list */}
       <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
         <div className="border-b px-3 py-2">
-          <div className="text-xs font-medium text-muted-foreground">Session List</div>
+          <div className="font-medium text-muted-foreground text-xs">Session List</div>
           {taskTokens && (
             <div
-              className="mt-1 text-[11px] tabular-nums text-muted-foreground"
+              className="mt-1 text-[11px] text-muted-foreground tabular-nums"
               title="Total tokens for all agents in the whole task"
             >
               Grand total · input {fmtTokens(taskTokens.input_tokens)} · cache{" "}
@@ -574,7 +574,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
             </div>
           )}
         </div>
-        <ScrollArea type="auto" className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
+        <ScrollArea type="auto" className="[&_[data-slot=scroll-area-viewport]>div]:block! min-h-0 flex-1">
           <div className="flex w-full flex-col gap-3 p-2">
             {(["mainagent", "planner", "worker"] as const).map((role) => {
               const items = grouped[role];
@@ -582,7 +582,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
               const Meta = roleMeta[role];
               return (
                 <div key={role} className="flex flex-col gap-0.5">
-                  <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
+                  <div className="flex items-center gap-1.5 px-2 py-1 font-medium text-muted-foreground text-xs">
                     <Meta.icon className="size-3.5" />
                     {Meta.label}
                   </div>
@@ -603,7 +603,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
               );
             })}
             {loaded && !workerSessions.length && (
-              <div className="px-2 py-1 text-xs text-muted-foreground">
+              <div className="px-2 py-1 text-muted-foreground text-xs">
                 Not operational Worker Session.
               </div>
             )}
@@ -620,7 +620,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
             // Worker: the intent moved into the transcript as a message, so the
             // header shows a stable generic label (intent JSON stays on hover).
             const title = isWorker ? "Worker Execute Session" : active.title;
-            const titleEl = <span className="text-sm font-medium">{title}</span>;
+            const titleEl = <span className="font-medium text-sm">{title}</span>;
             return meta?.json ? (
               <Tooltip>
                 <TooltipTrigger asChild>{titleEl}</TooltipTrigger>
@@ -633,12 +633,12 @@ export function SessionsTab({ taskId }: { taskId: string }) {
             ) : titleEl;
           })()}
           {active.live && (
-            <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+            <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 font-medium text-[10px] text-blue-600 dark:text-blue-400">
               <span className="size-1 animate-pulse rounded-full bg-blue-500" />
               Real time
             </span>
           )}
-          <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="ml-auto flex items-center gap-3 text-muted-foreground text-xs">
             {tokenTotal.any && (
               <span title="input / cache(read) / output tokens">
                 input {fmtTokens(tokenTotal.i)} · cache {fmtTokens(tokenTotal.cr)} · output {fmtTokens(tokenTotal.o)}
@@ -662,11 +662,11 @@ export function SessionsTab({ taskId }: { taskId: string }) {
             the panel instead of overflowing horizontally. */}
         <ScrollArea
           type="auto"
-          className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!"
+          className="[&_[data-slot=scroll-area-viewport]>div]:block! min-h-0 min-w-0 flex-1"
         >
           <div className="min-w-0 max-w-full p-4" ref={contentRef}>
             {!loaded && (
-              <div className="flex items-center gap-2 pl-9 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 pl-9 text-muted-foreground text-xs">
                 <Loader2Icon className="size-3.5 animate-spin" />
                 Loading active stream...
               </div>
@@ -675,7 +675,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
               <Transcript activity={activity} live={active.live} taskId={taskId} chat={isMain} />
             )}
             {loaded && activity.length === 0 && (
-              <div className="pl-9 text-xs text-muted-foreground">
+              <div className="pl-9 text-muted-foreground text-xs">
                 {isMain
                   ? "No dialogue yet. Here's to God. Agent Sending messages, directing exploration or intervening processes."
                   : "No activity records are available."}

@@ -39,7 +39,7 @@ function workerColor(name: string): string {
 }
 
 const chip = (worker: string) =>
-  "mt-0.5 shrink-0 rounded px-1 text-[9px] font-medium text-white " + workerColor(worker);
+  `mt-0.5 shrink-0 rounded px-1 text-[9px] font-medium text-white ${workerColor(worker)}`;
 
 // A tool group pairs a tool_use with its matching tool_result (by tool_use_id);
 // a run of consecutive conversational steps (text/thinking/result) from the same
@@ -132,7 +132,7 @@ function toolInputText(tool: string, raw: string): string {
   if (m) {
     try {
       // re-wrap the captured body and parse to unescape \n, \", \\, etc.
-      return JSON.parse('"' + m[1] + '"');
+      return JSON.parse(`"${m[1]}"`);
     } catch {
       // truncated mid-escape — unescape the common sequences best-effort.
       const escapes: Record<string, string> = { n: "\n", r: "\r", t: "\t" };
@@ -212,14 +212,14 @@ function InterceptCard({
     : null;
 
   return (
-    <div className="my-2 rounded-lg border border-amber-400/50 bg-amber-50/40 dark:bg-amber-950/15 p-3 text-xs">
+    <div className="my-2 rounded-lg border border-amber-400/50 bg-amber-50/40 p-3 text-xs dark:bg-amber-950/15">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
+        <div className="flex min-w-0 items-start gap-2">
           <ShieldAlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1.5 font-medium">
               <span className="text-amber-700 dark:text-amber-400">{t("transcript.intercept.approvalRequest")}</span>
-              <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 font-mono text-amber-800 dark:text-amber-300">
+              <code className="rounded bg-amber-100 px-1 font-mono text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
                 {toolName}
               </code>
               {pendingId && (
@@ -227,14 +227,14 @@ function InterceptCard({
               )}
             </div>
             {inputStr && (
-              <p className="font-mono text-muted-foreground truncate">{inputStr}</p>
+              <p className="truncate font-mono text-muted-foreground">{inputStr}</p>
             )}
           </div>
         </div>
 
         {decided ? (
           <span className={
-            "shrink-0 rounded px-2 py-0.5 text-[11px] font-medium " +
+            "shrink-0 rounded px-2 py-0.5 font-medium text-[11px]" +
             decisionTone(decided)
           }>
             {decisionLabel(decided, t)}
@@ -299,7 +299,7 @@ function ToolBlock({
     use?.summary.startsWith(toolName) ? use.summary.slice(toolName.length).trimStart() : (use?.summary ?? "");
   const cmd = toolInputText(toolName, rawCmd);
   // status only — the full result lives behind the expand (【Output), not previewed inline
-  let statusText = "✕ " + t("transcript.tool.failed");
+  let statusText = `✕ ${t("transcript.tool.failed")}`;
   if (running) statusText = t("transcript.tool.executing");
   else if (ok) statusText = "✓";
 
@@ -343,14 +343,14 @@ function ToolBlock({
         <span className="mt-0.5 text-muted-foreground">
           {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </span>
-        <ToolIcon className={"mt-0.5 size-3.5 shrink-0 " + (running ? "text-sky-600 dark:text-sky-400" : statusTone)} />
+        <ToolIcon className={`mt-0.5 size-3.5 shrink-0${running ? "text-sky-600 dark:text-sky-400" : statusTone}`} />
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
         <span className="shrink-0 font-medium text-sky-600 dark:text-sky-400">{toolName}</span>
         {cmd && <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{cmd}</span>}
-        <span className={"ml-auto shrink-0 font-medium " + statusTone}>{statusText}</span>
+        <span className={`ml-auto shrink-0 font-medium${statusTone}`}>{statusText}</span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
+        <pre className="mb-1 ml-7 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
           {detail ?? t("common.loading")}
         </pre>
       )}
@@ -414,15 +414,15 @@ function MessageBlock({
         <span className="mt-0.5 text-muted-foreground">
           {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </span>
-        <Icon className={"mt-0.5 size-3.5 shrink-0 " + tone} />
+        <Icon className={`mt-0.5 size-3.5 shrink-0${tone}`} />
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
-        <span className={"min-w-0 flex-1 truncate " + tone}>
+        <span className={`min-w-0 flex-1 truncate${tone}`}>
           {body}
           {hasThinking && <span className="ml-1 text-[10px] text-muted-foreground">· {t("transcript.msg.hasReasoning")}</span>}
         </span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
+        <pre className="mb-1 ml-7 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
           {detail ?? t("common.loading")}
         </pre>
       )}
@@ -453,7 +453,7 @@ function UserRow({ step, intent, getDetail }: { step: Activity; intent?: boolean
   }, [step.seq, getDetail, step.summary]);
   return (
     <div className="mt-3 mb-2 flex justify-end gap-2">
-      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-tr-sm bg-primary px-3 py-1.5 text-sm text-primary-foreground">
+      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-tr-sm bg-primary px-3 py-1.5 text-primary-foreground text-sm">
         {full ?? step.summary}
       </div>
       <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -488,7 +488,7 @@ function AnswerBlock({ step, getDetail }: { step: Activity; getDetail: (seq: num
   if (step.is_error) tone = "text-sm text-red-600 dark:text-red-400";
   else if (cancelled) tone = "border border-dashed text-muted-foreground text-sm italic";
   return (
-    <div className="mb-2 mt-1 flex">
+    <div className="mt-1 mb-2 flex">
       <div
         className={`min-w-0 flex-1 break-words rounded-lg bg-muted px-3 py-2 ${tone}`}
         data-outcome={step.outcome}
@@ -531,18 +531,18 @@ function ExecView({
   function renderGroup(g: ReturnType<typeof groupSteps>[number]): React.ReactNode {
     if (g.type === "round") {
       return (
-        <div key={"r" + g.key} className="my-2 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
+        <div key={`r${g.key}`} className="my-2 flex items-center gap-2 font-medium text-[10px] text-muted-foreground">
           <span className="h-px flex-1 bg-border" />
           {g.label || t("transcript.round.new")}
           <span className="h-px flex-1 bg-border" />
         </div>
       );
     }
-    if (g.type === "user") return <UserRow key={"u" + g.key} step={g.step} intent={g.intent} getDetail={getDetail} />;
-    if (g.type === "answer") return <AnswerBlock key={"a" + g.key} step={g.step} getDetail={getDetail} />;
-    if (g.type === "tool") return <ToolBlock key={"t" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />;
-    if (g.type === "intercept") return <InterceptCard key={"ic" + g.key} step={g.step} getDetail={getDetail} />;
-    return <MessageBlock key={"m" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />;
+    if (g.type === "user") return <UserRow key={`u${g.key}`} step={g.step} intent={g.intent} getDetail={getDetail} />;
+    if (g.type === "answer") return <AnswerBlock key={`a${g.key}`} step={g.step} getDetail={getDetail} />;
+    if (g.type === "tool") return <ToolBlock key={`t${g.key}`} group={g} getDetail={getDetail} showWorker={showWorker} />;
+    if (g.type === "intercept") return <InterceptCard key={`ic${g.key}`} step={g.step} getDetail={getDetail} />;
+    return <MessageBlock key={`m${g.key}`} group={g} getDetail={getDetail} showWorker={showWorker} />;
   }
   return (
     <div className="flex flex-col">
@@ -572,7 +572,7 @@ export function Transcript({
     <div className="flex flex-col gap-1">
       <ExecView activity={activity} taskId={taskId} chat={chat} fetchDetail={fetchDetail} />
       {live && (
-        <div className="flex items-center gap-2 pl-2 pt-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 pt-1 pl-2 text-muted-foreground text-xs">
           <span className="flex gap-1">
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.3s]" />
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.15s]" />

@@ -136,7 +136,7 @@ function ActionBadge({ action }: { action: InterceptAction }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+      <Label className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
         {label}
       </Label>
       {children}
@@ -313,15 +313,15 @@ export default function InterceptPage() {
       {/* ---- header ---- */}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-2.5">
-          <ShieldAlertIcon className="h-5 w-5 mt-0.5 shrink-0" />
+          <ShieldAlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
           <div>
-            <h1 className="text-lg font-semibold leading-tight">{tr("intercept.title")}</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <h1 className="font-semibold text-lg leading-tight">{tr("intercept.title")}</h1>
+            <p className="mt-0.5 text-muted-foreground text-sm">
               {tr("intercept.subtitle")}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           <Button variant="outline" size="sm" onClick={openScope}>
             <ListFilterIcon className="h-4 w-4" />
             {tr("intercept.scope")}
@@ -336,11 +336,11 @@ export default function InterceptPage() {
       {/* ---- rules table ---- */}
       <Card>
         <CardContent className="p-0">
-          {loading && <p className="p-6 text-sm text-muted-foreground">{tr("common.loading")}</p>}
+          {loading && <p className="p-6 text-muted-foreground text-sm">{tr("common.loading")}</p>}
           {!loading && rules.length === 0 && (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <ShieldAlertIcon className="h-8 w-8 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">{tr("intercept.empty")}</p>
+              <p className="text-muted-foreground text-sm">{tr("intercept.empty")}</p>
               <Button size="sm" variant="outline" onClick={openNew} disabled={!canEditPolicy}>
                 <PlusIcon className="h-4 w-4" />
                 {tr("intercept.createFirst")}
@@ -369,17 +369,17 @@ export default function InterceptPage() {
                     </TableCell>
                     <TableCell className="font-medium text-sm">{rule.name}</TableCell>
                     <TableCell>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-muted-foreground text-xs">
                         {rule.match_target === "tool_name" ? tr("intercept.targetName") : tr("intercept.targetInput")}
                       </span>
                     </TableCell>
                     <TableCell>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-muted-foreground text-xs">
                         {rule.match_type === "regex" ? tr("intercept.typeRegex") : tr("intercept.typeString")}
                       </span>
                     </TableCell>
                     <TableCell className="max-w-[220px]">
-                      <code className="block truncate rounded bg-muted px-1.5 py-0.5 text-xs font-mono">
+                      <code className="block truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
                         {rule.pattern}
                       </code>
                       {rule.expires_at && (
@@ -435,7 +435,7 @@ export default function InterceptPage() {
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <Field label={tr("common.name")}>
               <Input
                 placeholder={tr("intercept.namePlaceholder")}
@@ -448,7 +448,7 @@ export default function InterceptPage() {
               <Input
                 type="number"
                 value={form.priority}
-                onChange={(e) => set({ priority: parseInt(e.target.value) || 0 })}
+                onChange={(e) => set({ priority: Number.parseInt(e.target.value, 10) || 0 })}
               />
             </Field>
 
@@ -488,10 +488,10 @@ export default function InterceptPage() {
                 className={regexErr ? "border-destructive focus-visible:ring-destructive" : ""}
               />
               {regexErr && (
-                <p className="text-xs text-destructive mt-1">{regexErr}</p>
+                <p className="mt-1 text-destructive text-xs">{regexErr}</p>
               )}
               {regexWarn && (
-                <p className="text-xs text-amber-600 mt-1">{tr("intercept.regexWarnPre")}<code className="font-mono">(?i)</code>{tr("intercept.regexWarnPost")}</p>
+                <p className="mt-1 text-amber-600 text-xs">{tr("intercept.regexWarnPre")}<code className="font-mono">(?i)</code>{tr("intercept.regexWarnPost")}</p>
               )}
             </Field>
 
@@ -528,8 +528,8 @@ export default function InterceptPage() {
                 <Separator />
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium">{tr("intercept.timeoutTitle")}</p>
-                    <p className="text-xs text-muted-foreground">{tr("intercept.timeoutDesc")}</p>
+                    <p className="font-medium text-sm">{tr("intercept.timeoutTitle")}</p>
+                    <p className="text-muted-foreground text-xs">{tr("intercept.timeoutDesc")}</p>
                   </div>
                   <Switch
                     checked={form.timeout_enabled}
@@ -581,10 +581,10 @@ export default function InterceptPage() {
               <Input type="datetime-local" value={form.expires_at}
                 onChange={(e) => set({ expires_at: e.target.value })} />
             </Field>
-            <p className="text-xs text-muted-foreground">{tr("intercept.expiryDesc")}</p>
+            <p className="text-muted-foreground text-xs">{tr("intercept.expiryDesc")}</p>
           </div>
 
-          <SheetFooter className="border-t px-6 py-4 flex-row justify-end gap-2">
+          <SheetFooter className="flex-row justify-end gap-2 border-t px-6 py-4">
             <Button variant="outline" onClick={() => setOpen(false)}>{tr("common.cancel")}</Button>
             <Button onClick={handleSave} disabled={!canEditPolicy || saving || !!regexErr}>
               {saving ? tr("common.saving") : tr("common.save")}
@@ -595,7 +595,7 @@ export default function InterceptPage() {
 
       {/* ---- scope dialog ---- */}
       <Dialog open={scopeOpen} onOpenChange={setScopeOpen}>
-        <DialogContent className="sm:max-w-lg flex flex-col overflow-hidden p-0 gap-0" style={{ maxHeight: "min(80vh, 560px)" }}>
+        <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-lg" style={{ maxHeight: "min(80vh, 560px)" }}>
           <DialogHeader className="shrink-0 border-b px-6 py-4">
             <DialogTitle className="flex items-center gap-2">
               <ListFilterIcon className="h-4 w-4" />
@@ -606,14 +606,14 @@ export default function InterceptPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
             {scopeLoading ? (
-              <p className="text-sm text-muted-foreground py-4">{tr("common.loading")}</p>
+              <p className="py-4 text-muted-foreground text-sm">{tr("common.loading")}</p>
             ) : (
               toolGroups.map((group, gi) => (
                 <div key={group.label}>
                   {gi > 0 && <Separator className="mb-5" />}
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                  <p className="mb-2 font-semibold text-[10px] text-muted-foreground uppercase tracking-wider">
                     {group.label}
                   </p>
                   <div className="space-y-0.5">
@@ -625,7 +625,7 @@ export default function InterceptPage() {
                           checked={enabledTools.has(t.key)}
                           onCheckedChange={(v) => toggleTool(t.key, v)}
                         />
-                        <label htmlFor={`scope-${t.key}`} className="flex-1 min-w-0 cursor-pointer">
+                        <label htmlFor={`scope-${t.key}`} className="min-w-0 flex-1 cursor-pointer">
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono text-sm">{t.key}</span>
                             {(t.kind && t.kind !== "builtin") && (
@@ -633,7 +633,7 @@ export default function InterceptPage() {
                             )}
                           </div>
                           {t.description && (
-                            <p className="text-[11px] text-muted-foreground line-clamp-1">{t.description}</p>
+                            <p className="line-clamp-1 text-[11px] text-muted-foreground">{t.description}</p>
                           )}
                         </label>
                       </div>
@@ -644,7 +644,7 @@ export default function InterceptPage() {
             )}
           </div>
 
-          <div className="shrink-0 border-t px-6 py-3 flex justify-end gap-2">
+          <div className="flex shrink-0 justify-end gap-2 border-t px-6 py-3">
             <Button variant="outline" size="sm" onClick={() => setScopeOpen(false)}>{tr("common.cancel")}</Button>
             <Button size="sm" onClick={saveScope} disabled={!canEditPolicy || scopeSaving || scopeLoading}>
               {scopeSaving ? tr("common.saving") : tr("common.save")}

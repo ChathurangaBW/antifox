@@ -44,7 +44,7 @@ function StatCard({
         <CardTitle className="text-2xl tabular-nums">{value}</CardTitle>
       </CardHeader>
       {sub && (
-        <CardContent className="text-xs text-muted-foreground">{sub}</CardContent>
+        <CardContent className="text-muted-foreground text-xs">{sub}</CardContent>
       )}
     </Card>
   );
@@ -116,17 +116,17 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
-            <div className="text-xs text-muted-foreground">{t("taskDetail.overview.engineState")}</div>
+            <div className="text-muted-foreground text-xs">{t("taskDetail.overview.engineState")}</div>
             <div className="mt-1"><TaskObservationStatus observation={observation} /></div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground">{t("taskDetail.overview.runningWorker")}</div>
-            <div className="mt-1 text-lg font-semibold tabular-nums">
+            <div className="text-muted-foreground text-xs">{t("taskDetail.overview.runningWorker")}</div>
+            <div className="mt-1 font-semibold text-lg tabular-nums">
               {stats?.active_task ? stats.active_task.in_flight : "—"}
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground">{t("taskDetail.overview.recentActivity")}</div>
+            <div className="text-muted-foreground text-xs">{t("taskDetail.overview.recentActivity")}</div>
             <div className="mt-1 inline-flex items-center gap-1 text-sm">
               <ClockIcon className="size-3.5" />
               {task?.last_activity_unix && task.last_activity_unix > 0
@@ -135,14 +135,14 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground">
+            <div className="text-muted-foreground text-xs">
               {t("taskDetail.overview.goals", { met: task?.goals_met ?? 0, total: task?.goals_total ?? 0 })}
             </div>
             <Progress value={goalsPct} className="mt-2" />
           </div>
           {task?.completed_unix && task.completed_unix > 0 ? (
             <div>
-              <div className="text-xs text-muted-foreground">{t("taskDetail.overview.completedAt")}</div>
+              <div className="text-muted-foreground text-xs">{t("taskDetail.overview.completedAt")}</div>
               <div className="mt-1 inline-flex items-center gap-1 text-sm">
                 <ClockIcon className="size-3.5" />
                 {new Date(task.completed_unix * 1000).toLocaleString(i18n.resolvedLanguage)}
@@ -193,7 +193,7 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
       </Card>
 
       {/* Work set */}
-      {detailsStale && <p role="status" className="text-sm text-muted-foreground">{t("taskDetail.observation.detailsStale")}</p>}
+      {detailsStale && <p role="status" className="text-muted-foreground text-sm">{t("taskDetail.observation.detailsStale")}</p>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader>
@@ -209,7 +209,7 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
               </div>
             ))}
             {running.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("taskDetail.overview.noRunningIntents")}</p>
+              <p className="text-muted-foreground text-sm">{t("taskDetail.overview.noRunningIntents")}</p>
             )}
           </CardContent>
         </Card>
@@ -222,28 +222,28 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <div className="text-2xl font-semibold tabular-nums text-red-600">
+              <div className="font-semibold text-2xl text-red-600 tabular-nums">
                 {taskFindings.length}
               </div>
-              <div className="text-xs text-muted-foreground">{t("taskDetail.overview.recordedFindings")}</div>
+              <div className="text-muted-foreground text-xs">{t("taskDetail.overview.recordedFindings")}</div>
             </div>
             <div>
-              <div className="text-2xl font-semibold tabular-nums text-blue-600">
+              <div className="font-semibold text-2xl text-blue-600 tabular-nums">
                 {running.length}
               </div>
-              <div className="text-xs text-muted-foreground">{t("taskDetail.overview.executing")}</div>
+              <div className="text-muted-foreground text-xs">{t("taskDetail.overview.executing")}</div>
             </div>
             <div>
-              <div className="text-2xl font-semibold tabular-nums">
+              <div className="font-semibold text-2xl tabular-nums">
                 {open.length}
               </div>
-              <div className="text-xs text-muted-foreground">{t("taskDetail.overview.frontierPending")}</div>
+              <div className="text-muted-foreground text-xs">{t("taskDetail.overview.frontierPending")}</div>
             </div>
             <div>
-              <div className="text-2xl font-semibold tabular-nums text-red-600">
+              <div className="font-semibold text-2xl text-red-600 tabular-nums">
                 {blocked.length}
               </div>
-              <div className="text-xs text-muted-foreground">{t("taskDetail.overview.blockedIntents")}</div>
+              <div className="text-muted-foreground text-xs">{t("taskDetail.overview.blockedIntents")}</div>
             </div>
           </CardContent>
         </Card>
@@ -262,7 +262,7 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
               </div>
             ))}
             {taskFindings.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("taskDetail.overview.noFindings")}</p>
+              <p className="text-muted-foreground text-sm">{t("taskDetail.overview.noFindings")}</p>
             )}
           </CardContent>
         </Card>

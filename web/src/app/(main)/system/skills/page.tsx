@@ -434,7 +434,7 @@ export default function SkillsPage() {
                 }
                 <span className="flex-1 truncate">{node.name}</span>
               </button>
-              <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
+              <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
                 <Button size="icon" variant="ghost" className="size-5" title={t("skills.newFile")}
                   onClick={(e) => { e.stopPropagation(); startCreate(skill, node.path, "file"); }}>
                   <FilePlusIcon className="size-3 text-muted-foreground" />
@@ -480,7 +480,7 @@ export default function SkillsPage() {
             <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
           </button>
-          <Button size="icon" variant="ghost" className="ml-auto hidden size-5 group-hover:flex group-focus-within:flex"
+          <Button size="icon" variant="ghost" className="ml-auto hidden size-5 group-focus-within:flex group-hover:flex"
             title={t("skills.deleteFile")}
             onClick={(e) => { e.stopPropagation(); void deletePath(skill, node.path); }}>
             <Trash2Icon className="size-3 text-destructive" />
@@ -498,12 +498,12 @@ export default function SkillsPage() {
     <div data-content-padding="false" className="flex flex-1 flex-col overflow-hidden">
       <div className="flex items-center justify-between border-b px-4 py-2.5 lg:px-6">
         <div className="flex flex-col gap-0.5">
-          <h1 className="text-sm font-semibold leading-tight">Skill</h1>
+          <h1 className="font-semibold text-sm leading-tight">Skill</h1>
           <p className="text-muted-foreground text-xs">{t("skills.subtitle")}</p>
         </div>
         <div className="flex items-center gap-3">
           {stats && (
-            <span className="text-muted-foreground hidden text-xs sm:inline">
+            <span className="hidden text-muted-foreground text-xs sm:inline">
               {t("skills.stats.summaryChip", {
                 invoked: stats.invoked_count,
                 installed: stats.installed_count,
@@ -576,14 +576,14 @@ export default function SkillsPage() {
                         {(statByName[s.name]?.calls ?? 0) > 0 && (
                           <Badge
                             variant="secondary"
-                            className="shrink-0 px-1.5 py-0 text-[10px] tabular-nums group-hover:hidden group-focus-within:hidden"
+                            className="shrink-0 px-1.5 py-0 text-[10px] tabular-nums group-focus-within:hidden group-hover:hidden"
                             title={t("skills.stats.callsTitle", { n: statByName[s.name].calls })}
                           >
                             {statByName[s.name].calls}
                           </Badge>
                         )}
                       </button>
-                      <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
+                      <span className="ml-auto hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
                         <Button size="icon" variant="ghost" className="size-5" title={t("skills.newFile")}
                           onClick={(e) => { e.stopPropagation(); startCreate(s.name, "", "file"); }}>
                           <FilePlusIcon className="size-3 text-muted-foreground" />
@@ -612,7 +612,7 @@ export default function SkillsPage() {
               })}
 
               {skills.length === 0 && (
-                <p className="p-3 text-xs text-muted-foreground">{t("skills.emptyTree")}</p>
+                <p className="p-3 text-muted-foreground text-xs">{t("skills.emptyTree")}</p>
               )}
             </div>
           </ScrollArea>
@@ -622,35 +622,35 @@ export default function SkillsPage() {
         <div className="flex flex-1 flex-col overflow-auto p-4">
           {!selected && (
             <div className="flex h-full items-center justify-center">
-              <p className="text-sm text-muted-foreground">{t("skills.selectHint")}</p>
+              <p className="text-muted-foreground text-sm">{t("skills.selectHint")}</p>
             </div>
           )}
 
           {selected && selected.path === null && selectedSkill && (
             <div className="max-w-xl space-y-5">
               <div>
-                <h2 className="font-mono text-base font-semibold">{selectedSkill.name}</h2>
+                <h2 className="font-mono font-semibold text-base">{selectedSkill.name}</h2>
                 {selectedSkill.description && (
-                  <p className="mt-1 text-sm text-muted-foreground">{selectedSkill.description}</p>
+                  <p className="mt-1 text-muted-foreground text-sm">{selectedSkill.description}</p>
                 )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {selectedSkill.license && (
-                    <Badge variant="outline" className="text-xs font-normal">License: {selectedSkill.license}</Badge>
+                    <Badge variant="outline" className="font-normal text-xs">License: {selectedSkill.license}</Badge>
                   )}
                   {selectedSkill.compatibility && (
-                    <Badge variant="secondary" className="text-xs font-normal">{selectedSkill.compatibility}</Badge>
+                    <Badge variant="secondary" className="font-normal text-xs">{selectedSkill.compatibility}</Badge>
                   )}
                 </div>
               </div>
 
               {/* ── Association MCP ── */}
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">
+                <Label className="text-muted-foreground text-xs">
                   {t("skills.linkMcp")}
                   <span className="ml-1 font-normal">{t("skills.linkMcpHint")}</span>
                 </Label>
                 {mcpOptions.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{t("skills.noMcp")}</p>
+                  <p className="text-muted-foreground text-xs">{t("skills.noMcp")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-x-4 gap-y-2">
                     {mcpOptions.map((m) => (
@@ -669,7 +669,7 @@ export default function SkillsPage() {
 
               {/* ── Visibility ── */}
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">{t("skills.visibilityLabel")}</Label>
+                <Label className="text-muted-foreground text-xs">{t("skills.visibilityLabel")}</Label>
                 <div className="space-y-2">
                   {agents.map((a) => (
                     <label key={a.key} htmlFor={`skill-detail-agent-${a.id}`} className="flex cursor-pointer items-center gap-2 text-sm">
@@ -682,7 +682,7 @@ export default function SkillsPage() {
                     </label>
                   ))}
                   {agents.length === 0 && (
-                    <span className="text-xs text-muted-foreground">{t("skills.noAgent")}</span>
+                    <span className="text-muted-foreground text-xs">{t("skills.noAgent")}</span>
                   )}
                 </div>
               </div>
@@ -691,7 +691,7 @@ export default function SkillsPage() {
 
           {selected && selected.path !== null && (
             <div className="flex h-full flex-col gap-2">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs">
                 <span className="font-medium text-foreground">{selected.skill}</span>
                 <span>/</span>
                 <span className="font-mono">{selected.path}</span>
@@ -700,7 +700,7 @@ export default function SkillsPage() {
                 </Button>
               </div>
               {fileLoading ? (
-                <p className="text-xs text-muted-foreground">{t("common.loading")}</p>
+                <p className="text-muted-foreground text-xs">{t("common.loading")}</p>
               ) : (
                 <Textarea
                   className="flex-1 resize-none font-mono text-xs"
@@ -729,8 +729,8 @@ export default function SkillsPage() {
               { label: t("skills.stats.totalCalls"), value: stats?.total_calls ?? 0 },
             ].map((m) => (
               <div key={m.label} className="rounded-md border p-2 text-center">
-                <div className="text-lg font-semibold tabular-nums">{m.value}</div>
-                <div className="text-muted-foreground text-[11px]">{m.label}</div>
+                <div className="font-semibold text-lg tabular-nums">{m.value}</div>
+                <div className="text-[11px] text-muted-foreground">{m.label}</div>
               </div>
             ))}
           </div>
@@ -745,7 +745,7 @@ export default function SkillsPage() {
                         {t("skills.stats.callsN", { n: st.calls })}
                       </Badge>
                     </div>
-                    <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                       <span>{t("skills.stats.lastAt")}: {st.last_at ? new Date(st.last_at).toLocaleString() : "—"}</span>
                     </div>
                     {Object.keys(st.by_agent).length > 0 && (
@@ -763,7 +763,7 @@ export default function SkillsPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground py-8 text-center text-sm">{t("skills.stats.empty")}</p>
+              <p className="py-8 text-center text-muted-foreground text-sm">{t("skills.stats.empty")}</p>
             )}
           </ScrollArea>
         </SheetContent>
@@ -781,7 +781,7 @@ export default function SkillsPage() {
               <TabsTrigger value="mcp">
                 {t("skills.linkMcp")}
                 {newMcps.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
+                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground leading-none">
                     {newMcps.length}
                   </span>
                 )}
@@ -789,7 +789,7 @@ export default function SkillsPage() {
               <TabsTrigger value="visibility">
                 {t("skills.visibility")}
                 {newVisibility.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
+                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground leading-none">
                     {newVisibility.length}
                   </span>
                 )}
@@ -797,7 +797,7 @@ export default function SkillsPage() {
             </TabsList>
 
             {/* Basic information */}
-            <TabsContent value="basic" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 pt-4 data-[state=inactive]:hidden">
+            <TabsContent value="basic" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4 data-[state=inactive]:hidden">
               <div className="grid gap-1.5">
                 <Label htmlFor="sk-name">{t("common.name")} <span className="text-destructive">*</span></Label>
                 <Input id="sk-name" placeholder="sqli-deepdive" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -820,7 +820,7 @@ export default function SkillsPage() {
                 </div>
               </div>
               <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-                <Label htmlFor="sk-inst">{t("skills.body")} <span className="text-muted-foreground text-xs font-normal">{t("skills.bodyHint")}</span></Label>
+                <Label htmlFor="sk-inst">{t("skills.body")} <span className="font-normal text-muted-foreground text-xs">{t("skills.bodyHint")}</span></Label>
                 <Textarea id="sk-inst"
                   className="min-h-40 flex-1 resize-none font-mono text-sm leading-relaxed"
                   placeholder={t("skills.bodyPlaceholder")}
@@ -829,10 +829,10 @@ export default function SkillsPage() {
             </TabsContent>
 
             {/* Association MCP */}
-            <TabsContent value="mcp" className="overflow-y-auto px-4 pb-4 pt-4 data-[state=inactive]:hidden">
-              <p className="mb-3 text-xs text-muted-foreground">{t("skills.linkMcpHint2")}</p>
+            <TabsContent value="mcp" className="overflow-y-auto px-4 pt-4 pb-4 data-[state=inactive]:hidden">
+              <p className="mb-3 text-muted-foreground text-xs">{t("skills.linkMcpHint2")}</p>
               {mcpOptions.length === 0 ? (
-                <p className="text-xs text-muted-foreground">{t("skills.noMcp")}</p>
+                <p className="text-muted-foreground text-xs">{t("skills.noMcp")}</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {mcpOptions.map((m) => (
@@ -852,10 +852,10 @@ export default function SkillsPage() {
             </TabsContent>
 
             {/* Visibility */}
-            <TabsContent value="visibility" className="overflow-y-auto px-4 pb-4 pt-4 data-[state=inactive]:hidden">
-              <p className="mb-3 text-xs text-muted-foreground">{t("skills.visibilityHint")}</p>
+            <TabsContent value="visibility" className="overflow-y-auto px-4 pt-4 pb-4 data-[state=inactive]:hidden">
+              <p className="mb-3 text-muted-foreground text-xs">{t("skills.visibilityHint")}</p>
               {agents.length === 0 ? (
-                <p className="text-xs text-muted-foreground">{t("skills.noAgent")}</p>
+                <p className="text-muted-foreground text-xs">{t("skills.noAgent")}</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {agents.map((a) => (

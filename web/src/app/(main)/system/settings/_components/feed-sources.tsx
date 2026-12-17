@@ -261,8 +261,8 @@ export function FeedSources() {
         {sources.map((source) => (
           <div key={source.id} className="flex flex-col gap-2 border-t pt-3"
             data-testid="feed-source-row" data-source-id={source.id} data-enabled={source.enabled} data-type={source.source_type}>
-            <p className="text-sm font-medium">{source.name} · {source.source_type}</p>
-            <p className="text-muted-foreground break-all text-xs">{source.source_uri}</p>
+            <p className="font-medium text-sm">{source.name} · {source.source_type}</p>
+            <p className="break-all text-muted-foreground text-xs">{source.source_uri}</p>
             <p className="text-muted-foreground text-xs">
               {tokenStateLabel(source, t)}
               {" · "}{source.enabled ? t("settings.feedSources.enabled") : t("settings.feedSources.disabled")}
@@ -275,7 +275,7 @@ export function FeedSources() {
               </p>
             )}
             {source.auth_token_unreadable && (
-              <p role="alert" className="text-xs text-amber-500">{t("settings.feedSources.recoveryHint")}</p>
+              <p role="alert" className="text-amber-500 text-xs">{t("settings.feedSources.recoveryHint")}</p>
             )}
             {source.source_type === "taxii" && (
               <div className="flex flex-col gap-2">
@@ -319,7 +319,7 @@ export function FeedSources() {
             data-testid="feed-decision-row" data-decision-id={row.id} data-kind={row.kind}
             data-verdict={row.verdict} data-subject={row.subject}>
             <p className="text-sm">{row.subject} · {row.kind} · {row.verdict}
-              {row.kind === "import" && row.indicator_count > 0 && " · " + t("settings.feedSources.indicators", { count: row.indicator_count })}
+              {row.kind === "import" && row.indicator_count > 0 && ` · ${t("settings.feedSources.indicators", { count: row.indicator_count })}`}
             </p>
             {row.kind === "import" && row.indicator_count > 0 && (
               <div className="flex flex-col gap-1">
@@ -332,7 +332,7 @@ export function FeedSources() {
                     {(indicators[row.id] ?? []).map((indicator) => (
                       <div key={indicator.id} className="flex flex-wrap items-center gap-2"
                         data-testid="indicator-row" data-indicator-id={indicator.id} data-tags={indicator.tags.join(",")}>
-                        <p className="text-muted-foreground break-all font-mono text-xs">
+                        <p className="break-all font-mono text-muted-foreground text-xs">
                           {indicator.kind} · {indicator.value}
                         </p>
                         <Input className="h-7 w-48 text-xs" data-testid="indicator-tags-input" value={tagDrafts[indicator.id] ?? ""} disabled={busy}

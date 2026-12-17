@@ -40,8 +40,8 @@ import { cn } from "@/lib/utils";
 
 // fmtTokens renders a compact token count (1234 → 1.2k, 2_000_000 → 2M).
 function fmtTokens(n: number): string {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1) + "M";
-  if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
   return String(n);
 }
 
@@ -50,7 +50,7 @@ function fmtTokens(n: number): string {
 function LiveBadge() {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+    <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 font-medium text-[10px] text-blue-600 dark:text-blue-400">
       <span className="size-1 animate-pulse rounded-full bg-blue-500" />
       {t("chat.live")}
     </span>
@@ -140,22 +140,22 @@ function LLMProfileRow({
   else if (activeDefault) label = t("chat.llm.defaultNamed", { name: activeDefault.name });
 
   return (
-    <div className="flex items-center gap-1 px-1 pb-1 pt-0.5">
-      <ZapIcon className="text-muted-foreground/50 size-3 shrink-0" />
+    <div className="flex items-center gap-1 px-1 pt-0.5 pb-1">
+      <ZapIcon className="size-3 shrink-0 text-muted-foreground/50" />
       <span className="text-muted-foreground/70 text-xs">{label}</span>
       <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
             disabled={disabled}
-            className="text-primary flex items-center gap-0.5 text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
+            className="flex items-center gap-0.5 text-primary text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
           >
             {t("chat.llm.change")}
             <ChevronDownIcon className="size-3" />
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-1">
-          <p className="text-muted-foreground px-2 py-1 text-[11px] font-medium">{t("chat.llm.selectProfile")}</p>
+          <p className="px-2 py-1 font-medium text-[11px] text-muted-foreground">{t("chat.llm.selectProfile")}</p>
           {/* default option */}
           <button
             type="button"
@@ -167,7 +167,7 @@ function LLMProfileRow({
           >
             <span className="text-sm">{activeDefault ? t("chat.llm.defaultNamed", { name: activeDefault.name }) : t("chat.llm.default")}</span>
             {activeDefault && (
-              <span className="text-muted-foreground text-[11px]">{activeDefault.format} · {activeDefault.model}</span>
+              <span className="text-[11px] text-muted-foreground">{activeDefault.format} · {activeDefault.model}</span>
             )}
           </button>
           {profiles.map((p) => (
@@ -181,7 +181,7 @@ function LLMProfileRow({
               )}
             >
               <span className="text-sm">{p.name}</span>
-              <span className="text-muted-foreground text-[11px]">{p.format} · {p.model}</span>
+              <span className="text-[11px] text-muted-foreground">{p.format} · {p.model}</span>
             </button>
           ))}
         </PopoverContent>
@@ -337,12 +337,12 @@ function DraftChat({
     <>
       {/* empty / landing state fills the panel */}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
-        <div className="bg-primary/10 flex size-12 items-center justify-center rounded-full">
-          <Bot className="text-primary size-6" />
+        <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+          <Bot className="size-6 text-primary" />
         </div>
-        <div className="text-sm font-medium">{t("chat.startWith", { name: agent?.name ?? "Agent" })}</div>
+        <div className="font-medium text-sm">{t("chat.startWith", { name: agent?.name ?? "Agent" })}</div>
         {agent?.description && (
-          <p className="text-muted-foreground max-w-md text-xs">{agent.description}</p>
+          <p className="max-w-md text-muted-foreground text-xs">{agent.description}</p>
         )}
       </div>
 
@@ -578,19 +578,19 @@ function ChatView({
     <>
       {/* header: which agent + live + token meta */}
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
-        <Bot className="text-muted-foreground size-4 shrink-0" />
-        <span className="shrink-0 text-sm font-medium">{agent?.name ?? conv.agent_key}</span>
-        <span className="text-muted-foreground shrink-0 font-mono text-xs">{conv.agent_key}</span>
+        <Bot className="size-4 shrink-0 text-muted-foreground" />
+        <span className="shrink-0 font-medium text-sm">{agent?.name ?? conv.agent_key}</span>
+        <span className="shrink-0 font-mono text-muted-foreground text-xs">{conv.agent_key}</span>
         {agent && !agent.builtin && (
           <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
             {t("chat.custom")}
           </Badge>
         )}
         {agent?.description && (
-          <span className="text-muted-foreground min-w-0 truncate text-xs">{agent.description}</span>
+          <span className="min-w-0 truncate text-muted-foreground text-xs">{agent.description}</span>
         )}
         {running && <LiveBadge />}
-        <div className="text-muted-foreground ml-auto flex shrink-0 items-center gap-3 text-xs">
+        <div className="ml-auto flex shrink-0 items-center gap-3 text-muted-foreground text-xs">
           {tokenTotal.turns > 0 && (
             <span title={t("chat.turnsTitle")} className="tabular-nums">
               {t("chat.turns", { count: tokenTotal.turns })}
@@ -607,11 +607,11 @@ function ChatView({
       {/* messages */}
       <ScrollArea
         type="auto"
-        className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!"
+        className="[&_[data-slot=scroll-area-viewport]>div]:block! min-h-0 min-w-0 flex-1"
       >
         <div className="min-w-0 max-w-full px-4 py-3" ref={contentRef}>
           {messages.length === 0 && !running ? (
-            <div className="text-muted-foreground py-10 text-center text-sm">
+            <div className="py-10 text-center text-muted-foreground text-sm">
               {t("chat.startWith", { name: agent?.name ?? conv.agent_key })}
             </div>
           ) : (
@@ -693,7 +693,7 @@ function ConversationItem({
             if (e.key === "Enter") onCommitRename();
             if (e.key === "Escape") onCommitRename();
           }}
-          className="border-input bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm"
+          className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1 text-sm"
         />
       ) : (
         <button
@@ -704,7 +704,7 @@ function ConversationItem({
           className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left"
         >
           <div className="truncate text-sm">{conv.title || t("chat.untitled")}</div>
-          <div className="text-muted-foreground flex min-w-0 items-center gap-1 text-[11px]">
+          <div className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
             <Bot className="size-3 shrink-0" />
             <span className="min-w-0 truncate">{agent?.name ?? conv.agent_key}</span>
             <span className="shrink-0">·</span>
@@ -718,7 +718,7 @@ function ConversationItem({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+            className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
           >
             <Trash2Icon className="size-3.5" />
           </Button>
@@ -798,16 +798,16 @@ export default function ChatPage() {
     >
       <div className="grid min-h-0 flex-1 grid-cols-[18rem_1fr] grid-rows-[minmax(0,1fr)] gap-4">
         {/* left: conversation list */}
-        <div className="bg-card flex flex-col overflow-hidden rounded-lg border">
+        <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
           <div className="border-b p-2">
             <Button size="sm" className="w-full" onClick={() => setSelectedId(null)}>
               <PlusIcon /> {t("chat.newChat")}
             </Button>
           </div>
-          <ScrollArea type="auto" className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
+          <ScrollArea type="auto" className="[&_[data-slot=scroll-area-viewport]>div]:block! min-h-0 min-w-0 flex-1">
             <div className="flex min-w-0 flex-col gap-0.5 p-2">
               {convs.length === 0 && (
-                <p className="text-muted-foreground px-2 py-6 text-center text-xs">{t("chat.emptyList")}</p>
+                <p className="px-2 py-6 text-center text-muted-foreground text-xs">{t("chat.emptyList")}</p>
               )}
               {convs.map((c) => (
                 <ConversationItem
@@ -829,7 +829,7 @@ export default function ChatPage() {
         </div>
 
         {/* right: chat view */}
-        <div className="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
           {selected ? (
             <ChatView
               key={selected.id}

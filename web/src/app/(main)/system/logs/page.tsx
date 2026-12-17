@@ -59,7 +59,7 @@ export default function LogsPage() {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{t("logs.title")}</h1>
+        <h1 className="font-semibold text-xl tracking-tight">{t("logs.title")}</h1>
         <p className="text-muted-foreground text-sm">{t("logs.subtitle")}</p>
       </div>
       <Tabs defaultValue="system" className="flex flex-1 flex-col">
@@ -212,7 +212,7 @@ function SystemLogPanel() {
         <Button size="sm" variant="outline" className="h-8" onClick={() => setLines([])}>
           {t("logs.clear")}
         </Button>
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto text-muted-foreground text-xs">
           {counts.total} {t("logs.rows")} ·{" "}
           <span className="text-amber-600 dark:text-amber-400">{counts.warn} {t("logs.warnings")}</span> ·{" "}
           <span className="text-red-600 dark:text-red-400">{counts.error} {t("logs.errors")}</span>
@@ -244,13 +244,13 @@ function SystemLogPanel() {
         ) : (
           filtered.map((l) => {
             const body =
-              l.tag && l.text.startsWith("[" + l.tag + "]")
+              l.tag && l.text.startsWith(`[${l.tag}]`)
                 ? l.text.slice(l.tag.length + 2).trimStart()
                 : l.text;
             return (
               <div key={l.seq} className="flex items-start gap-2 px-1 py-0.5 hover:bg-muted/40">
                 <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", levelDot[l.level])} />
-                <span className="shrink-0 tabular-nums text-muted-foreground">{fmtTime(l.ts)}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">{fmtTime(l.ts)}</span>
                 {l.tag && (
                   <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-foreground/70">{l.tag}</span>
                 )}
@@ -369,7 +369,7 @@ function AuditLogPanel() {
         }} disabled={loading}>
           {loading ? t("common.loading") : t("logs.audit.refresh")}
         </Button>
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto text-muted-foreground text-xs">
           {t("logs.audit.rangeLabel", { from, to, total })}
         </span>
       </div>
@@ -398,17 +398,17 @@ function AuditLogPanel() {
                 const isLock = l.action === "login_locked";
                 return (
                   <tr key={l.id} className={cn("border-t hover:bg-muted/30", isLock && "bg-red-500/5")}>
-                    <td className="px-3 py-1.5 tabular-nums whitespace-nowrap text-muted-foreground">{fmtTime(l.created_at)}</td>
-                    <td className="px-3 py-1.5 whitespace-nowrap">{l.actor || "—"}</td>
-                    <td className="px-3 py-1.5 whitespace-nowrap font-mono text-[11px]">
+                    <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground tabular-nums">{fmtTime(l.created_at)}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5">{l.actor || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono text-[11px]">
                       <span className="text-muted-foreground">{l.category}/</span>
                       {l.action}
                     </td>
                     <td className="px-3 py-1.5">
                       <AuditResult result={l.result} />
                     </td>
-                    <td className="px-3 py-1.5 whitespace-nowrap font-mono text-[11px] text-muted-foreground">{l.ip || "—"}</td>
-                    <td className="px-3 py-1.5 break-words">{l.message}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono text-[11px] text-muted-foreground">{l.ip || "—"}</td>
+                    <td className="break-words px-3 py-1.5">{l.message}</td>
                   </tr>
                 );
               })
@@ -424,7 +424,7 @@ function AuditLogPanel() {
         <Button size="sm" variant="outline" className="h-7" disabled={page <= 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>
           {t("logs.audit.prev")}
         </Button>
-        <span className="text-xs text-muted-foreground tabular-nums">{t("logs.audit.pageLabel", { page: page + 1, pages: maxPage + 1 })}</span>
+        <span className="text-muted-foreground text-xs tabular-nums">{t("logs.audit.pageLabel", { page: page + 1, pages: maxPage + 1 })}</span>
         <Button size="sm" variant="outline" className="h-7" disabled={page >= maxPage || loading} onClick={() => setPage((p) => Math.min(maxPage, p + 1))}>
           {t("logs.audit.next")}
         </Button>

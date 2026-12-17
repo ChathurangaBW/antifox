@@ -95,7 +95,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               <Link prefetch={false} href="/function/tasks">
                 <AntifoxLogo className="size-8 shrink-0" />
                 <span className="font-semibold text-base">{APP_CONFIG.name}</span>
-                <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary">
+                <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 font-medium text-[10px] text-primary leading-none">
                   {APP_CONFIG.version}
                 </span>
               </Link>

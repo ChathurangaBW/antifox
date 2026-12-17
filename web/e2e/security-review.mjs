@@ -607,7 +607,7 @@ try {
 }
 
 if (failures.length > 0) {
-  console.error("browser E2E failures:\n- " + failures.join("\n- "));
+  console.error(`browser E2E failures:\n- ${failures.join("\n- ")}`);
   process.exit(1);
 }
 console.log("browser E2E: PASS");

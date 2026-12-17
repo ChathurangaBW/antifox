@@ -45,28 +45,28 @@ export function PacketShotModal({ exchange, onClose }: { exchange: TrafficExchan
           <Badge variant="outline" className="font-mono">
             {exchange.method}
           </Badge>
-          <span className={cn("font-mono text-sm font-semibold tabular-nums", statusTone(exchange.status))}>
+          <span className={cn("font-mono font-semibold text-sm tabular-nums", statusTone(exchange.status))}>
             {exchange.status}
           </span>
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{fmtTime(exchange.ts)}</span>
+          <span className="ml-auto shrink-0 text-muted-foreground text-xs tabular-nums">{fmtTime(exchange.ts)}</span>
           <Button variant="outline" size="sm" className="h-8 shrink-0" onClick={onClose}>
             <XIcon className="size-4" /> {t("common.close")}
           </Button>
         </div>
-        <div className="mt-1.5 truncate font-mono text-base font-semibold" title={exchange.host}>
+        <div className="mt-1.5 truncate font-mono font-semibold text-base" title={exchange.host}>
           {exchange.host}
         </div>
-        <div className="truncate font-mono text-xs text-muted-foreground" title={exchange.url}>
+        <div className="truncate font-mono text-muted-foreground text-xs" title={exchange.url}>
           {exchange.url}
         </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-3">
         <div className="flex min-h-0 flex-col gap-1.5">
-          <span className="text-xs font-semibold text-muted-foreground">{t("traffic.reqLabel")}</span>
+          <span className="font-semibold text-muted-foreground text-xs">{t("traffic.reqLabel")}</span>
           <HttpPacket raw={requestWithHost(detail?.req ?? "", exchange.host, exchange.url)} className="min-h-0 flex-1" />
         </div>
         <div className="flex min-h-0 flex-col gap-1.5">
-          <span className="text-xs font-semibold text-muted-foreground">{t("traffic.respLabel")}</span>
+          <span className="font-semibold text-muted-foreground text-xs">{t("traffic.respLabel")}</span>
           <HttpPacket raw={detail?.resp ?? ""} className="min-h-0 flex-1" />
         </div>
       </div>

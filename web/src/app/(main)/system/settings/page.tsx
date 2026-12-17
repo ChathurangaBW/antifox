@@ -316,12 +316,12 @@ export default function SystemSettingsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{t("settings.title")}</h1>
+        <h1 className="font-semibold text-xl tracking-tight">{t("settings.title")}</h1>
         <p className="text-muted-foreground text-sm">{t("settings.subtitle")}</p>
       </div>
 
       {/* 2 It's an adaptation of waterfalls: a narrow screen line.≥lg Double column tight lined(Avoid line alignment) */}
-      <div className="columns-1 gap-4 md:gap-6 lg:columns-2 [&>*]:mb-4 md:[&>*]:mb-6 [&>*]:break-inside-avoid">
+      <div className="columns-1 gap-4 md:gap-6 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid md:[&>*]:mb-6">
       <UpdateCard />
       <FeedSources />
       <PolicyBundles />
@@ -406,7 +406,7 @@ export default function SystemSettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-4">
-          <Label htmlFor="traffic-capture" className="text-sm font-normal text-muted-foreground">
+          <Label htmlFor="traffic-capture" className="font-normal text-muted-foreground text-sm">
             {trafficCapture ? t("settings.traffic.on") : t("settings.traffic.off")}
           </Label>
           <Switch
@@ -461,7 +461,7 @@ export default function SystemSettingsPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="web-search" className="text-sm font-normal text-muted-foreground">
+            <Label htmlFor="web-search" className="font-normal text-muted-foreground text-sm">
               {webSearch ? t("settings.webSearch.on") : t("settings.webSearch.off")}
             </Label>
             <Switch
@@ -477,7 +477,7 @@ export default function SystemSettingsPage() {
 
           {(webSearch || braveKeyUnreadable || tavilyKeyUnreadable) && (
             <div className="flex items-center justify-between gap-4">
-              <Label className="text-sm font-normal text-muted-foreground">{t("settings.webSearch.source")}</Label>
+              <Label className="font-normal text-muted-foreground text-sm">{t("settings.webSearch.source")}</Label>
               <Select
                 value={backend}
                 disabled={!loaded || saving}
@@ -501,9 +501,9 @@ export default function SystemSettingsPage() {
 
           {(webSearch || braveKeyUnreadable) && backend === "brave-free" && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="brave-key" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="brave-key" className="font-normal text-muted-foreground text-sm">
                 Brave Search API Key
-                {braveKeySet && <span className="ml-2 text-xs text-emerald-500">{t("settings.webSearch.keySet")}</span>}
+                {braveKeySet && <span className="ml-2 text-emerald-500 text-xs">{t("settings.webSearch.keySet")}</span>}
               </Label>
               <div className="flex items-center gap-2">
                 <Input
@@ -524,12 +524,12 @@ export default function SystemSettingsPage() {
                 </Button>
               </div>
               {braveKeyUnreadable && (
-                <p role="alert" className="text-xs text-amber-500">
+                <p role="alert" className="text-amber-500 text-xs">
                   {t("settings.webSearch.credentialUnreadable")}
                 </p>
               )}
               {braveNeedsKey && (
-                <p className="text-xs text-amber-500">
+                <p className="text-amber-500 text-xs">
                   {t("settings.webSearch.braveNeedsKey")}
                 </p>
               )}
@@ -541,9 +541,9 @@ export default function SystemSettingsPage() {
 
           {(webSearch || tavilyKeyUnreadable) && backend === "tavily" && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="tavily-key" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="tavily-key" className="font-normal text-muted-foreground text-sm">
                 Tavily Search API Key
-                {tavilyKeySet && <span className="ml-2 text-xs text-emerald-500">{t("settings.webSearch.keySet")}</span>}
+                {tavilyKeySet && <span className="ml-2 text-emerald-500 text-xs">{t("settings.webSearch.keySet")}</span>}
               </Label>
               <div className="flex items-center gap-2">
                 <Input
@@ -564,12 +564,12 @@ export default function SystemSettingsPage() {
                 </Button>
               </div>
               {tavilyKeyUnreadable && (
-                <p role="alert" className="text-xs text-amber-500">
+                <p role="alert" className="text-amber-500 text-xs">
                   {t("settings.webSearch.credentialUnreadable")}
                 </p>
               )}
               {webSearch && backend === "tavily" && !tavilyKeySet && (
-                <p className="text-xs text-amber-500">
+                <p className="text-amber-500 text-xs">
                   {t("settings.webSearch.tavilyNeedsKey")}
                 </p>
               )}
@@ -581,7 +581,7 @@ export default function SystemSettingsPage() {
 
           {webSearch && backend === "searxng" && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="searxng-url" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="searxng-url" className="font-normal text-muted-foreground text-sm">
                 {t("settings.webSearch.searxngLabel")}
               </Label>
               <div className="flex items-center gap-2">
@@ -602,7 +602,7 @@ export default function SystemSettingsPage() {
                 </Button>
               </div>
               {!searxngUrlInput.trim() && (
-                <p className="text-xs text-amber-500">{t("settings.webSearch.searxngNeedsUrl")}</p>
+                <p className="text-amber-500 text-xs">{t("settings.webSearch.searxngNeedsUrl")}</p>
               )}
               <p className="text-muted-foreground text-xs">{t("settings.webSearch.searxngHint")}</p>
             </div>
@@ -610,7 +610,7 @@ export default function SystemSettingsPage() {
 
           {webSearch && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="ws-proxy" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="ws-proxy" className="font-normal text-muted-foreground text-sm">
                 {t("settings.webSearch.proxyLabel")}
               </Label>
               <div className="flex items-center gap-2">

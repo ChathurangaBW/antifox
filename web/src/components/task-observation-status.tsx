@@ -9,7 +9,7 @@ export function TaskObservationStatus({ observation }: { observation: TaskObserv
   const { t } = useTranslation();
   const { task, stats, freshness } = observation;
   if (freshness === "loading" || freshness === "unavailable" || !task || !stats) {
-    return <span className="text-xs text-muted-foreground">{t("taskDetail.observation.unavailable")}</span>;
+    return <span className="text-muted-foreground text-xs">{t("taskDetail.observation.unavailable")}</span>;
   }
   if (["done", "failed", "timeout"].includes(task.status)) {
     return <StatusBadge domain="task" value={task.status} dot />;
@@ -17,7 +17,7 @@ export function TaskObservationStatus({ observation }: { observation: TaskObserv
   const mode = task.status === "paused" || task.paused || stats.active_task?.paused
     ? "paused" : stats.engine_mode;
   if (mode === "stalled") {
-    return <span className="rounded-md border px-2 py-0.5 text-xs text-amber-600">{t("taskDetail.observation.inactive")}</span>;
+    return <span className="rounded-md border px-2 py-0.5 text-amber-600 text-xs">{t("taskDetail.observation.inactive")}</span>;
   }
   return <StatusBadge domain="engine" value={mode} dot />;
 }
@@ -34,7 +34,7 @@ export function TaskObservationFreshness({ observation }: { observation: TaskObs
   const { t, i18n } = useTranslation();
   const { observedAt, freshness } = observation;
   return (
-    <p role="status" className="text-xs text-muted-foreground">
+    <p role="status" className="text-muted-foreground text-xs">
       {freshnessText(freshness, observedAt, i18n.resolvedLanguage, t)}
     </p>
   );

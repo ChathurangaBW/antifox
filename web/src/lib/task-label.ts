@@ -6,7 +6,7 @@ import type { Task } from "@/lib/types";
 export function taskLabel(t: { id: string; name?: string; description?: string }): string {
   const name = (t.name ?? "").trim();
   const desc = (t.description ?? "").trim();
-  const body = name || (desc.length > 28 ? desc.slice(0, 28) + "…" : desc) || "Unnamed Task";
+  const body = name || (desc.length > 28 ? `${desc.slice(0, 28)}…` : desc) || "Unnamed Task";
   return `#${t.id} ${body}`; // Numbering(Distinction) + Name Priority/Description Cut
 }
 

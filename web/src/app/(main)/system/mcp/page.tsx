@@ -385,7 +385,7 @@ export default function MCPPage() {
               <div key={t.name} className="py-2.5">
                 <code className="font-mono text-sm">{t.name}</code>
                 {t.description && (
-                  <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                  <p className="mt-0.5 text-muted-foreground text-xs leading-relaxed">
                     {t.description}
                   </p>
                 )}
@@ -402,7 +402,7 @@ export default function MCPPage() {
       <div>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
+            <h1 className="font-semibold text-xl tracking-tight">MCP</h1>
             <p className="text-muted-foreground text-sm">{tr("mcp.subtitle")}</p>
           </div>
           <Button size="sm" variant="outline" onClick={() => { loadStats(); setStatsOpen(true); }}>
@@ -415,7 +415,7 @@ export default function MCPPage() {
         <button
           type="button"
           onClick={openAdd}
-          className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
+          className="flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-foreground/70 border-dashed text-foreground/70 transition hover:bg-muted/60 hover:shadow-sm"
         >
           <PlusIcon className="size-6" />
           <span className="text-sm">{tr("mcp.addCard")}</span>
@@ -424,11 +424,11 @@ export default function MCPPage() {
         {servers.map((s) => (
           <Card
             key={s.id}
-            className="hover:border-primary/60 gap-3 transition hover:shadow-sm"
+            className="gap-3 transition hover:border-primary/60 hover:shadow-sm"
           >
             <CardHeader>
               <div className="flex items-center gap-2">
-                <ServerIcon className="text-muted-foreground size-4 shrink-0" />
+                <ServerIcon className="size-4 shrink-0 text-muted-foreground" />
                 <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => openEdit(s)}>
                   <CardTitle className="truncate text-base">{s.name}</CardTitle>
                 </button>
@@ -471,7 +471,7 @@ export default function MCPPage() {
             </CardHeader>
             <CardContent className="grid gap-3">
               {s.description && (
-                <p className="text-muted-foreground text-xs line-clamp-2">{s.description}</p>
+                <p className="line-clamp-2 text-muted-foreground text-xs">{s.description}</p>
               )}
               <p className="text-muted-foreground text-sm">
                 {s.tools && s.tools.length > 0 ? tr("mcp.toolCount", { count: s.tools.length }) : tr("mcp.noTools")}
@@ -560,8 +560,8 @@ export default function MCPPage() {
               { label: tr("mcp.statsCalls"), value: stats?.total_calls ?? 0 },
             ].map((m) => (
               <div key={m.label} className="rounded-md border p-2 text-center">
-                <div className="text-lg font-semibold tabular-nums">{m.value}</div>
-                <div className="text-muted-foreground text-[11px]">{m.label}</div>
+                <div className="font-semibold text-lg tabular-nums">{m.value}</div>
+                <div className="text-[11px] text-muted-foreground">{m.label}</div>
               </div>
             ))}
           </div>
@@ -576,7 +576,7 @@ export default function MCPPage() {
                         {tr("mcp.statsCallsN", { n: st.calls })}
                       </Badge>
                     </div>
-                    <div className="text-muted-foreground mt-1 text-[11px]">
+                    <div className="mt-1 text-[11px] text-muted-foreground">
                       {st.last_at ? tr("mcp.statsLastAt", { t: new Date(st.last_at).toLocaleString() }) : "—"}
                     </div>
                     {Object.keys(st.by_agent).length > 0 && (
@@ -588,7 +588,7 @@ export default function MCPPage() {
                     )}
                     {/* top tools */}
                     {Object.entries(st.by_tool).length > 0 && (
-                      <div className="mt-1 text-muted-foreground text-[10px] leading-relaxed">
+                      <div className="mt-1 text-[10px] text-muted-foreground leading-relaxed">
                         {Object.entries(st.by_tool).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([tn, n]) => (
                           <span key={tn} className="mr-2 font-mono">{tn} · {n}</span>
                         ))}
@@ -598,7 +598,7 @@ export default function MCPPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground py-8 text-center text-sm">{tr("mcp.statsEmpty")}</p>
+              <p className="py-8 text-center text-muted-foreground text-sm">{tr("mcp.statsEmpty")}</p>
             )}
           </div>
         </SheetContent>

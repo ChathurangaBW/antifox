@@ -184,14 +184,14 @@ export default function KnowledgePage() {
   }
 
   let statusBadge = <Badge variant="outline" className="text-muted-foreground">{t("knowledge.statusVectorOff")}</Badge>;
-  if (cfg?.semantic_ready) statusBadge = <Badge className="bg-emerald-600/15 text-emerald-600 border-emerald-600/30">{t("knowledge.statusSemantic")}</Badge>;
-  else if (cfg?.vector_available) statusBadge = <Badge variant="outline" className="text-amber-600 border-amber-600/40">{t("knowledge.statusKeyword")}</Badge>;
+  if (cfg?.semantic_ready) statusBadge = <Badge className="border-emerald-600/30 bg-emerald-600/15 text-emerald-600">{t("knowledge.statusSemantic")}</Badge>;
+  else if (cfg?.vector_available) statusBadge = <Badge variant="outline" className="border-amber-600/40 text-amber-600">{t("knowledge.statusKeyword")}</Badge>;
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+          <h1 className="flex items-center gap-2 font-semibold text-xl tracking-tight">
             <BrainIcon className="size-5" /> {t("knowledge.title")}
           </h1>
           <p className="text-muted-foreground text-sm">{t("knowledge.subtitle")}</p>
@@ -233,18 +233,18 @@ export default function KnowledgePage() {
                 {t("knowledge.mode")}: <Badge variant="outline" className="ml-1">{searchMode}</Badge>
               </div>
               {hits.length === 0 ? (
-                <div className="text-muted-foreground py-3 text-center text-sm">{t("knowledge.noHits")}</div>
+                <div className="py-3 text-center text-muted-foreground text-sm">{t("knowledge.noHits")}</div>
               ) : (
                 hits.map((h) => (
                   <div key={`${h.doc_id}:${h.content.slice(0, 64)}`} className="rounded-md border p-3 text-sm">
                     <div className="mb-1 flex items-center gap-2">
                       <Badge variant="secondary" className="text-[10px]">{h.category || "—"}</Badge>
                       <span className="font-medium">{h.title}</span>
-                      <span className="text-muted-foreground ml-auto text-xs tabular-nums">
+                      <span className="ml-auto text-muted-foreground text-xs tabular-nums">
                         {t("knowledge.score")} {(h.score * 100).toFixed(0)}%
                       </span>
                     </div>
-                    <p className="text-muted-foreground line-clamp-3 whitespace-pre-wrap text-xs">{h.content}</p>
+                    <p className="line-clamp-3 whitespace-pre-wrap text-muted-foreground text-xs">{h.content}</p>
                   </div>
                 ))
               )}
@@ -301,17 +301,17 @@ export default function KnowledgePage() {
                   <TableCell className="text-muted-foreground text-xs tabular-nums">{fmtSize(d.bytes)}</TableCell>
                   <TableCell className="text-right">
                     <Button size="icon" variant="ghost" onClick={() => openEditDoc(d)}>
-                      <PencilIcon className="text-muted-foreground size-4" />
+                      <PencilIcon className="size-4 text-muted-foreground" />
                     </Button>
                     <Button size="icon" variant="ghost" onClick={() => delDoc(d.id)}>
-                      <TrashIcon className="text-muted-foreground size-4" />
+                      <TrashIcon className="size-4 text-muted-foreground" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
               {!loading && docs.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground py-12 text-center text-sm">
+                  <TableCell colSpan={6} className="py-12 text-center text-muted-foreground text-sm">
                     <BrainIcon className="mx-auto mb-2 size-8 opacity-40" />
                     {t("knowledge.empty")}
                   </TableCell>
@@ -415,7 +415,7 @@ export default function KnowledgePage() {
           <div className="flex flex-col gap-3 py-2">
             <div className="flex items-center justify-between rounded-md border p-3">
               <div>
-                <div className="text-sm font-medium">{t("knowledge.enableSemantic")}</div>
+                <div className="font-medium text-sm">{t("knowledge.enableSemantic")}</div>
                 <div className="text-muted-foreground text-xs">
                   {semanticKeyState(cfg, t)}
                 </div>
@@ -482,7 +482,7 @@ export default function KnowledgePage() {
                   </TableRow>
                 ))}
                 {logs.length === 0 && (
-                  <TableRow><TableCell colSpan={4} className="text-muted-foreground py-8 text-center text-sm">{t("knowledge.logsEmpty")}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">{t("knowledge.logsEmpty")}</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
@@ -498,7 +498,7 @@ function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string
     <div className="flex items-center gap-3 rounded-lg border px-4 py-3">
       <div className="text-muted-foreground">{icon}</div>
       <div>
-        <div className="text-lg font-semibold tabular-nums">{value}</div>
+        <div className="font-semibold text-lg tabular-nums">{value}</div>
         <div className="text-muted-foreground text-xs">{label}</div>
       </div>
     </div>

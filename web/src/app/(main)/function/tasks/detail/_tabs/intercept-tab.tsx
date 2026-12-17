@@ -25,7 +25,7 @@ function AgentChip({ name }: { name: string }) {
   if (name === "planner") color = "bg-amber-500";
   else if (name === "mainagent") color = "bg-primary";
   return (
-    <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-medium text-white ${color}`}>
+    <span className={`inline-block rounded px-1.5 py-0.5 font-medium text-[10px] text-white ${color}`}>
       {name}
     </span>
   );
@@ -42,7 +42,7 @@ function StatusBadge({ status }: { status: string }) {
 function InputPreview({ input }: { input: Record<string, unknown> }) {
   const full = JSON.stringify(input, null, 2);
   const s = JSON.stringify(input);
-  const short = s.length > 100 ? s.slice(0, 100) + "…" : s;
+  const short = s.length > 100 ? `${s.slice(0, 100)}…` : s;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -103,7 +103,7 @@ export function InterceptTab({ taskId }: Props) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
         <ShieldAlertIcon className="h-8 w-8 text-muted-foreground/30" />
-        <p className="text-sm text-muted-foreground">{tr("taskDetail.intercept.empty")}</p>
+        <p className="text-muted-foreground text-sm">{tr("taskDetail.intercept.empty")}</p>
       </div>
     );
   }
@@ -113,11 +113,11 @@ export function InterceptTab({ taskId }: Props) {
     <div className="flex flex-col gap-4">
       {/* header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-medium">
+        <div className="flex items-center gap-2 font-medium text-sm">
           <ShieldAlertIcon className="h-4 w-4 text-muted-foreground" />
           {tr("taskDetail.intercept.title")}
           {pending.length > 0 && (
-            <Badge className="rounded-full bg-amber-500 text-white text-[10px] px-1.5">
+            <Badge className="rounded-full bg-amber-500 px-1.5 text-[10px] text-white">
               {tr("taskDetail.intercept.pendingCount", { count: pending.length })}
             </Badge>
           )}
@@ -131,7 +131,7 @@ export function InterceptTab({ taskId }: Props) {
       {/* pending block */}
       {pending.length > 0 && (
         <div className="rounded-lg border border-amber-400/40 bg-amber-50/30 dark:bg-amber-950/10">
-          <div className="flex items-center gap-2 border-b border-amber-400/30 px-4 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+          <div className="flex items-center gap-2 border-amber-400/30 border-b px-4 py-2.5 font-medium text-amber-700 text-xs dark:text-amber-400">
             <ShieldAlertIcon className="h-3.5 w-3.5" />
             {tr("taskDetail.intercept.pendingHeader", { count: pending.length })}
           </div>
@@ -153,11 +153,11 @@ export function InterceptTab({ taskId }: Props) {
                   <TableCell className="text-muted-foreground text-xs">{row.id}</TableCell>
                   <TableCell><AgentChip name={row.agent_name} /></TableCell>
                   <TableCell>
-                    <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">{row.tool_name}</code>
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{row.tool_name}</code>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{row.rule_name || "—"}</TableCell>
+                  <TableCell className="text-muted-foreground text-xs">{row.rule_name || "—"}</TableCell>
                   <TableCell className="w-48 max-w-[12rem]"><InputPreview input={row.tool_input} /></TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmtTime(row.created_at)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground text-xs">{fmtTime(row.created_at)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       <Button size="sm" className="h-7 px-2 text-xs" disabled={deciding === row.id} onClick={() => decide(row.id, "allowed")}>
@@ -177,7 +177,7 @@ export function InterceptTab({ taskId }: Props) {
 
       {/* history table */}
       <div className="rounded-lg border">
-        <div className="border-b px-4 py-2.5 text-xs font-medium text-muted-foreground">
+        <div className="border-b px-4 py-2.5 font-medium text-muted-foreground text-xs">
           {tr("taskDetail.intercept.allRecords", { count: rows.length })}
         </div>
         <Table>
@@ -199,13 +199,13 @@ export function InterceptTab({ taskId }: Props) {
                 <TableCell className="text-muted-foreground text-xs">{row.id}</TableCell>
                 <TableCell><AgentChip name={row.agent_name} /></TableCell>
                 <TableCell>
-                  <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">{row.tool_name}</code>
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{row.tool_name}</code>
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{row.rule_name || "—"}</TableCell>
+                <TableCell className="text-muted-foreground text-xs">{row.rule_name || "—"}</TableCell>
                 <TableCell className="w-48 max-w-[12rem]"><InputPreview input={row.tool_input} /></TableCell>
                 <TableCell><StatusBadge status={row.status} /></TableCell>
-                <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmtTime(row.created_at)}</TableCell>
-                <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                <TableCell className="whitespace-nowrap text-muted-foreground text-xs">{fmtTime(row.created_at)}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                   {row.decided_at ? fmtTime(row.decided_at) : "—"}
                 </TableCell>
               </TableRow>

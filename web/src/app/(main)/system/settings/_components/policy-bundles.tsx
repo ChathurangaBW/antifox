@@ -123,11 +123,11 @@ export function PolicyBundles() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">{t("settings.policyBundles.trustedKeys")}</p>
+          <p className="font-medium text-sm">{t("settings.policyBundles.trustedKeys")}</p>
           {keys.length === 0
             ? <p className="text-muted-foreground text-xs">{t("settings.policyBundles.keysUnavailable")}</p>
             : keys.map((key) => (
-              <p key={key.fingerprint} className="text-muted-foreground break-all font-mono text-xs">
+              <p key={key.fingerprint} className="break-all font-mono text-muted-foreground text-xs">
                 {t("settings.policyBundles.key", { algorithm: key.algorithm, fingerprint: key.fingerprint })}
               </p>
             ))}
@@ -146,10 +146,10 @@ export function PolicyBundles() {
           </div>
         )}
         <div className="flex flex-col gap-2 border-t pt-3">
-          <p className="text-sm font-medium">{t("settings.policyBundles.trustManifests")}</p>
+          <p className="font-medium text-sm">{t("settings.policyBundles.trustManifests")}</p>
           {manifests.map((row) => (
             <p key={row.id} data-testid="trust-manifest-row" data-verified={row.verified}
-              className={row.verified ? "text-xs text-emerald-500" : "text-xs text-amber-500"}>
+              className={row.verified ? "text-emerald-500 text-xs" : "text-amber-500 text-xs"}>
               {row.digest.slice(0, 16)}… · {row.key_count}/{row.bundle_count} · {row.verified ? t("settings.policyBundles.trusted") : t("settings.policyBundles.untrusted")}
             </p>
           ))}
@@ -169,8 +169,8 @@ export function PolicyBundles() {
         </div>
         {bundles.map((row) => (
           <div key={row.id} className="flex flex-col gap-1 border-t pt-3" data-testid="policy-bundle-row">
-            <p className="text-sm font-medium">{row.policy_id} · v{row.version} · {row.status}</p>
-            <p className="text-muted-foreground break-all text-xs">{row.digest}</p>
+            <p className="font-medium text-sm">{row.policy_id} · v{row.version} · {row.status}</p>
+            <p className="break-all text-muted-foreground text-xs">{row.digest}</p>
             <p className="text-muted-foreground text-xs">
               {t("settings.policyBundles.summary", {
                 count: row.policy_count,
@@ -184,7 +184,7 @@ export function PolicyBundles() {
                 {t("settings.policyBundles.trustCheck")}
               </Button>
               {trust[row.id] && (
-                <span className={trust[row.id].trusted ? "text-xs text-emerald-500" : "text-xs text-amber-500"}
+                <span className={trust[row.id].trusted ? "text-emerald-500 text-xs" : "text-amber-500 text-xs"}
                   data-testid="policy-trust-result" data-trusted={trust[row.id].trusted}>
                   {trust[row.id].trusted ? t("settings.policyBundles.trusted") : t("settings.policyBundles.untrusted")}
                   {trust[row.id].reason ? ` · ${trust[row.id].reason}` : ""}
@@ -200,13 +200,13 @@ export function PolicyBundles() {
           </div>
         ))}
         <div className="flex flex-col gap-2 border-t pt-3">
-          <p className="text-sm font-medium">{t("settings.policyBundles.activations")}</p>
+          <p className="font-medium text-sm">{t("settings.policyBundles.activations")}</p>
           <Input data-testid="activation-reason" value={activationReason} disabled={busy}
             placeholder={t("settings.policyBundles.activationReason")}
             onChange={(event) => setActivationReason(event.target.value)} />
           {activations.map((row) => (
             <div key={row.id} data-testid="activation-row" data-status={row.status} className="flex flex-col gap-1 border-t pt-2">
-              <p className={row.status === "active" ? "text-xs text-emerald-500" : "text-xs text-muted-foreground"}>
+              <p className={row.status === "active" ? "text-emerald-500 text-xs" : "text-muted-foreground text-xs"}>
                 {row.status} · {row.policy_count} · {row.reason}
               </p>
               {row.status === "active" && canAdmin && (

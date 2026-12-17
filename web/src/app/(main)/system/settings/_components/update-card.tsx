@@ -168,7 +168,7 @@ export function UpdateCard() {
             {isDocker ? t("update.modeDocker") : t("update.modeBinary")}
           </Badge>
           {info && !info.has_update && info.comparable && !info.error && (
-            <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
+            <span className="inline-flex items-center gap-1 text-emerald-600 text-xs">
               <CheckCircle2Icon className="size-3.5" /> {t("update.upToDate")}
             </span>
           )}
@@ -176,7 +176,7 @@ export function UpdateCard() {
 
         {/* Last upgrade result / Roll Back */}
         {info?.boot_notice && (
-          <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-700 text-xs dark:text-amber-400">
             <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" />
             <span>{info.boot_notice}</span>
           </div>
@@ -184,11 +184,11 @@ export function UpdateCard() {
 
         {/* Check error(s)GitHub Unattainable./It's restricted. */}
         {info?.error && (
-          <p className="text-xs text-destructive">{t("update.checkFailed", { msg: info.error })}</p>
+          <p className="text-destructive text-xs">{t("update.checkFailed", { msg: info.error })}</p>
         )}
 
         {/* Develop Build: Disable one key update */}
-        {devBuild && <p className="text-xs text-muted-foreground">{info?.reason || t("update.devBuild")}</p>}
+        {devBuild && <p className="text-muted-foreground text-xs">{info?.reason || t("update.devBuild")}</p>}
 
         {/* Docker:Point to mirror */}
         {isDocker && info?.has_update && (
@@ -214,7 +214,7 @@ export function UpdateCard() {
         {/* Progress Bar */}
         {(busy || restarting) && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <div className="flex items-center justify-between text-muted-foreground text-xs">
               <span className="inline-flex items-center gap-1.5">
                 <Loader2Icon className="size-3.5 animate-spin" />
                 {restarting ? t("update.restarting") : progress?.message || t("update.working")}
@@ -251,7 +251,7 @@ export function UpdateCard() {
           )}
         </div>
 
-        <p className="text-xs text-muted-foreground">{t("update.supervisorHint")}</p>
+        <p className="text-muted-foreground text-xs">{t("update.supervisorHint")}</p>
       </CardContent>
     </Card>
   );

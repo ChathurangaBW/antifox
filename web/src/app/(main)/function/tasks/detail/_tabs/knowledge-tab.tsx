@@ -104,14 +104,14 @@ export function KnowledgeTab({ taskId }: { taskId: string }) {
                   <TableCell className="text-muted-foreground text-xs tabular-nums">{fmtSize(d.bytes)}</TableCell>
                   <TableCell className="text-right">
                     <Button size="icon" variant="ghost" onClick={() => del(d.id)}>
-                      <TrashIcon className="text-muted-foreground size-4" />
+                      <TrashIcon className="size-4 text-muted-foreground" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
               {docs.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-muted-foreground py-12 text-center text-sm">
+                  <TableCell colSpan={5} className="py-12 text-center text-muted-foreground text-sm">
                     <BrainIcon className="mx-auto mb-2 size-8 opacity-40" />
                     {t("taskDetail.knowledge.empty")}
                   </TableCell>

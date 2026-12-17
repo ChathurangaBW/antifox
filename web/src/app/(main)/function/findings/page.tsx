@@ -47,7 +47,7 @@ function SeverityPill({ sev }: { sev: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 font-semibold text-xs",
         SEV_PILL[sev] ?? "border-border bg-muted text-muted-foreground",
       )}
     >
@@ -182,7 +182,7 @@ export default function FindingsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{t("findings.title")}</h1>
+        <h1 className="font-semibold text-xl tracking-tight">{t("findings.title")}</h1>
         <p className="text-muted-foreground text-sm">{t("findings.subtitle")}</p>
       </div>
       <div className="flex flex-1 flex-col gap-4 md:gap-6">
@@ -208,7 +208,7 @@ export default function FindingsPage() {
                 key={val}
                 onClick={() => setSeverity(val)}
                 className={cn(
-                  "rounded px-2.5 py-1 text-xs font-medium transition-colors",
+                  "rounded px-2.5 py-1 font-medium text-xs transition-colors",
                   severity === val ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
                 )}
               >
@@ -256,7 +256,7 @@ export default function FindingsPage() {
             </SelectContent>
           </Select>
 
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+          <span className="ml-auto text-muted-foreground text-xs tabular-nums">
             {t("findings.total", { count: rows.length })}
           </span>
         </div>
@@ -295,7 +295,7 @@ export default function FindingsPage() {
                           <div className="flex flex-col items-start gap-1">
                             <SeverityPill sev={f.severity} />
                             {f.cvss_score ? (
-                              <span className="pl-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                              <span className="pl-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
                                 CVSS {f.cvss_score.toFixed(1)}
                               </span>
                             ) : null}
@@ -304,14 +304,14 @@ export default function FindingsPage() {
                         <TableCell className="max-w-lg py-3">
                           <div className="flex min-w-0 flex-col gap-1">
                             <span className="flex min-w-0 items-center gap-1.5">
-                              <span className="truncate text-sm font-semibold" title={f.vulnclass}>
+                              <span className="truncate font-semibold text-sm" title={f.vulnclass}>
                                 {name}
                               </span>
                               {f.enriched && (
                                 <SparklesIcon className="size-3 shrink-0 text-primary/70" aria-label={t("findings.enriched")} />
                               )}
                             </span>
-                            <span className="text-muted-foreground line-clamp-1 text-xs" title={f.summary}>
+                            <span className="line-clamp-1 text-muted-foreground text-xs" title={f.summary}>
                               {f.summary}
                             </span>
                             {(f.evidence_count || f.traffic_count || f.verification_status === "verified" || f.verification_status === "not_assessed") ? (
@@ -335,13 +335,13 @@ export default function FindingsPage() {
                                   </span>
                                 ) : null}
                                 {f.evidence_count ? (
-                                  <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                  <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground">
                                     <ImageIcon className="size-3" />
                                     {t("findings.evidenceCount", { count: f.evidence_count })}
                                   </span>
                                 ) : null}
                                 {f.traffic_count ? (
-                                  <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                  <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground">
                                     <Link2Icon className="size-3" />
                                     {t("findings.trafficCount", { count: f.traffic_count })}
                                   </span>
@@ -374,7 +374,7 @@ export default function FindingsPage() {
                             <Link
                               href={`/function/tasks/detail?id=${f.task_id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex max-w-full items-center gap-1 text-xs text-primary hover:underline"
+                              className="inline-flex max-w-full items-center gap-1 text-primary text-xs hover:underline"
                               title={f.task_description}
                             >
                               <span className="truncate">{f.task_description}</span>
@@ -384,11 +384,11 @@ export default function FindingsPage() {
                             <span className="text-muted-foreground">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="py-3 text-xs text-muted-foreground tabular-nums">{fmtTime(f.ts)}</TableCell>
+                        <TableCell className="py-3 text-muted-foreground text-xs tabular-nums">{fmtTime(f.ts)}</TableCell>
                       </TableRow>
                       {open && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={7} className="bg-muted/30 whitespace-normal">
+                          <TableCell colSpan={7} className="whitespace-normal bg-muted/30">
                             <FindingDetail finding={f} onChanged={reload} />
                           </TableCell>
                         </TableRow>
@@ -398,7 +398,7 @@ export default function FindingsPage() {
                 })}
                 {rows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-12 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={7} className="py-12 text-center text-muted-foreground text-sm">
                       {t("findings.empty")}
                     </TableCell>
                   </TableRow>

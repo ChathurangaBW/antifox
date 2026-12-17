@@ -539,7 +539,7 @@ export default function LLMPage() {
           </CardHeader>
           <CardContent>
             {poolChain.length < 2 ? (
-              <p className="text-sm text-muted-foreground">{t("llm.pool.needTwo")}</p>
+              <p className="text-muted-foreground text-sm">{t("llm.pool.needTwo")}</p>
             ) : (
               <div className="flex flex-col gap-1.5">
                 {poolChain.map((m, i) => (
@@ -547,9 +547,9 @@ export default function LLMPage() {
                     key={m.profile_id}
                     className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"
                   >
-                    <span className="w-5 text-center font-mono text-xs text-muted-foreground">{i + 1}</span>
+                    <span className="w-5 text-center font-mono text-muted-foreground text-xs">{i + 1}</span>
                     <span className="font-medium">{m.name}</span>
-                    <span className="text-xs text-muted-foreground">{m.model}</span>
+                    <span className="text-muted-foreground text-xs">{m.model}</span>
                     {m.active && (
                       <Badge variant="outline" className="border-amber-400/50 text-amber-500">
                         {t("llm.pool.active")}
@@ -567,13 +567,13 @@ export default function LLMPage() {
                       {t(`llm.pool.state_${m.state}`)}
                     </Badge>
                     {m.state === "tripped" && (
-                      <span className="text-xs text-red-500">
+                      <span className="text-red-500 text-xs">
                         {t("llm.pool.cooldown", { s: m.cooldown_secs })}
                       </span>
                     )}
                     <div className="ml-auto flex items-center gap-3">
                       {!m.active && (
-                        <label htmlFor={`pool-priority-${m.profile_id}`} className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <label htmlFor={`pool-priority-${m.profile_id}`} className="flex items-center gap-1 text-muted-foreground text-xs">
                           {t("llm.pool.priority")}
                           <Input
                             id={`pool-priority-${m.profile_id}`}
@@ -584,7 +584,7 @@ export default function LLMPage() {
                           />
                         </label>
                       )}
-                      <label htmlFor={`pool-excluded-${m.profile_id}`} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <label htmlFor={`pool-excluded-${m.profile_id}`} className="flex items-center gap-1.5 text-muted-foreground text-xs">
                         {t("llm.pool.exclude")}
                         <Switch id={`pool-excluded-${m.profile_id}`} checked={m.excluded} onCheckedChange={(v) => setProfilePool(m.profile_id, m.priority, v)} />
                       </label>
@@ -623,7 +623,7 @@ export default function LLMPage() {
             <div className="grid gap-2 sm:grid-cols-2">
               {roles.map((r) => (
                 <div key={r.role} className="flex items-center gap-3">
-                  <span className="w-24 shrink-0 text-sm font-medium">{t(`llm.roles.role_${r.role}`)}</span>
+                  <span className="w-24 shrink-0 font-medium text-sm">{t(`llm.roles.role_${r.role}`)}</span>
                   <Select value={r.profile_id} onValueChange={(v) => setRole(r.role, v)}>
                     <SelectTrigger className="h-8 flex-1"><SelectValue /></SelectTrigger>
                     <SelectContent>

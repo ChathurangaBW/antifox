@@ -204,7 +204,7 @@ function ToolEditor({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
         {trafficGated && (
-          <div className="border-amber-500/40 bg-amber-500/10 text-muted-foreground rounded-md border px-3 py-2 text-xs">
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-muted-foreground text-xs">
             {t("tools.editor.trafficGatedPre")}
             <b>{t("tools.editor.trafficCaptureLabel")}</b>
             {t("tools.editor.trafficGatedPost")}
@@ -224,7 +224,7 @@ function ToolEditor({
                     onCheckedChange={() => toggleAgent(ag.key)}
                   />
                   {ag.name}
-                  <span className="text-muted-foreground font-mono text-xs">{ag.key}</span>
+                  <span className="font-mono text-muted-foreground text-xs">{ag.key}</span>
                 </label>
               ))}
               {agents.length === 0 && <span className="text-muted-foreground text-xs">{t("tools.editor.noAgents")}</span>}
@@ -257,14 +257,14 @@ function ToolEditor({
           {rows.length === 0 && <span className="text-muted-foreground text-xs">{t("tools.editor.noParams")}</span>}
           {rows.map((r, i) => (
             <div
-              key={(r.parentKey ?? "") + "." + r.name}
+              key={`${r.parentKey ?? ""}.${r.name}`}
               className={r.parentKey
-                ? "border-l-2 border-muted ml-3 pl-3 grid gap-2 py-2"
+                ? "ml-3 grid gap-2 border-muted border-l-2 py-2 pl-3"
                 : "grid gap-2 rounded-md border p-3"
               }
             >
               <div className="flex flex-wrap items-center gap-2">
-                {r.parentKey && <span className="text-muted-foreground font-mono text-[10px]">↳</span>}
+                {r.parentKey && <span className="font-mono text-[10px] text-muted-foreground">↳</span>}
                 <span className="font-mono text-sm">{r.name}</span>
                 <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
                   {r.type || "?"}
@@ -275,12 +275,12 @@ function ToolEditor({
                   </Badge>
                 )}
                 {r.parentKey && (
-                  <span className="text-muted-foreground text-[10px]">{t("tools.editor.itemsSubfield")}</span>
+                  <span className="text-[10px] text-muted-foreground">{t("tools.editor.itemsSubfield")}</span>
                 )}
               </div>
               <div className="grid gap-2">
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">{t("tools.editor.description")}</Label>
+                  <Label className="text-[11px] text-muted-foreground">{t("tools.editor.description")}</Label>
                   <Input
                     className="text-xs"
                     value={r.description}
@@ -288,7 +288,7 @@ function ToolEditor({
                   />
                 </div>
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">{t("tools.editor.default")}</Label>
+                  <Label className="text-[11px] text-muted-foreground">{t("tools.editor.default")}</Label>
                   <Input
                     className="text-xs"
                     placeholder={r.scalar ? t("tools.editor.defaultPlaceholder") : t("tools.editor.scalarOnly")}
@@ -328,10 +328,10 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
     <button
       type="button"
       onClick={onClick}
-      className="hover:border-primary/50 hover:bg-muted/40 focus-visible:ring-ring flex flex-col gap-2 rounded-lg border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      className="flex flex-col gap-2 rounded-lg border p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-sm font-medium">{tool.key}</span>
+        <span className="font-medium font-mono text-sm">{tool.key}</span>
         {tool.system ? (
           <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
             {t("tools.card.system")}
@@ -347,19 +347,19 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
           </Badge>
         )}
         {!tool.enabled && (
-          <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
+          <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-destructive">
             {t("tools.card.disabled")}
           </Badge>
         )}
         {missingExecutable(tool) && (
-          <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
+          <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-destructive">
             {tool.binary
               ? t("tools.card.missingBinary", { binary: tool.binary })
               : t("tools.card.unavailable")}
           </Badge>
         )}
         {tool.verification === "unverified" && (
-          <Badge variant="outline" className="text-muted-foreground px-1.5 py-0 text-[10px]">
+          <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-muted-foreground">
             {t("tools.card.unverified")}
           </Badge>
         )}
@@ -369,12 +369,12 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
           </Badge>
         )}
       </div>
-      <p className="text-muted-foreground line-clamp-1 h-4 text-xs">
+      <p className="line-clamp-1 h-4 text-muted-foreground text-xs">
         {tool.description || t("tools.card.noDesc")}
       </p>
       <div className="mt-auto flex flex-wrap gap-1 pt-1">
         {tool.agents.length === 0 && (
-          <span className="text-muted-foreground text-[10px]">{t("tools.card.noBoundAgent")}</span>
+          <span className="text-[10px] text-muted-foreground">{t("tools.card.noBoundAgent")}</span>
         )}
         {tool.agents.map((a) => (
           <Badge key={a} variant="outline" className="px-1.5 py-0 text-[10px]">
@@ -383,7 +383,7 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
         ))}
       </div>
       {usage && (
-        <p className="text-muted-foreground font-mono text-[10px]" title={t("tools.usageHint")}>
+        <p className="font-mono text-[10px] text-muted-foreground" title={t("tools.usageHint")}>
           {t("tools.usageLine", {
             calls: usage.calls,
             errors: usage.errors,
@@ -491,12 +491,12 @@ export default function ToolsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr("tools.title")}</h1>
+          <h1 className="font-semibold text-xl tracking-tight">{tr("tools.title")}</h1>
           <p className="text-muted-foreground text-sm">{tr("tools.subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative w-64">
-            <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
+            <SearchIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="h-8 pl-8 text-sm"
               placeholder={tr("tools.searchPlaceholder")}
@@ -518,7 +518,7 @@ export default function ToolsPage() {
           </TabsTrigger>
         </TabsList>
         {toolsErr && (
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="text-red-600 text-sm dark:text-red-400">
             {tr("tools.loadError")}
           </p>
         )}
@@ -536,7 +536,7 @@ export default function ToolsPage() {
             </CardHeader>
             <CardContent>
               {systemTools.length === 0 ? (
-                <p className="text-muted-foreground py-6 text-center text-sm">
+                <p className="py-6 text-center text-muted-foreground text-sm">
                   {query.trim() ? tr("tools.noSystemMatch") : tr("tools.noSystemTools")}
                 </p>
               ) : (
@@ -581,7 +581,7 @@ export default function ToolsPage() {
             </CardHeader>
             <CardContent>
               {customTools.length === 0 ? (
-                <p className="text-muted-foreground py-6 text-center text-sm">
+                <p className="py-6 text-center text-muted-foreground text-sm">
                   {query.trim() || filterProfile ? tr("tools.noCustomMatch") : tr("tools.noCustomTools")}
                 </p>
               ) : (
@@ -791,7 +791,7 @@ function CustomToolDialog({
     <Sheet open={!!edit} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
         side="right"
-        className="flex flex-col gap-0 p-0 data-[side=right]:w-[45vw] data-[side=right]:sm:max-w-[45vw] data-[side=right]:min-w-[480px]"
+        className="flex flex-col gap-0 p-0 data-[side=right]:w-[45vw] data-[side=right]:min-w-[480px] data-[side=right]:sm:max-w-[45vw]"
       >
         <SheetHeader className="px-4">
           <SheetTitle>{isNew ? tr("tools.newCustom") : tr("tools.custom.editTitle", { key: tool?.key })}</SheetTitle>
@@ -864,7 +864,7 @@ function CustomToolDialog({
               <div className="flex items-center gap-4">
                 <div className="grid gap-1.5">
                   <Label className="text-xs">{tr("tools.custom.proxyLabel")}</Label>
-                  <Input className="font-mono text-xs w-56" value={ex.proxy} onChange={(e) => setEx({ ...ex, proxy: e.target.value })} />
+                  <Input className="w-56 font-mono text-xs" value={ex.proxy} onChange={(e) => setEx({ ...ex, proxy: e.target.value })} />
                 </div>
                 <label htmlFor={`${controlId}-recording-proxy`} className="mt-4 flex items-center gap-2 text-sm">
                   <Checkbox id={`${controlId}-recording-proxy`} checked={ex.use_recording_proxy} onCheckedChange={(v) => setEx({ ...ex, use_recording_proxy: !!v })} />
@@ -900,7 +900,7 @@ function CustomToolDialog({
               {agents.map((a) => (
                 <label key={a.key} htmlFor={`${controlId}-agent-${a.key}`} className="flex items-center gap-2 text-sm">
                   <Checkbox id={`${controlId}-agent-${a.key}`} checked={bound.includes(a.key)} onCheckedChange={() => toggleAgent(a.key)} />
-                  {a.name}<span className="text-muted-foreground font-mono text-xs">{a.key}</span>
+                  {a.name}<span className="font-mono text-muted-foreground text-xs">{a.key}</span>
                 </label>
               ))}
             </div>
@@ -919,7 +919,7 @@ function CustomToolDialog({
 
           {kind !== "shell" && (
             <div className="grid gap-1.5 rounded-md border p-3">
-              <Label className="text-xs font-medium">{tr("tools.custom.testRunTitle")}</Label>
+              <Label className="font-medium text-xs">{tr("tools.custom.testRunTitle")}</Label>
               <Textarea className="font-mono text-xs" rows={2} value={paramsText}
                 placeholder={tr("tools.custom.testParamsPlaceholder")}
                 onChange={(e) => setParamsText(e.target.value)} />
@@ -931,7 +931,7 @@ function CustomToolDialog({
               {testResult && (
                 <pre
                   className={
-                    "max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-xs " +
+                    "max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-xs" +
                     (testResult.is_error ? "text-destructive" : "")
                   }
                 >

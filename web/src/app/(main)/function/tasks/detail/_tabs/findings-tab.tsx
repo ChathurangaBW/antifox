@@ -31,9 +31,9 @@ function Row({ f, onChanged }: { f: Finding; onChanged: () => void }) {
         {f.status && <StatusBadge domain="findingStatus" value={f.status} />}
         <span className="min-w-0 flex-1 truncate">
           <span className="font-medium">{name}</span>
-          <span className="text-muted-foreground ml-2 text-xs">{f.summary}</span>
+          <span className="ml-2 text-muted-foreground text-xs">{f.summary}</span>
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground">{new Date(f.ts).toLocaleString("zh-CN")}</span>
+        <span className="shrink-0 text-muted-foreground text-xs">{new Date(f.ts).toLocaleString("zh-CN")}</span>
       </button>
       {open && (
         <div className="bg-muted/30 px-4 pb-4 pl-11">
@@ -140,7 +140,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
           <Row key={f.id} f={f} onChanged={reload} />
         ))}
         {items.length === 0 && (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("taskDetail.findings.empty")}</p>
+          <p className="px-4 py-8 text-center text-muted-foreground text-sm">{t("taskDetail.findings.empty")}</p>
         )}
       </CardContent>
     </Card>
