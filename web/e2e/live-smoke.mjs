@@ -48,7 +48,8 @@ try {
   console.log("live smoke: authenticated login OK");
   for (const [route, name] of routes) {
     await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
+    // A page with a poller never reaches networkidle; the body check below still applies.
+    await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => undefined);
     const body = await page.locator("body").innerText();
     if (/sign in|login|unauthorized/i.test(body) && !body.includes(name)) {
       failures.push(`${route}: rendered the login flow instead of the page`);
