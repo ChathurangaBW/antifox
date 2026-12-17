@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -55,5 +57,77 @@ printf "inert fixture version 1\n"
 				t.Fatalf("filtered child fixture failed: %v %q", err, out)
 			}
 		})
+	}
+}
+
+func TestRuntimeInstallFailsClosedBeforeFilesystemOrChildAccess(t *testing.T) {
+	catalog := KaliToolCatalog()
+	if len(catalog) == 0 {
+		t.Fatal("empty tool catalog")
+	}
+	// The controller can read this canary, but no installer may be launched
+	// under the same identity to do so. The failed request must not even create
+	// the bin/tools directory or mutate the fixture secret.
+	dir := t.TempDir()
+	secrets := filepath.Join(dir, "secrets")
+	if err := os.MkdirAll(secrets, 0700); err != nil {
+		t.Fatal(err)
+	}
+	canary := filepath.Join(secrets, "secret.key")
+	if err := os.WriteFile(canary, []byte("synthetic-controller-only"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"install", "update", ""} {
+		t.Run("action="+action, func(t *testing.T) {
+			status, err := InstallOrUpdateKaliTool(context.Background(), dir, catalog[0].Key, action)
+			if !errors.Is(err, ErrInstallerIsolationUnavailable) ||
+				status.Key != catalog[0].Key || status.Message != ErrInstallerIsolationUnavailable.Error() {
+				t.Fatalf("runtime installer did not refuse missing filesystem boundary: %+v %v", status, err)
+			}
+			for _, path := range []string{"bin", "tools"} {
+				if _, err := os.Stat(filepath.Join(dir, path)); !os.IsNotExist(err) {
+					t.Fatalf("failed installation touched %s: %v", path, err)
+				}
+			}
+			if got, err := os.ReadFile(canary); err != nil || string(got) != "synthetic-controller-only" {
+				t.Fatalf("failed installation changed controller canary: %v", err)
+			}
+		})
+	}
+}
+
+func TestStandaloneInstallerRefusesBeforeAnyExternalCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("standalone helper is a POSIX shell script")
+	}
+	dir := t.TempDir()
+	binDir := filepath.Join(dir, "bin")
+	if err := os.Mkdir(binDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cli := filepath.Join(binDir, "antifox-tool")
+	if err := os.WriteFile(cli, []byte(antifoxToolCLIScript), 0700); err != nil {
+		t.Fatal(err)
+	}
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	onlyBash := t.TempDir()
+	if err := os.Symlink(bash, filepath.Join(onlyBash, "bash")); err != nil {
+		t.Fatal(err)
+	}
+	// No curl, git, pip, apt, mkdir, uname or dirname is on this PATH.
+	// A removed guard cannot accidentally fetch or install during this test.
+	for _, action := range []string{"install", "update"} {
+		cmd := exec.Command(cli, action, "nuclei")
+		cmd.Env = []string{"PATH=" + onlyBash}
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "requires a filesystem-isolated installer") {
+			t.Fatalf("%s did not refuse before external commands: %v %q", action, err, out)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "tools")); !os.IsNotExist(err) {
+			t.Fatalf("%s touched tool directory: %v", action, err)
+		}
 	}
 }

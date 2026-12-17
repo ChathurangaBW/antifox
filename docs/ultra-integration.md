@@ -24,7 +24,7 @@ and documentation are reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
-| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, report/extract, update-smoke, ripgrep/npm and now all version/installation child paths; Windows `taskkill` and browser-fixture children are filtered too. Inert `-race` installer probes and a two-engagement native worker boundary fixture with `-race` passed. Installer processes remain unsandboxed with controller filesystem privileges; no claim of complete filesystem isolation or all-platform parity. |
+| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, report/extract, update-smoke, ripgrep/npm and version/installation child paths; Windows `taskkill` and browser-fixture children are filtered too. Inert `-race` probes and a two-engagement native worker boundary fixture passed. Runtime tool install/update via the built-in API/agent/standalone helper now refuses before launching an unsandboxed installer; status remains available. Version probes and other unsandboxed same-UID processes can still read controller files: no complete filesystem isolation or all-platform parity. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
@@ -106,9 +106,22 @@ and documentation are reviewed rather than blindly imported.
   Bash, PTY, Python and stdio MCP children inside a Linux namespace cannot
   read the controller's or a peer's synthetic files, including symlink and
   `/proc` paths, in two separate engagements. **Installation subprocesses are
-  not filesystem-sandboxed; this is not item 12 parity.**
-  Explicit per-process configuration is still required for any
-  integration relying on controller-only `ANTIFOX_*` variables.
+  not filesystem-sandboxed; this is not item 12 parity.** Explicit per-process
+  configuration is still required for integrations relying on controller-only
+  `ANTIFOX_*` variables.
+- Because environment filtering does not restrict file reads, the built-in
+  runtime tool installer now refuses `install`/`update` *before* creating
+  directories or starting a child. The materialized `antifox-tool` shell helper
+  refuses those actions before invoking `curl`, `git`, `pip`, `apt` or `uname`.
+  Agent status queries remain available and no existing web-service route was
+  replaced. Inert `-race` tests check the shared installer entry point and standalone
+  helper without network access. **This changes runtime tool installation
+  behavior intentionally:** provision via the trusted deployment image until a
+  filesystem-isolated installer is implemented and independently qualified.
+  Installed-tool version probes and arbitrary unisolated same-UID commands
+  still have filesystem access, so this is a fail-closed installer mitigation,
+  not full credential-isolation parity. An older running binary or preexisting
+  helper script remains a rollout concern until replaced.
 - `go test ./... -count=1 -timeout 5m` passes using a disposable PostgreSQL
   database and disposable opt-out fixture. This does **not** verify live
   six-node behavior, filesystem credential isolation, or complete parity.

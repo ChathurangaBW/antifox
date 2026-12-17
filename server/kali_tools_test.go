@@ -84,8 +84,8 @@ func TestEnsureKaliBinDirAndFormatShellHint(t *testing.T) {
 		Description: "Missing scanner",
 		Kind:        "shell",
 	})
-	if !strings.Contains(missingHint, "[not installed") || !strings.Contains(missingHint, "ensure_kali_tool") {
-		t.Fatalf("expected [not installed ... ensure_kali_tool] in hint, got %q", missingHint)
+	if !strings.Contains(missingHint, "[not installed") || !strings.Contains(missingHint, "provision in the trusted image") {
+		t.Fatalf("expected a safe provisioning hint, got %q", missingHint)
 	}
 }
 
@@ -577,9 +577,8 @@ func TestInstallBundledSQLMap(t *testing.T) {
 	}
 }
 
-// TestRuntimeInstallAllowedValue pins the policy that makes ensure_kali_tool
-// status-only: an unset setting keeps legacy installs, an explicit false (or any
-// non-true value) disables them.
+// The legacy policy still recognizes a true value, but the independent
+// filesystem-boundary gate blocks all runtime install/update requests.
 func TestRuntimeInstallAllowedValue(t *testing.T) {
 	cases := []struct {
 		value string

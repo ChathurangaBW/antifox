@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -74,15 +75,12 @@ func kaliCatalogFingerprint() string {
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
-// settingToolRuntimeInstall gates package installation performed by the agent at
-// runtime. Unset keeps the legacy behaviour (installs allowed); "false" makes
-// ensure_kali_tool status-only, so tools can only come from the deployment
-// image and every run stays reproducible. Recommended for shared deployments.
+// settingToolRuntimeInstall is the legacy agent-side policy. Its true value
+// never overrides the hard filesystem boundary required by
+// InstallOrUpdateKaliTool; false additionally audits early refusals.
 const settingToolRuntimeInstall = "tool_runtime_install"
 
-// runtimeToolInstallAllowed reports whether ensure_kali_tool may install or
-// update tools. It fails open only when no database is configured, matching the
-// historical behaviour of a bare CLI deployment.
+// runtimeToolInstallAllowed reads the legacy policy, not an isolation grant.
 func runtimeToolInstallAllowed(pg *db.DB) bool {
 	if pg == nil {
 		return true
@@ -94,8 +92,8 @@ func runtimeToolInstallAllowed(pg *db.DB) bool {
 	return runtimeInstallAllowedValue(v, ok)
 }
 
-// runtimeInstallAllowedValue is the pure policy: an unset setting keeps installs
-// allowed, anything other than a true value disables them.
+// runtimeInstallAllowedValue preserves legacy policy semantics; a true value
+// does not bypass the independent fail-closed filesystem boundary.
 func runtimeInstallAllowedValue(v string, ok bool) bool {
 	if !ok {
 		return true
@@ -1427,14 +1425,13 @@ func resolveShellRowBinary(row *db.Tool) string {
 }
 
 // formatShellHint formats one `kind="shell"` row for injection into Bash's tool
-// description, annotating whether its binary is currently installed on PATH or
-// can be installed on demand via `ensure_kali_tool`.
+// description, annotating whether its binary is currently installed on PATH.
 func formatShellHint(row *db.Tool) string {
 	bin := resolveShellRowBinary(row)
 	if _, err := exec.LookPath(bin); err == nil {
 		return fmt.Sprintf("- %s [installed]: %s", row.Key, row.Description)
 	}
-	return fmt.Sprintf("- %s [not installed — call ensure_kali_tool(tool=%q, action=\"install\")]: %s", row.Key, row.Key, row.Description)
+	return fmt.Sprintf("- %s [not installed — provision in the trusted image]: %s", row.Key, row.Description)
 }
 
 // installerCommand is shared by version checks and every installer subprocess.
@@ -1459,7 +1456,7 @@ func CheckKaliToolStatus(ctx context.Context, sp KaliToolSpec, probeVersion bool
 	p, err := exec.LookPath(sp.Binary)
 	if err != nil {
 		st.Installed = false
-		st.Message = "not found in PATH (use ensure_kali_tool or `antifox-tool install " + sp.Key + "` to install latest version)"
+		st.Message = "not found in PATH (provision in a trusted image; runtime installation requires filesystem isolation)"
 		return st
 	}
 	st.Installed = true
@@ -1481,14 +1478,23 @@ func CheckKaliToolStatus(ctx context.Context, sp KaliToolSpec, probeVersion bool
 	return st
 }
 
-// InstallOrUpdateKaliTool installs or updates a single Kali/ProjectDiscovery tool
-// into `<dataDir>/bin` (always pulling the latest upstream release/commit rather
-// than relying on an outdated embedded binary).
-// action: "status" | "install" | "update"
-func InstallOrUpdateKaliTool(ctx context.Context, dataDir, name, action string) (KaliToolStatus, error) {
-	binDir := ensureKaliBinDir(dataDir)
-	toolsDir := filepath.Join(filepath.Dir(binDir), "tools")
+// ErrInstallerIsolationUnavailable prevents running installers with the
+// controller's filesystem privileges. Filtering the environment is not a
+// filesystem boundary; provisioning must happen in a separate trusted image
+// until an independently reviewed launcher exists.
+var ErrInstallerIsolationUnavailable = errors.New("runtime tool installation requires a filesystem-isolated installer; provision the tool outside the controller")
 
+// requireInstallerFilesystemBoundary is deliberately fail-closed. Do not
+// replace this with an environment variable: the child can read controller
+// secret files even when every inherited credential variable is removed.
+func requireInstallerFilesystemBoundary() error {
+	return ErrInstallerIsolationUnavailable
+}
+
+// InstallOrUpdateKaliTool checks a catalog tool's status. Runtime install and
+// update actions are rejected before touching binDir until an independently
+// reviewed filesystem-isolated installer exists.
+func InstallOrUpdateKaliTool(ctx context.Context, dataDir, name, action string) (KaliToolStatus, error) {
 	sp, ok := LookupKaliSpec(name)
 	if !ok {
 		return KaliToolStatus{}, fmt.Errorf("unknown Kali tool %q (supported: %s)", name, strings.Join(kaliToolKeys(), ", "))
@@ -1504,6 +1510,14 @@ func InstallOrUpdateKaliTool(ctx context.Context, dataDir, name, action string) 
 	if action != "install" && action != "update" {
 		return KaliToolStatus{}, fmt.Errorf("invalid action %q: must be status, install, or update", action)
 	}
+	if err := requireInstallerFilesystemBoundary(); err != nil {
+		return KaliToolStatus{
+			Key: sp.Key, Binary: sp.Binary, Category: sp.Category,
+			InstallMethod: sp.InstallMethod, Message: err.Error(),
+		}, err
+	}
+	binDir := ensureKaliBinDir(dataDir)
+	toolsDir := filepath.Join(filepath.Dir(binDir), "tools")
 
 	// If action == "install" and binary is already present on PATH, return immediately.
 	if action == "install" {
@@ -1898,16 +1912,14 @@ func kaliToolKeys() []string {
 	return keys
 }
 
-// toolEnsureKaliTool builds the host tool `ensure_kali_tool` so worker, pentest,
-// and auto agents can check, install, or update any Kali/ProjectDiscovery tool
-// on demand at runtime without failing when a binary is absent or outdated.
+// toolEnsureKaliTool exposes catalog status; install/update requests fail closed.
 func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 	return wrTool(
 		"ensure_kali_tool",
-		"Check status, install on demand, or update to the latest upstream release for any tool in the Kali & ProjectDiscovery CLI catalog ("+strings.Join(kaliToolKeys(), ", ")+"). Installs into `<dataDir>/bin` (which is on PATH and persists across restarts) so tools are never stuck at an old embedded version.",
+		"Check status for a tool in the Kali & ProjectDiscovery CLI catalog ("+strings.Join(kaliToolKeys(), ", ")+"). Install/update are unavailable until a filesystem-isolated installer is qualified; provision binaries in the trusted image.",
 		objSchema(map[string]any{
 			"tool":   strParam("Tool name (e.g. `httpx`, `nuclei`, `subfinder`, `dnsx`, `naabu`, `katana`, `ffuf`, `sqlmap`, `dalfox`, `jwt_tool`, `testssl`, `arjun`), category (`recon`, `web_discovery`, `vuln_scan`, `exploitation`, `auth_crypto`, `networking`, `reverse_engineering`), or `all`."),
-			"action": strParam("`status` (check if installed and version), `install` (install latest if missing; default), or `update` (force upgrade to latest upstream release/templates)."),
+			"action": strParam("`status` (check if installed; default). `install`/`update` currently fail closed; provision in the trusted image."),
 		}, "tool"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var req struct {
@@ -1920,7 +1932,7 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 			target := strings.ToLower(strings.TrimSpace(req.Tool))
 			action := strings.ToLower(strings.TrimSpace(req.Action))
 			if action == "" {
-				action = "install"
+				action = "status"
 			}
 			if target == "" {
 				return actool.Errorf("tool is required (e.g. \"httpx\", \"nuclei\", \"recon\", or \"all\")"), nil
@@ -2034,11 +2046,19 @@ func (s *Server) pgInstallKaliTool(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, st)
 }
 
-// antifoxToolCLIScript is materialized to `<dataDir>/bin/antifox-tool` so any
-// Bash command or container user can run `antifox-tool status|install|update <tool>`
-// directly from the shell to fetch the latest upstream release.
+// antifoxToolCLIScript is materialized to `<dataDir>/bin/antifox-tool`.
+// Its installer actions refuse to execute in the controller.
 const antifoxToolCLIScript = `#!/usr/bin/env bash
 set -euo pipefail
+
+# Refuse before any directory writes, network calls, version probes or other
+# subprocesses. Environment filtering alone cannot protect controller files.
+case "${1:-status}" in
+  install|update)
+    echo "[antifox-tool] runtime installation requires a filesystem-isolated installer; provision in a trusted image" >&2
+    exit 1
+    ;;
+esac
 
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLS_DIR="$(dirname "$BIN_DIR")/tools"
@@ -2053,7 +2073,8 @@ esac
 
 usage() {
   cat <<EOF
-Usage: antifox-tool <status|install|update> [tool_name|--all]
+Usage: antifox-tool status
+Install/update require a filesystem-isolated installer; provision tools in a trusted image.
 
 Supported tools (always fetches latest upstream release/commit):
   Recon:         subfinder, dnsx, naabu, httpx, nmap, whatweb, wafw00f
@@ -2172,7 +2193,7 @@ case "$cmd" in
       if p="$(command -v "$bin" 2>/dev/null)"; then
         printf "  [installed] %-20s -> %s\n" "$t" "$p"
       else
-        printf "  [missing]   %-20s (run: antifox-tool install %s)\n" "$t" "$t"
+        printf "  [missing]   %-20s (provision in a trusted image)\n" "$t"
       fi
     done
     ;;
