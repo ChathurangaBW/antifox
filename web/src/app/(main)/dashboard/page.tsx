@@ -1023,9 +1023,9 @@ export default function DashboardPage() {
                 // input Cache already included; split into three non-overlapping segments: unhit input + Cache + Output = Total.
                 const total = displayedTokens.input + displayedTokens.output;
                 return [
-                  { label: tr("dashboard.tokenConsumption.inputMiss"), value: displayedTokens.input - displayedTokens.cacheRead, barColor: dailyTrendConfig.input.color!,     text: "text-blue-400" },
-                  { label: tr("dashboard.tokenConsumption.cacheHit"),  value: displayedTokens.cacheRead,                          barColor: dailyTrendConfig.cacheRead.color!, text: "text-emerald-400" },
-                  { label: tr("dashboard.tokenType.output"),           value: displayedTokens.output,                             barColor: dailyTrendConfig.output.color!,    text: "text-violet-400" },
+                  { label: tr("dashboard.tokenConsumption.inputMiss"), value: displayedTokens.input - displayedTokens.cacheRead, barColor: dailyTrendConfig.input.color,     text: "text-blue-400" },
+                  { label: tr("dashboard.tokenConsumption.cacheHit"),  value: displayedTokens.cacheRead,                          barColor: dailyTrendConfig.cacheRead.color, text: "text-emerald-400" },
+                  { label: tr("dashboard.tokenType.output"),           value: displayedTokens.output,                             barColor: dailyTrendConfig.output.color,    text: "text-violet-400" },
                 ].map(({ label, value, barColor, text }) => {
                   const pct = total > 0 ? (value / total) * 100 : 0;
                   return (

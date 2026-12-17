@@ -230,8 +230,8 @@ function UserDialog({
   async function save() {
     setSaving(true);
     try {
-      if (isEdit) {
-        await api.rbacUpdateUser(user!.id, {
+      if (user) {
+        await api.rbacUpdateUser(user.id, {
           display_name: displayName,
           enabled,
           role_ids: [roleId],

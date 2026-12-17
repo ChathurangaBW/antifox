@@ -325,6 +325,7 @@ export default function LLMPage() {
   const [testing, setTesting] = React.useState(false);
 
   const [pool, setPool] = React.useState<LLMPoolStatus | null>(null);
+  const poolChain = pool?.chain ?? [];
   const [poolBusy, setPoolBusy] = React.useState(false);
   const [roles, setRoles] = React.useState<{ role: string; profile_id: string }[]>([]);
   const loadPool = React.useCallback(async () => {
@@ -524,11 +525,11 @@ export default function LLMPage() {
             </CardAction>
           </CardHeader>
           <CardContent>
-            {(pool?.chain?.length ?? 0) < 2 ? (
+            {poolChain.length < 2 ? (
               <p className="text-sm text-muted-foreground">{t("llm.pool.needTwo")}</p>
             ) : (
               <div className="flex flex-col gap-1.5">
-                {pool!.chain.map((m, i) => (
+                {poolChain.map((m, i) => (
                   <div
                     key={m.profile_id}
                     className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"

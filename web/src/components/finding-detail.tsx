@@ -474,12 +474,15 @@ function ReproductionSection({
     const m = new Map<number, FindingEvidenceItem[]>();
     for (const it of items) {
       const k = it.evidence.step_index || 0;
-      (m.get(k) ?? m.set(k, []).get(k)!).push(it);
+      const group = m.get(k);
+      if (group) group.push(it);
+      else m.set(k, [it]);
     }
     return m;
   }, [items]);
 
   const steps = repro?.steps ?? [];
+  const prerequisites = repro?.prerequisites ?? [];
   const hasStructured = steps.length > 0 || !!repro?.entry_point;
 
   return (
@@ -496,11 +499,11 @@ function ReproductionSection({
                     <code className="break-all font-mono">{repro.entry_point}</code>
                   </p>
                 )}
-                {(repro?.prerequisites?.length ?? 0) > 0 && (
+                {prerequisites.length > 0 && (
                   <div className="mt-1">
                     <span className="text-muted-foreground">{t("findings.reproPrereq")}:</span>
                     <ul className="ml-4 list-disc break-words">
-                      {repro!.prerequisites!.map((p, i) => (
+                      {prerequisites.map((p, i) => (
                         <li key={i}>{p}</li>
                       ))}
                     </ul>
@@ -525,7 +528,7 @@ function ReproductionSection({
                         size="sm"
                         className="ml-auto h-6 shrink-0 gap-1 self-start px-2 text-xs"
                         title={t("findings.jumpTrafficHint")}
-                        onClick={() => openPacket(st.exchange_id!)}
+                        onClick={() => { if (st.exchange_id) openPacket(st.exchange_id); }}
                       >
                         <ExternalLinkIcon className="size-3.5" /> {t("findings.jumpTraffic")}
                       </Button>
