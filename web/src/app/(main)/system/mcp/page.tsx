@@ -66,26 +66,26 @@ export default function MCPPage() {
   const [statsOpen, setStatsOpen] = React.useState(false);
 
   const load = React.useCallback(() => {
-    api.agents().then(setAgents).catch(() => {});
+    api.agents().then(setAgents).catch((e) => toast.error((e as Error).message));
     api
       .mcpServers()
       .then((ss) => {
         setServers(ss);
-        ss.forEach((s) =>
+        for (const s of ss) {
           api
             .resourceVisibility("mcp", s.id)
             .then((ids) => setVisibility((v) => ({ ...v, [s.id]: ids })))
-            .catch(() => {}),
-        );
+            .catch((e) => toast.error((e as Error).message));
+        }
       })
-      .catch(() => {});
+      .catch((e) => toast.error((e as Error).message));
   }, []);
   React.useEffect(() => {
     load();
   }, [load]);
 
   const loadStats = React.useCallback(() => {
-    api.mcpStats().then(setStats).catch(() => {});
+    api.mcpStats().then(setStats).catch((e) => toast.error((e as Error).message));
   }, []);
 
   React.useEffect(() => { loadStats(); }, [loadStats]);
@@ -144,7 +144,7 @@ export default function MCPPage() {
     });
     setTab("config");
     setOpen(true);
-    loadTools(s.id);
+    void loadTools(s.id);
   }
 
   async function loadTools(id: number) {
@@ -455,7 +455,7 @@ export default function MCPPage() {
                     size="icon"
                     variant="outline"
                     aria-label={tr("mcp.healthCheck")}
-                    onClick={(e) => { e.stopPropagation(); healthCheck(s); }}
+                    onClick={(e) => { e.stopPropagation(); void healthCheck(s); }}
                   >
                     <HeartPulseIcon className="size-3.5" />
                   </Button>

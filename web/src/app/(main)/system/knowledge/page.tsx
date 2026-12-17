@@ -116,7 +116,7 @@ export default function KnowledgePage() {
       setEditing(full);
       setForm({ scope: full.scope, category: full.category, title: full.title, content: full.content ?? "" });
       setDocOpen(true);
-    });
+    }).catch((e) => toast.error((e as Error).message));
   }
   function saveDoc() {
     if (!form.title.trim()) { toast.error(t("knowledge.titleRequired")); return; }

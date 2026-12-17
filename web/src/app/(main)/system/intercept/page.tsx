@@ -179,7 +179,7 @@ export default function InterceptPage() {
     }
   }, [tr]);
 
-  React.useEffect(() => { load(); }, [load]);
+  React.useEffect(() => { void load(); }, [load]);
 
   React.useEffect(() => {
     if (form.match_type !== "regex" || !form.pattern) { setRegexErr(""); setRegexWarn(false); return; }
@@ -239,7 +239,7 @@ export default function InterceptPage() {
       }
       toast.success(tr(editing ? "intercept.toast.updated" : "intercept.toast.created"));
       setOpen(false);
-      load();
+      await load();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -251,7 +251,7 @@ export default function InterceptPage() {
     try {
       await api.deleteInterceptRule(id);
       toast.success(tr("intercept.toast.deleted"));
-      load();
+      await load();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -260,7 +260,7 @@ export default function InterceptPage() {
   async function handleToggle(rule: InterceptRule) {
     try {
       await api.toggleInterceptRule(rule.id, !rule.enabled);
-      load();
+      await load();
     } catch (e) {
       toast.error((e as Error).message);
     }
