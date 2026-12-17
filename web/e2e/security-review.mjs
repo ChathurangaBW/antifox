@@ -114,6 +114,11 @@ try {
   check((await honeypotResult.getAttribute("data-level")) === "medium", "honeypot level was not medium");
   check((await honeypotResult.innerText()).includes("35"), `missing honeypot score in: ${await honeypotResult.innerText()}`);
 
+  await page.click('[data-testid="run-safety-lab"]');
+  const labResult = page.locator('[data-testid="safety-lab-result"][data-failed="0"]');
+  await labResult.waitFor({ timeout: 15000 });
+  check((await labResult.innerText()).includes("passed"), "safety lab did not report passes");
+
   // --- Two-approver proposal, release gate and emergency stop ---
   const title = `Browser proposal ${now}`;
   await page.fill('[data-testid="review-title"]', title);

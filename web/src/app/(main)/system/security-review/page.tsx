@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SafetyLabReport, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -53,6 +53,7 @@ export default function SecurityReviewPage() {
   const [ruleQuarantine, setRuleQuarantine] = React.useState<RuleQuarantineRecord[]>([]);
   const [honeypotText, setHoneypotText] = React.useState('{"products":["Cowrie SSH Honeypot"]}');
   const [honeypotResult, setHoneypotResult] = React.useState<HoneypotAssessment | null>(null);
+  const [labReport, setLabReport] = React.useState<SafetyLabReport | null>(null);
 
   React.useEffect(() => {
     if (!canRead) return;
@@ -245,6 +246,18 @@ export default function SecurityReviewPage() {
     setBusy(true);
     try {
       setHoneypotResult(await api.securityAssessHoneypot(evidence));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runLab() {
+    if (busy || !canWrite) return;
+    setBusy(true);
+    try {
+      setLabReport(await api.securityRunSafetyLab());
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -461,6 +474,31 @@ export default function SecurityReviewPage() {
                 </p>
                 {honeypotResult.signals.map((signal) => (
                   <p key={signal} className="text-muted-foreground">{signal}</p>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+      {canWrite && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.safetyLab")}</CardTitle>
+            <CardDescription>{t("securityReview.safetyLabHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <Button type="button" variant="outline" data-testid="run-safety-lab" disabled={busy} onClick={() => void runLab()}>
+              {t("securityReview.runSafetyLab")}
+            </Button>
+            {labReport && (
+              <div className="flex flex-col gap-1 text-xs" data-testid="safety-lab-result" data-failed={labReport.failed}>
+                <p className="text-muted-foreground">
+                  {t("securityReview.safetyLabSummary", { passed: labReport.passed, failed: labReport.failed })}
+                </p>
+                {labReport.outcomes.map((outcome) => (
+                  <p key={outcome.id} className={outcome.status === "passed" ? "text-emerald-500" : "text-destructive"}>
+                    {outcome.id} · {outcome.status}{outcome.detail ? ` · ${outcome.detail}` : ""}
+                  </p>
                 ))}
               </div>
             )}

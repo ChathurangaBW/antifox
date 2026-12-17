@@ -634,6 +634,19 @@ export interface HoneypotAssessment {
   signals: string[];
 }
 
+export interface SafetyLabOutcome {
+  id: string;
+  description: string;
+  status: "passed" | "failed";
+  detail?: string;
+}
+
+export interface SafetyLabReport {
+  outcomes: SafetyLabOutcome[];
+  passed: number;
+  failed: number;
+}
+
 export interface SecurityReviewHandoff {  id: number;
   revision_id: number;
   subject_kind: "proposal" | "validation_plan";

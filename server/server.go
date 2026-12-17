@@ -712,6 +712,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/security/rules/quarantine", s.securityQuarantineRules)
 	mux.HandleFunc("GET /api/v1/security/rules/quarantine", s.securityListRuleQuarantine)
 	mux.HandleFunc("POST /api/v1/security/honeypot/assessment", s.securityAssessHoneypot)
+	mux.HandleFunc("POST /api/v1/security/safety-lab/run", s.securityRunSafetyLab)
 	mux.HandleFunc("POST /api/v1/security/validation/plans/{id}/evidence", s.securityCreateHandoff)
 	mux.HandleFunc("POST /api/v1/security/validation/plans/{id}/execute", s.securityExecuteValidation)
 	mux.HandleFunc("GET /api/v1/security/validation/runs", s.securityListValidationRuns)
