@@ -1122,7 +1122,8 @@ function AssetCard({
   const start = total === 0 ? 0 : page * size + 1;
   const end = page * size + childRows.length;
 
-  const pageIds = dataRows?.map((r) => r.id) ?? [];
+  const pageIds: number[] = [];
+  for (const row of dataRows ?? []) pageIds.push(row.id);
   const allSelected = pageIds.length > 0 && selected != null && pageIds.every((id) => selected.has(id));
   const someSelected = selected != null && pageIds.some((id) => selected.has(id));
 
@@ -1301,7 +1302,7 @@ function EditScopeDialog({ company, onSaved }: { company: Company; onSaved: () =
 
   React.useEffect(() => {
     if (!open) return;
-    setScope(company.scope?.length ? company.scope.map((s) => s.raw).join("\n") : "");
+    setScope(company.scope.map((s) => s.raw).join("\n"));
     setReason("");
   }, [open, company]);
 
