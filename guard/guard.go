@@ -83,6 +83,11 @@ func (g *Guard) UnattendedHooks() *hook.Registry { return g.unattended }
 var (
 	reDestructive = regexp.MustCompile(`(?i)\b(rm\s+-rf\s+/|mkfs|dd\s+if=|:\(\)\s*\{|shutdown|reboot|>\s*/dev/sd)`)
 	reExfil       = regexp.MustCompile(`(?i)(curl|wget|nc|ncat)\b[^|]*\b(\|\s*(curl|wget|nc))`)
+	// Host-escape commands try to leave the worker's mount/user namespace or
+	// load kernel code. They are never part of a legitimate engagement command.
+	reHostEscapeCommand = regexp.MustCompile(`(?i)\b(nsenter|unshare|pivot_root|chroot|ptrace|kexec|insmod|modprobe|rmmod|capsh|setns|mount|umount)\b|docker\.sock|containerd\.sock|/proc/\d+/(root|ns)/|/dev/(mem|kmem|port)|sysrq`)
+	// Paths that expose the controller or host kernel through the filesystem.
+	reHostEscapePath = regexp.MustCompile(`(?i)(/proc/(\d+|self)/root|/proc/(\d+|self)/ns/|/proc/sysrq-trigger|/dev/(mem|kmem|port)|/sys/kernel|/var/run/docker\.sock|/run/docker\.sock|/var/run/containerd)`)
 )
 
 // untrustedResultTools return content authored outside the controller. Any MCP
@@ -137,6 +142,11 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 // check runs the built-in shell rules, then the user intercept rules. allowAsk
 // selects what an "ask" rule does: wait for the operator, or block at once.
 func (g *Guard) check(ctx context.Context, ev hook.Event, allowAsk bool) hook.Result {
+	// Host-escape signals are checked for every tool, not just shell commands:
+	// a file read of /proc/1/root would bypass a command-only rule.
+	if reHostEscapePath.Match(ev.Input) {
+		return g.block(ev.ToolName, "Host-escape path denied at the sandbox boundary.", "")
+	}
 	// Read-only first contact: until a mutation is approved, keep the agent to
 	// reconnaissance tools. The approval is the existing intercept channel.
 	firstContactApproved := false
@@ -193,6 +203,9 @@ func (g *Guard) check(ctx context.Context, ev hook.Event, allowAsk bool) hook.Re
 	}
 
 	// destructive / exfil gating (§11 side-effect gating)
+	if reHostEscapeCommand.MatchString(cmd) {
+		return g.block(ev.ToolName, "Host-escape command denied at the sandbox boundary.", cmd)
+	}
 	if reDestructive.MatchString(cmd) {
 		return g.block(ev.ToolName, "Destructive orders are denied at secure borders (and manual approval is required)", cmd)
 	}

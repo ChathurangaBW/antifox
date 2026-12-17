@@ -55,6 +55,34 @@ func TestPostToolUseAttribution(t *testing.T) {
 
 var _ = hook.PreToolUse
 
+func TestHostEscapeSignalsBlocked(t *testing.T) {
+	g := New()
+	call := func(tool string, input []byte) (bool, string) {
+		blocked, msg, _ := g.Hooks().PreToolUse(context.Background(), tool, input)
+		return blocked, msg
+	}
+	for _, cmd := range []string{
+		"nsenter -t 1 -m",
+		"mount /dev/sda /mnt",
+		"chroot / /bin/sh",
+		"cat /proc/1/root/etc/shadow",
+		"modprobe fixture",
+	} {
+		if blocked, msg := call("Bash", bashInput(cmd)); !blocked || !strings.Contains(msg, "Host-escape") {
+			t.Fatalf("host-escape command not blocked: %q %t %q", cmd, blocked, msg)
+		}
+	}
+	if blocked, _ := call("Read", []byte(`{"file_path":"/proc/self/root/etc/passwd"}`)); !blocked {
+		t.Fatal("host-escape path read was allowed")
+	}
+	if blocked, _ := call("Read", []byte(`{"file_path":"/home/sniffer/antifox/README.md"}`)); blocked {
+		t.Fatal("ordinary read was blocked")
+	}
+	if blocked, _ := call("Bash", bashInput("ls -la")); blocked {
+		t.Fatal("ordinary command was blocked")
+	}
+}
+
 func TestReadOnlyFirstContactFailsClosed(t *testing.T) {
 	ctx := context.Background()
 	g := NewWithOptions(nil, Options{FirstContact: true})
