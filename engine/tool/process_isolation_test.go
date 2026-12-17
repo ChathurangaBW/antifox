@@ -32,6 +32,45 @@ func TestIsolationLaunchFailureDoesNotRunHostCommand(t *testing.T) {
 	}
 }
 
+func TestIsolatedBashCanaryPreservesWorkspaceFunctionality(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux worker boundary")
+	}
+	workspace := t.TempDir()
+	if err := os.Chmod(workspace, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	isolation, err := NewProcessIsolation(workspace)
+	if err != nil {
+		t.Skipf("bubblewrap unavailable: %v", err)
+	}
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "controller-secret")
+	if err := os.WriteFile(secret, []byte("synthetic-controller-only"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	command, err := json.Marshal(map[string]string{
+		"command": "printf canary > inside.txt && cat inside.txt && " +
+			"if cat " + secret + " >/dev/null 2>&1; then echo LEAKED; else echo DENIED; fi",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewBash().Call(WithProcessIsolation(context.Background(), isolation), command,
+		&ToolContext{WorkingDir: workspace})
+	if err != nil || res.IsError {
+		t.Fatalf("isolated canary failed: %v %s", err, res.Flatten())
+	}
+	got := res.Flatten()
+	if !strings.Contains(got, "canary") || !strings.Contains(got, "DENIED") || strings.Contains(got, "LEAKED") {
+		t.Fatalf("unexpected canary output: %s", got)
+	}
+	data, err := os.ReadFile(filepath.Join(workspace, "inside.txt"))
+	if err != nil || string(data) != "canary" {
+		t.Fatalf("workspace write not preserved: %q %v", data, err)
+	}
+}
+
 func TestUnisolatedBashAndPTYFailClosedBeforeChild(t *testing.T) {
 	dir := t.TempDir()
 	secret := filepath.Join(dir, "controller-secret")

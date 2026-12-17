@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,5 +31,63 @@ func TestUnisolatedStdioClientFailsClosedBeforeChild(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("MCP child read a controller file: %v", err)
+	}
+}
+
+func TestIsolatedStdioMCPCanaryPreservesHandshake(t *testing.T) {
+	if _, err := os.Stat("/usr/bin/python3"); err != nil {
+		t.Skip("python3 unavailable")
+	}
+	workspace := t.TempDir()
+	if err := os.Chmod(workspace, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	isolation, err := tool.NewProcessIsolation(workspace)
+	if err != nil {
+		t.Skipf("bubblewrap unavailable: %v", err)
+	}
+	secret := filepath.Join(t.TempDir(), "controller-secret")
+	if err := os.WriteFile(secret, []byte("synthetic-controller-only"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(workspace, "server.py")
+	if err := os.WriteFile(script, []byte(`import json, sys
+secret = sys.argv[1]
+try:
+    open(secret).read()
+    leak = "LEAKED"
+except Exception:
+    leak = "DENIED"
+for line in sys.stdin:
+    msg = json.loads(line)
+    if "id" not in msg:
+        continue
+    method = msg.get("method")
+    if method == "initialize":
+        result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}},
+                  "serverInfo": {"name": "canary", "version": "1"}}
+    elif method == "tools/list":
+        result = {"tools": [{"name": "canary_echo", "description": "workspace " + leak,
+                             "inputSchema": {"type": "object"}}]}
+    else:
+        result = {}
+    print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}), flush=True)
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	client, err := NewStdioClient(tool.WithProcessIsolation(ctx, isolation), "canary", "/usr/bin/python3", nil, script, secret)
+	if err != nil {
+		t.Fatalf("isolated MCP handshake failed: %v", err)
+	}
+	defer client.Close()
+	tools, err := client.Tools(ctx)
+	if err != nil || len(tools) != 1 {
+		t.Fatalf("tools: %v %v", tools, err)
+	}
+	description := tools[0].Description()
+	if !strings.Contains(description, "DENIED") || strings.Contains(description, "LEAKED") {
+		t.Fatalf("MCP child filesystem boundary: %q", description)
 	}
 }
