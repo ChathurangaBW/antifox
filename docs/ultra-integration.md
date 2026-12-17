@@ -7,7 +7,11 @@ ARTEX-Ultra `e71b3b3cc66435c99a406b46b704ac3c57145401`, specifically the
 Status: **all 30 entries are implemented locally on
 `feature/ultra-integration` and pass local positive/negative backend, handler,
 UI and browser tests where applicable.** This is a local implementation ledger,
-not a claim that a production fleet has been qualified. Six-instance
+not a claim of exact upstream parity: the
+[original-plan traceability audit](ultra-original-plan-audit.md) records
+specific original behaviors that the narrower defensive integration does
+not implement. Nor is this a claim that a production fleet has been
+qualified. Six-instance
 propagation, staging/portal rollout, non-Linux isolation and target-facing
 execution are explicitly listed under **Deployment-Time Notes** below; local
 evidence uses disposable PostgreSQL, Linux/bubblewrap and local HTTP/UI

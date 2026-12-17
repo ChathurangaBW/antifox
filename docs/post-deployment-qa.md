@@ -8,6 +8,9 @@ of this file. The build from `0e9df5c` is deployed and the repository is at
 E2E and authenticated live checks passed. The sections dated 2026-12-17 below
 are **historical snapshots**, not a list of current blockers. They are retained
 to show which defects were discovered and how they were resolved.
+The [original-plan traceability audit](ultra-original-plan-audit.md) identifies
+upstream capabilities outside the narrower local implementation; these
+checks must not be read as proof of exact 30-item upstream parity.
 
 Current operator-only configuration: a GitHub token is required to enable the
 disabled `github` MCP server; signed policy distribution requires its public
