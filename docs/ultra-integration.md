@@ -24,7 +24,7 @@ and documentation are reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
-| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, update-smoke and legacy installation child paths. Runtime tool install/update, catalog version probes, unisolated grep/npm, python document extraction and python-docx rendering fail closed; inert `-race` canaries confirm those children do not start. Other unsandboxed same-UID children (stdio MCP, update smoke, Bash/PTY without an engagement boundary) still have controller filesystem access: no complete isolation or all-platform parity. |
+| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP and legacy installation child paths. Runtime tool install/update, catalog version probes, unisolated grep/npm, python document extraction and python-docx rendering fail closed. Update smoke tests run only inside a Linux namespace (bubblewrap); missing isolation fails closed. Inert `-race` canaries confirm those children cannot read controller files. Stdio MCP and Bash/PTY without an engagement boundary still have controller filesystem access: no complete isolation or all-platform parity. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
@@ -96,8 +96,10 @@ and documentation are reviewed rather than blindly imported.
   from the controller; text uploads and Markdown reports remain available.
   `TestBinaryDocumentExtractionFailsClosedWithoutStartingPython` and
   `TestDocxRendererFailsClosedWithoutStartingPython` use inert file-access
-  canaries with `-race`. The update smoke-test child still filters the controller
-  environment. Grep no longer launches npm to find/install ripgrep, and
+  canaries with `-race`. The update smoke-test child now runs only inside
+  bubblewrap with a private workspace copy of the staged binary;
+  `TestSmokeTestDoesNotReadControllerFiles` is a file-access canary with `-race`.
+  Grep no longer launches npm to find/install ripgrep, and
   does not run `rg` without the opt-in process boundary; the existing Go
   fallback remains available. `TestUnisolatedGrepUsesGoFallbackWithoutStartingRGOrNpm`
   and `TestRipgrepResolverNeverRunsNpmWhenMissing` use inert file-access

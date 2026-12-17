@@ -11,10 +11,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
-
-	"antifox/security/processenv"
 )
 
 // Action is what Bootstrap tells main to do.
@@ -311,16 +310,46 @@ func verifyStaged(p Paths) error {
 	return smokeTest(p.New)
 }
 
-// smokeTest launches the binary with -h to confirm it can execute on this system,
-// catching truncated downloads, wrong arch (exec format error), missing deps, etc.
+// smokeTest launches the staged binary with -h inside a Linux namespace so it
+// cannot read controller files. Environment filtering is not a filesystem
+// boundary. Missing bubblewrap fails closed instead of running unsandboxed.
 func smokeTest(bin string) error {
+	if runtime.GOOS != "linux" {
+		return errors.New("update smoke test requires a Linux filesystem-isolated launcher")
+	}
+	if _, err := os.Stat("/usr/bin/bwrap"); err != nil {
+		return fmt.Errorf("update smoke test requires bubblewrap: %w", err)
+	}
 	if err := os.Chmod(bin, 0o755); err != nil {
 		return fmt.Errorf("chmod: %w", err)
 	}
+	workspace, err := os.MkdirTemp("", "antifox-smoke-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(workspace)
+	if err := os.Chmod(workspace, 0o700); err != nil {
+		return err
+	}
+	staged := filepath.Join(workspace, "staged")
+	data, err := os.ReadFile(bin)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(staged, data, 0o755); err != nil {
+		return err
+	}
+	args := []string{"--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session",
+		"--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib"}
+	if lib64, err := filepath.EvalSymlinks("/lib64"); err == nil {
+		args = append(args, "--symlink", lib64, "/lib64")
+	}
+	args = append(args, "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+		"--ro-bind", staged, "/staged", "--chdir", "/tmp", "--", "/staged", "-h")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "-h")
-	cmd.Env = append(processenv.Inherited(os.Environ()), smokeEnv+"=1")
+	cmd := exec.CommandContext(ctx, "/usr/bin/bwrap", args...)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=/tmp", "TMPDIR=/tmp", smokeEnv + "=1"}
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		return errors.New("smoke test timed out (new binary unresponsive)")
