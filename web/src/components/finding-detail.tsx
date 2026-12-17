@@ -601,9 +601,16 @@ function ReproductionSection({
       </div>
 
       {lightbox && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: click-anywhere to dismiss
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6" onClick={() => setLightbox(null)}>
-          <img src={lightbox} alt="evidence" className="max-h-full max-w-full rounded-md object-contain shadow-2xl" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6">
+          <button
+            type="button"
+            aria-label={t("common.close")}
+            className="absolute inset-0"
+            onClick={() => setLightbox(null)}
+          />
+          <button type="button" aria-label={t("common.close")} className="relative max-h-full max-w-full" onClick={() => setLightbox(null)}>
+            <img src={lightbox} alt="evidence" className="max-h-[calc(100vh-3rem)] max-w-full rounded-md object-contain shadow-2xl" />
+          </button>
           <button
             type="button"
             aria-label={t("common.close")}
@@ -656,7 +663,7 @@ function EvidenceStrip({
     }
   }
   function onFiles(files: FileList | null) {
-    if (files?.length) doUpload(Array.from(files));
+    if (files?.length) void doUpload(Array.from(files));
   }
   // Paste screenshot: Right after screenshot Ctrl/Cmd+V Stick to that step. Save it."Save disk before uploading".
   function onPaste(e: React.ClipboardEvent) {
@@ -666,14 +673,14 @@ function EvidenceStrip({
       .filter((f): f is File => !!f);
     if (imgs.length) {
       e.preventDefault();
-      doUpload(imgs);
+      void doUpload(imgs);
     }
   }
   function onDrop(e: React.DragEvent) {
     const imgs = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith("image/"));
     if (imgs.length) {
       e.preventDefault();
-      doUpload(imgs);
+      void doUpload(imgs);
     }
   }
 
@@ -694,17 +701,21 @@ function EvidenceStrip({
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif" multiple hidden onChange={(e) => onFiles(e.target.files)} />
       {items.map((it) => (
         <figure key={it.evidence.id} className="group relative w-40 overflow-hidden rounded-md border bg-card">
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: click-to-zoom thumbnail */}
-          <img
-            src={it.url}
-            alt={it.evidence.caption || "evidence"}
-            className="h-24 w-full cursor-zoom-in bg-muted object-cover"
+          <button
+            type="button"
+            className="block w-full cursor-zoom-in"
             onClick={() => onZoom(it.url)}
-          />
+          >
+            <img
+              src={it.url}
+              alt={it.evidence.caption || "evidence"}
+              className="h-24 w-full bg-muted object-cover"
+            />
+          </button>
           <button
             type="button"
             aria-label={t("findings.deleteShot")}
-            className="absolute top-1 right-1 rounded bg-background/80 p-1 text-destructive opacity-0 shadow-sm transition group-hover:opacity-100 hover:bg-background"
+            className="absolute top-1 right-1 rounded bg-background/80 p-1 text-destructive opacity-0 shadow-sm transition group-hover:opacity-100 hover:bg-background focus-visible:opacity-100"
             onClick={() => remove(it)}
           >
             <Trash2Icon className="size-3.5" />
@@ -721,9 +732,10 @@ function EvidenceStrip({
         </figure>
       ))}
       {/* Clickable/Drag/Paste Upload Area: Points"Select File"opening file boxes;after focus area Ctrl/Cmd+V Paste screenshot; or drag straight in */}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: focusable paste/drop zone */}
-      <div
-        tabIndex={0}
+      <button
+        type="button"
+        disabled={uploading}
+        onClick={() => fileRef.current?.click()}
         onPaste={onPaste}
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
@@ -735,15 +747,12 @@ function EvidenceStrip({
         <span className="px-1 text-center text-[11px] leading-tight">
           {uploading ? t("findings.uploadingShot") : t("findings.pasteOrDrop")}
         </span>
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => fileRef.current?.click()}
+        <span
           className="text-[10px] text-primary underline-offset-2 hover:underline disabled:opacity-60"
         >
           {t("findings.chooseFile")}
-        </button>
-      </div>
+        </span>
+      </button>
     </div>
   );
 }
