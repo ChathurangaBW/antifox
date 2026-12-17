@@ -69,13 +69,11 @@ providers, or isolation checks were removed or disabled.
 1. **Authenticated live browser E2E:** provide the existing portal
    administrator password through a secure channel (or a supported test
    session). It is not stored in this repository or the QA record.
-2. **Nested-namespace isolation decision:** the current rootless container
-   layout cannot mount a private procfs for a nested worker namespace
-   (`VFS: Mount too revealing`). Options are: (a) keep the fail-closed MCP
-   behavior on this host, (b) revise the deployment/container configuration
-   after a security review, or (c) commission a different reviewed isolation
-   boundary. None is applied here because (b) touches host security and (c)
-   is a new feature.
+2. **MCP runtime provisioning decision:** the nested-namespace limitation is
+   now covered by the unprivileged Landlock boundary, but the worker image has
+   no `npx`/`node`, so the seeded stdio MCP servers still cannot launch.
+   Options are: install node/npm in the worker image, or replace those MCP
+   entries with commands available in the image.
 
 ## Safety constraints
 
@@ -199,6 +197,14 @@ results do not qualify the new code or prove complete live functionality.
   revealing.` This is the kernel's locked-mount restriction for nested user
   namespaces in this rootless container, not an invalid bubblewrap argument.
   No procfs masking, container privileges or sandbox checks were relaxed.
+- `5460709`, `ea10052` and `a501a52` add an unprivileged Landlock boundary and
+  select it when a real bubblewrap probe fails. Live proof inside
+  `antifox-portal`: a workspace write and `/dev/null` use succeed, while
+  `/state/data/jwt.key` and `/proc/self/environ` are denied. Worker task
+  sandboxes, DOCX rendering and startup MCP discovery now use the selected
+  boundary. MCP discovery proceeds past isolation and fails only because
+  `npx`/`node` are absent from the image; that is a provisioning decision, not
+  an isolation failure.
 
 ### Live redeploy of the validated build
 
