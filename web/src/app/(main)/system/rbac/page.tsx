@@ -521,8 +521,9 @@ function RoleDialog({
                     </div>
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {items.map((k) => (
-                        <label key={k} className="flex cursor-pointer items-start gap-2 rounded-md border bg-muted/40 p-2 text-xs">
+                        <label key={k} htmlFor={`role-permission-${k}`} className="flex cursor-pointer items-start gap-2 rounded-md border bg-muted/40 p-2 text-xs">
                           <Checkbox
+                            id={`role-permission-${k}`}
                             checked={selected.has(k)}
                             onCheckedChange={(v) => toggle(k, !!v)}
                             disabled={readonly}

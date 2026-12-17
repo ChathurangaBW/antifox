@@ -637,8 +637,9 @@ export default function SkillsPage() {
                 ) : (
                   <div className="flex flex-wrap gap-x-4 gap-y-2">
                     {mcpOptions.map((m) => (
-                      <label key={m.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                      <label key={m.id} htmlFor={`skill-detail-mcp-${m.id}`} className="flex cursor-pointer items-center gap-2 text-sm">
                         <Checkbox
+                          id={`skill-detail-mcp-${m.id}`}
                           checked={detailMcps.includes(m.name)}
                           onCheckedChange={(on) => toggleSkillMcp(selectedSkill.name, m.name, !!on)}
                         />
@@ -654,8 +655,9 @@ export default function SkillsPage() {
                 <Label className="text-xs text-muted-foreground">{t("skills.visibilityLabel")}</Label>
                 <div className="space-y-2">
                   {agents.map((a) => (
-                    <label key={a.key} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <label key={a.key} htmlFor={`skill-detail-agent-${a.id}`} className="flex cursor-pointer items-center gap-2 text-sm">
                       <Checkbox
+                        id={`skill-detail-agent-${a.id}`}
                         checked={(visibility[selectedSkill.name] ?? []).includes(a.id)}
                         onCheckedChange={() => toggleVisibility(selectedSkill.name, a.id, a.name)}
                       />
@@ -817,8 +819,9 @@ export default function SkillsPage() {
               ) : (
                 <div className="flex flex-col gap-2">
                   {mcpOptions.map((m) => (
-                    <label key={m.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <label key={m.id} htmlFor={`skill-new-mcp-${m.id}`} className="flex cursor-pointer items-center gap-2 text-sm">
                       <Checkbox
+                        id={`skill-new-mcp-${m.id}`}
                         checked={newMcps.includes(m.name)}
                         onCheckedChange={(on) =>
                           setNewMcps((cur) => on ? [...cur, m.name] : cur.filter((n) => n !== m.name))
@@ -839,8 +842,9 @@ export default function SkillsPage() {
               ) : (
                 <div className="flex flex-col gap-2">
                   {agents.map((a) => (
-                    <label key={a.key} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <label key={a.key} htmlFor={`skill-new-agent-${a.id}`} className="flex cursor-pointer items-center gap-2 text-sm">
                       <Checkbox
+                        id={`skill-new-agent-${a.id}`}
                         checked={newVisibility.includes(a.id)}
                         onCheckedChange={(on) =>
                           setNewVisibility((cur) => on ? [...cur, a.id] : cur.filter((id) => id !== a.id))

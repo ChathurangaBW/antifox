@@ -481,8 +481,9 @@ export default function MCPPage() {
                 <span className="text-muted-foreground text-xs">{tr("mcp.visibility")}</span>
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
                   {agents.map((a) => (
-                    <label key={a.key} className="flex items-center gap-2 text-sm">
+                    <label key={a.key} htmlFor={`mcp-visibility-${s.id}-${a.id}`} className="flex items-center gap-2 text-sm">
                       <Checkbox
+                        id={`mcp-visibility-${s.id}-${a.id}`}
                         checked={(visibility[s.id] ?? []).includes(a.id)}
                         onCheckedChange={() => toggleVisibility(s.id, a.id, a.name)}
                       />

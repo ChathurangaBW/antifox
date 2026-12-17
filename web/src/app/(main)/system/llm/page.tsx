@@ -565,9 +565,10 @@ export default function LLMPage() {
                     )}
                     <div className="ml-auto flex items-center gap-3">
                       {!m.active && (
-                        <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <label htmlFor={`pool-priority-${m.profile_id}`} className="flex items-center gap-1 text-xs text-muted-foreground">
                           {t("llm.pool.priority")}
                           <Input
+                            id={`pool-priority-${m.profile_id}`}
                             type="number"
                             defaultValue={m.priority}
                             className="h-7 w-16"
@@ -575,9 +576,9 @@ export default function LLMPage() {
                           />
                         </label>
                       )}
-                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <label htmlFor={`pool-excluded-${m.profile_id}`} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         {t("llm.pool.exclude")}
-                        <Switch checked={m.excluded} onCheckedChange={(v) => setProfilePool(m.profile_id, m.priority, v)} />
+                        <Switch id={`pool-excluded-${m.profile_id}`} checked={m.excluded} onCheckedChange={(v) => setProfilePool(m.profile_id, m.priority, v)} />
                       </label>
                       {m.state !== "ok" && (
                         <Button

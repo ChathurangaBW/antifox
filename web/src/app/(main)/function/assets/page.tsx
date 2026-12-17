@@ -916,7 +916,7 @@ export default function AssetsPage() {
             <AlertDialogDescription asChild>
               <div className="space-y-3">
                 <p>{tr("assets.companyDelete.warning")}</p>
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border p-3 hover:bg-muted/50">
+                <label htmlFor="delete-assets-opt" className="flex cursor-pointer items-center gap-2.5 rounded-md border p-3 hover:bg-muted/50">
                   <Checkbox
                     id="delete-assets-opt"
                     checked={companyDeleteAssets}

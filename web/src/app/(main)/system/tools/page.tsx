@@ -156,6 +156,7 @@ function ToolEditor({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const controlId = React.useId();
   // traffic tools can't be bound/enabled until the global Flow capture switch is on.
   const trafficGated = TRAFFIC_TOOL_KEYS.has(tool.key) && !captureOn;
   const [description, setDescription] = React.useState(tool.description);
@@ -214,8 +215,9 @@ function ToolEditor({
             <Label className="text-muted-foreground text-xs">{t("tools.editor.bindAgent")}</Label>
             <div className="flex flex-wrap gap-3">
               {agents.map((ag) => (
-                <label key={ag.key} className="flex items-center gap-2 text-sm">
+                <label key={ag.key} htmlFor={`${controlId}-agent-${ag.key}`} className="flex items-center gap-2 text-sm">
                   <Checkbox
+                    id={`${controlId}-agent-${ag.key}`}
                     checked={bound.includes(ag.key)}
                     disabled={trafficGated}
                     onCheckedChange={() => toggleAgent(ag.key)}
@@ -394,6 +396,7 @@ function ToolGridCard({ tool, usage, onClick }: { tool: Tool; usage?: ToolUsage;
 
 export default function ToolsPage() {
   const { t: tr } = useTranslation();
+  const profileOnlyId = React.useId();
   const [inventory, setInventory] = React.useState<Tool[] | null>(null);
   const tools = inventory ?? [];
   const [usage, setUsage] = React.useState<ToolUsage[]>([]);
@@ -565,8 +568,8 @@ export default function ToolsPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  {profile && <label className="flex items-center gap-2 text-xs">
-                    <Checkbox checked={profileOnly} onCheckedChange={(v) => setProfileOnly(!!v)} />
+                  {profile && <label htmlFor={profileOnlyId} className="flex items-center gap-2 text-xs">
+                    <Checkbox id={profileOnlyId} checked={profileOnly} onCheckedChange={(v) => setProfileOnly(!!v)} />
                     {tr("tools.profileOnly")}
                   </label>}
                   <Button size="sm" onClick={() => setCustomEdit("new")}>
@@ -656,6 +659,7 @@ function CustomToolDialog({
 }) {
   const { t: tr } = useTranslation();
   const isNew = edit === "new";
+  const controlId = React.useId();
   const tool = edit && edit !== "new" ? edit : null;
   const [key, setKey] = React.useState("");
   const [description, setDescription] = React.useState("");
@@ -861,8 +865,8 @@ function CustomToolDialog({
                   <Label className="text-xs">{tr("tools.custom.proxyLabel")}</Label>
                   <Input className="font-mono text-xs w-56" value={ex.proxy} onChange={(e) => setEx({ ...ex, proxy: e.target.value })} />
                 </div>
-                <label className="mt-4 flex items-center gap-2 text-sm">
-                  <Checkbox checked={ex.use_recording_proxy} onCheckedChange={(v) => setEx({ ...ex, use_recording_proxy: !!v })} />
+                <label htmlFor={`${controlId}-recording-proxy`} className="mt-4 flex items-center gap-2 text-sm">
+                  <Checkbox id={`${controlId}-recording-proxy`} checked={ex.use_recording_proxy} onCheckedChange={(v) => setEx({ ...ex, use_recording_proxy: !!v })} />
                   {tr("tools.custom.useRecordingProxy")}
                 </label>
               </div>
@@ -893,8 +897,8 @@ function CustomToolDialog({
             <Label className="text-muted-foreground text-xs">{tr("tools.custom.bindAgent")}</Label>
             <div className="flex flex-wrap gap-3">
               {agents.map((a) => (
-                <label key={a.key} className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={bound.includes(a.key)} onCheckedChange={() => toggleAgent(a.key)} />
+                <label key={a.key} htmlFor={`${controlId}-agent-${a.key}`} className="flex items-center gap-2 text-sm">
+                  <Checkbox id={`${controlId}-agent-${a.key}`} checked={bound.includes(a.key)} onCheckedChange={() => toggleAgent(a.key)} />
                   {a.name}<span className="text-muted-foreground font-mono text-xs">{a.key}</span>
                 </label>
               ))}
@@ -902,12 +906,12 @@ function CustomToolDialog({
           </div>
 
           <div className="flex items-center gap-6">
-            <label className="flex items-center gap-2 text-sm">
-              <Switch checked={enabled} onCheckedChange={setEnabled} /> {tr("common.enabled")}
+            <label htmlFor={`${controlId}-enabled`} className="flex items-center gap-2 text-sm">
+              <Switch id={`${controlId}-enabled`} checked={enabled} onCheckedChange={setEnabled} /> {tr("common.enabled")}
             </label>
             {kind !== "shell" && (
-              <label className="flex items-center gap-2 text-sm">
-                <Switch checked={deferred} onCheckedChange={setDeferred} /> {tr("tools.custom.deferredLabel")}
+              <label htmlFor={`${controlId}-deferred`} className="flex items-center gap-2 text-sm">
+                <Switch id={`${controlId}-deferred`} checked={deferred} onCheckedChange={setDeferred} /> {tr("tools.custom.deferredLabel")}
               </label>
             )}
           </div>
