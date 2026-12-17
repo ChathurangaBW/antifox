@@ -156,7 +156,7 @@ function SessionItem({
   hasPending?: boolean;
   onClick: () => void;
 }) {
-  let icon: React.ReactNode = null;
+  let icon: React.ReactNode = <span className="size-3.5 shrink-0" />;
   if (s.role === "worker") icon = statusIcon(s.status);
   else if (s.live) icon = <Loader2Icon className="size-3.5 animate-spin text-blue-500" />;
 
@@ -169,7 +169,7 @@ function SessionItem({
         active ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
       )}
     >
-      {icon ?? <span className="size-3.5 shrink-0" />}
+      {icon}
       {s.intent_id && (
         <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
           #{s.intent_id}

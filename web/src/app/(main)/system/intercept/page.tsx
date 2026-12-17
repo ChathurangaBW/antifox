@@ -336,9 +336,8 @@ export default function InterceptPage() {
       {/* ---- rules table ---- */}
       <Card>
         <CardContent className="p-0">
-          {loading ? (
-            <p className="p-6 text-sm text-muted-foreground">{tr("common.loading")}</p>
-          ) : rules.length === 0 ? (
+          {loading && <p className="p-6 text-sm text-muted-foreground">{tr("common.loading")}</p>}
+          {!loading && rules.length === 0 && (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <ShieldAlertIcon className="h-8 w-8 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">{tr("intercept.empty")}</p>
@@ -347,7 +346,8 @@ export default function InterceptPage() {
                 {tr("intercept.createFirst")}
               </Button>
             </div>
-          ) : (
+          )}
+          {!loading && rules.length > 0 && (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">

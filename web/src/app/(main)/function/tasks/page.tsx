@@ -325,15 +325,17 @@ export default function TasksPage() {
           </Dialog>
         </div>
 
-        {tasks.length === 0 ? (
+        {tasks.length === 0 && (
           <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
             {t("tasks.emptyNoTasks")}
           </div>
-        ) : filtered.length === 0 ? (
+        )}
+        {tasks.length > 0 && filtered.length === 0 && (
           <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
             {t("tasks.emptyNoMatch")}
           </div>
-        ) : (
+        )}
+        {tasks.length > 0 && filtered.length > 0 && (
           <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
             <TableHeader className="[&_tr]:border-t">
               <TableRow>

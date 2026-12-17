@@ -423,11 +423,9 @@ function RoleDialog({
 }) {
   const { t } = useTranslation();
   const readonly = role?.is_system ?? false;
-  const roleDialogTitle = readonly
-    ? t("rbac.roleDialog.viewTitle")
-    : role
-      ? t("rbac.roleDialog.editTitle")
-      : t("rbac.roleDialog.createTitle");
+  let roleDialogTitle = t("rbac.roleDialog.createTitle");
+  if (readonly) roleDialogTitle = t("rbac.roleDialog.viewTitle");
+  else if (role) roleDialogTitle = t("rbac.roleDialog.editTitle");
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
   const [scope, setScope] = useState(role?.scope ?? "assigned");

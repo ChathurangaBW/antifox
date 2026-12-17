@@ -122,7 +122,7 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
           <div>
             <div className="text-xs text-muted-foreground">{t("taskDetail.overview.runningWorker")}</div>
             <div className="mt-1 text-lg font-semibold tabular-nums">
-              {stats?.active_task?.in_flight === undefined ? "—" : stats.active_task.in_flight}
+              {stats?.active_task ? stats.active_task.in_flight : "—"}
             </div>
           </div>
           <div>

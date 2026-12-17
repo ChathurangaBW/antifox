@@ -377,11 +377,9 @@ export default function MCPPage() {
             <RefreshCwIcon className={refreshing ? "animate-spin" : ""} /> {tr("mcp.refresh")}
           </Button>
         </div>
-        {toolsLoading ? (
-          <p className="text-muted-foreground text-sm">{tr("common.loading")}</p>
-        ) : tools.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{tr("mcp.noToolsHint")}</p>
-        ) : (
+        {toolsLoading && <p className="text-muted-foreground text-sm">{tr("common.loading")}</p>}
+        {!toolsLoading && tools.length === 0 && <p className="text-muted-foreground text-sm">{tr("mcp.noToolsHint")}</p>}
+        {!toolsLoading && tools.length > 0 && (
           <div className="flex flex-col divide-y">
             {tools.map((t) => (
               <div key={t.name} className="py-2.5">
