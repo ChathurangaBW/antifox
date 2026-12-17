@@ -128,3 +128,21 @@ ok antifox/security/secretbox  1.005s
 ```
 
 All comparison and verification databases were dropped after their runs.
+
+## Expanded core read contracts
+
+The same fixture now also asserts matching runtime behavior for
+`/api/rbac/me` (user, roles, permissions, scope), `/api/rbac/users`,
+`/api/rbac/roles`, `/api/agents`, `/api/tools`, `/api/llm`,
+`/api/llm/profiles`, `/api/intercept/history`, the baseline settings keys,
+missing pending (404), invalid rule body (400), unknown route (404) and rule
+toggle. Both trees passed the identical file:
+
+```text
+baseline dc8acd3: PASS; ok antifox/server 1.649s
+current:          PASS; ok antifox/server 1.477s
+```
+
+Raw local evidence: `/tmp/opencode/http-contracts.kpodc7` (baseline),
+`/tmp/opencode/http-contracts.8lrsZ9` (current). This is broader contract
+coverage, still not full runtime parity across every route, role and mutation.

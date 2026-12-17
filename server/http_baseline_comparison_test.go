@@ -223,6 +223,49 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		token = adminToken
 		t.Logf("scoped permissions=%v read=%d policy-write=%d decision=%d settings-write=403", permissions, readStatus, writeStatus, decisionStatus)
 	}
+	// Broader read contracts that must match the baseline runtime.
+	me := object(call("GET", "/api/rbac/me", "", true))
+	if user, ok := me["user"].(map[string]any); !ok || user["username"] != "http-baseline-admin" {
+		t.Fatalf("rbac me user: %+v", me)
+	}
+	for _, key := range []string{"roles", "permissions", "scope"} {
+		if _, ok := me[key]; !ok {
+			t.Fatalf("rbac me missing %s: %+v", key, me)
+		}
+	}
+	if rows, ok := object(call("GET", "/api/rbac/users", "", true))["users"].([]any); !ok || len(rows) == 0 {
+		t.Fatal("rbac users is not a non-empty array")
+	}
+	if rows, ok := object(call("GET", "/api/rbac/roles", "", true))["roles"].([]any); !ok || len(rows) == 0 {
+		t.Fatal("rbac roles is not a non-empty array")
+	}
+	if rows, ok := object(call("GET", "/api/agents", "", true))["agents"].([]any); !ok || len(rows) == 0 {
+		t.Fatal("agents is not a non-empty array")
+	}
+	if rows, ok := object(call("GET", "/api/tools", "", true))["tools"].([]any); !ok || len(rows) == 0 {
+		t.Fatal("tools is not a non-empty array")
+	}
+	if _, ok := object(call("GET", "/api/llm", "", true))["configured"].(bool); !ok {
+		t.Fatal("llm configured is not a boolean")
+	}
+	if _, ok := object(call("GET", "/api/llm/profiles", "", true))["profiles"].([]any); !ok {
+		t.Fatal("llm profiles is not an array")
+	}
+	if _, ok := object(call("GET", "/api/intercept/history", "", true))["items"].([]any); !ok {
+		t.Fatal("intercept history is not an array")
+	}
+	if rec := call("GET", "/api/intercept/pending/999999", "", true); rec.Code != 404 {
+		t.Fatalf("missing pending: %d", rec.Code)
+	}
+	if rec := call("POST", "/api/intercept/rules", `{"bad":true}`, true); rec.Code != 400 {
+		t.Fatalf("invalid rule: %d", rec.Code)
+	}
+	if rec := call("GET", "/api/not-a-route", "", true); rec.Code != 404 {
+		t.Fatalf("unknown route: %d", rec.Code)
+	}
+	if object(call("POST", path+"/toggle", `{"enabled":false}`, true))["ok"] != true {
+		t.Fatal("toggle response missing ok")
+	}
 	if object(call("DELETE", path, "", true))["deleted"] != id {
 		t.Fatal("delete response missing rule id")
 	}
