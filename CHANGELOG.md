@@ -4,26 +4,27 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 
 ## Unreleased
 
-- **Security integration (in progress):** seed seven RBAC system roles using
-  AntiFox's existing accounts; reserve `/api/v1/security` for mandatory
-  permission checks, even when legacy RBAC enforcement is switched off.
-  Existing admin/operator interception-policy editing is preserved with the
-  narrow `intercept:policy` permission; deciding an individual pending tool
-  call uses the separate `intercept:write` permission. Neither is bypassed by
-  disabling legacy RBAC enforcement. Custom roles receive neither by default.
-  A transactional approval-vote ledger records distinct votes and an explicit
-  single-admin fallback, but no proposal or validation transition uses it yet.
-  Brave/Tavily search credentials are now AES-256-GCM sealed before database
-  persistence, using a per-instance key outside PostgreSQL; the missing/wrong
-  key disables the affected provider rather than returning ciphertext as a
-  credential. An unreadable *unused* provider no longer disables another
-  selected backend; an authorized credential replacement repairs it. Search
-  settings persist together or roll back together on database failure.
-  Tool shell, custom Python and stdio MCP subprocesses no longer inherit
-  controller database/provider credentials; other child-process paths and
-  filesystem isolation remain open work.
-  Two-person approvals and the other ARTEX-Ultra capabilities are not yet
-  implemented. See `docs/ultra-integration.md` for the 30-point ledger.
+- **Security integration (local implementation complete):** all 30
+  ARTEX-Ultra defensive ledger items are implemented locally on
+  `feature/ultra-integration` and pass targeted backend/UI tests, browser E2E
+  with disposable PostgreSQL, and the `-race` suite. This includes mandatory
+  scoped `/api/v1/security` RBAC with the seven existing-account system roles
+  and separated `intercept:policy`/`intercept:write` permissions, AES-256-GCM
+  sealed search and feed credentials with recovery flows, active manual and
+  opt-in scheduled HTTP/TAXII/MISP feed pulls, parsed quarantine intake,
+  indicator tags/verdicts, immutable revisions with two-person approvals and
+  measured validation execution, transactional audit hooks/export/timeline,
+  restrict-only signed policy-bundle activation and key rotation, runtime
+  guard/first-contact/taint/host-escape/egress controls, failure-closed child
+  launch boundaries on Linux/bubblewrap, and additive review UI. Core web
+  search, settings, intercept routes, `requireAuth`, account storage, release
+  signing and six-database behavior are preserved; baseline/current runtime
+  parity fails regressions with 0 observed regressions and only additive
+  schema fields. Six-instance/staging rollout, non-Linux isolation and live
+  target-facing qualification are documented deployment-time prerequisites in
+  [`docs/ultra-integration.md`](docs/ultra-integration.md); the 30-row ledger,
+  evidence and scope boundaries are there and in
+  [`docs/ultra-http-comparison.md`](docs/ultra-http-comparison.md).
 
 ## v2.1.37
 

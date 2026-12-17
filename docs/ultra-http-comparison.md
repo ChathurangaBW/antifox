@@ -223,3 +223,35 @@ schema GET /api/settings 200 -> 200
 Both schema changes are additive (new settings fields and new RBAC permission
 metadata); there was no removed contract or status regression. This covers the
 selected contracts emitted by the comparison fixture, not the entire API.
+
+## Final local runtime parity run
+
+Repeated on 2026-12-17 with the branch code at `2e877ac` (the following
+documentation-only reconciliation does not alter runtime code), using separate
+newly created disposable PostgreSQL databases for the baseline worktree and
+current tree. Baseline selection remained confined to
+`ANTIFOX_HTTP_BASELINE=dc8acd3` in the baseline tree; both databases were
+dropped afterward.
+
+```text
+baseline run: antiFox/server TestHTTPBaselineSettingsAndSearch PASS (race)
+current run:  antiFox/server TestHTTPBaselineSettingsAndSearch PASS (race)
+versiondiff: baseline=334 current=334 changes=11 regressions=0
+             Verified OK (detached report signature verified with openssl)
+```
+
+The 11 normalized schema changes are additive fields on the three reported
+contracts (`GET /api/audit/logs` for admin/operator/viewer,
+`GET /api/rbac/metadata` for anonymous/admin/operator/viewer, and
+`GET /api/settings` for anonymous/admin/operator/viewer). No status changed
+and no contract was removed; the signed report classified every change as
+`schema`. Evidence directory: `/tmp/opencode/http-final.ur7xSY`
+(`baseline.json`, `current.json`, `report.json` and detached signatures).
+
+Final local gates on the same branch: `scripts/verify.sh` with disposable
+PostgreSQL and browser E2E returned **`verify: OK`** / **`browser E2E: PASS`**;
+`go test -race -p 1 -count=1 -timeout 10m ./...` on a disposable database
+returned exit 0 with every tested package passing. These remain local
+selected-contract and disposable-database results; live six-instance
+deployment qualification is listed in `docs/ultra-integration.md` under
+Deployment-Time Notes.
