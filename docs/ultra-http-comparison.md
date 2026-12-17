@@ -151,19 +151,12 @@ Raw local evidence: `/tmp/opencode/http-contracts.kpodc7` (baseline),
 `/tmp/opencode/http-contracts.8lrsZ9` (current). This is broader contract
 coverage, still not full runtime parity across every route, role and mutation.
 
-## Role and mutation sweep: 244-contract signed diff
+## Role and mutation sweep: 287-contract signed diff
 
-The shared fixture sweeps 50 baseline GET routes as anonymous, admin, viewer
-and operator, and exercises isolated mutation fixtures for RBAC user/role
-lifecycle, an LLM profile, a real login and password change, intercept rule
-CRUD/toggle/decision, and settings validation. Excluded are SSE streams,
-traffic routes with no recorder, update checks, report downloads and routes
-requiring live entity ids. RBAC hex ids and numeric ids are normalized to
-`{id}`. Both trees passed, and the signed diff over the resulting snapshots
-reports:
+The shared fixture sweeps 50 baseline GET routes plus parameterized lookups of absent entities as anonymous, admin, viewer and operator. It also exercises isolated mutation fixtures for RBAC user/role lifecycle, an LLM profile, a real login and password change, company/asset/conversation lifecycle, intercept rule CRUD/toggle/decision, and settings validation. Excluded are SSE streams, traffic routes with no recorder, update checks, report downloads and routes requiring live entity ids. RBAC hex ids and numeric ids are normalized to `{id}`. Both trees passed, and the signed diff over the resulting snapshots reports:
 
 ```text
-baseline=244 current=244 changes=11 regressions=0
+baseline=287 current=287 changes=11 regressions=0
 Verified OK
 schema GET /api/audit/logs|admin       200 -> 200
 schema GET /api/audit/logs|operator    200 -> 200
@@ -180,10 +173,10 @@ schema GET /api/settings|viewer       200 -> 200
 
 All eleven changes are additive object fields; no status changed for any
 route, role or mutation. Raw local evidence:
-`/tmp/opencode/http-mutations-dc8acd3.json`,
-`/tmp/opencode/http-mutations-feature-ultra-integration.json` and the signed
-`report-mutations.json`. This still covers selected routes and does not
-establish full runtime parity.
+`/tmp/opencode/http-full-dc8acd3.json`,
+`/tmp/opencode/http-full-feature-ultra-integration.json` and the signed
+`report-full.json`. This still covers selected routes and does not establish
+full runtime parity.
 
 ## All-platform isolation status
 

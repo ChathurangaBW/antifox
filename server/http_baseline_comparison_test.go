@@ -115,7 +115,8 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 	object := func(rec *httptest.ResponseRecorder) map[string]any {
 		t.Helper()
 		var result map[string]any
-		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || rec.Code != 200 || result == nil {
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil ||
+			rec.Code < 200 || rec.Code >= 300 || result == nil {
 			t.Fatalf("expected successful JSON object: %d %s (%v)", rec.Code, rec.Body, err)
 		}
 		return result
@@ -364,6 +365,34 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 	}
 	token = adminToken
 
+	// Company, asset and conversation lifecycle fixtures.
+	company := object(call("POST", "/api/companies",
+		fmt.Sprintf(`{"name":"http-mutation-company-%s","scope":["mutation.example"]}`, mutation), true))
+	companyID := fmt.Sprint(company["id"].(float64))
+	object(call("GET", "/api/companies/"+companyID, "", true))
+	object(call("POST", "/api/companies/"+companyID+"/scope", `{"scope":["second.example"]}`, true))
+	assetInsert := object(call("POST", "/api/assets",
+		fmt.Sprintf(`{"assets":[{"type":"root_domain","domain":"mutation-%s.example"}]}`, mutation), true))
+	insertedResults, ok := assetInsert["results"].([]any)
+	if !ok || len(insertedResults) == 0 {
+		t.Fatalf("asset insert result: %+v", assetInsert)
+	}
+	assetID := int64(insertedResults[0].(map[string]any)["id"].(float64))
+	object(call("DELETE", "/api/assets", fmt.Sprintf(`{"ids":[%d]}`, assetID), true))
+	agents := object(call("GET", "/api/agents", "", true))["agents"].([]any)
+	agentKey, _ := agents[0].(map[string]any)["key"].(string)
+	if agentKey == "" {
+		t.Fatal("seeded agent has no key")
+	}
+	conversation := object(call("POST", "/api/conversations",
+		fmt.Sprintf(`{"agent_key":%q,"title":"mutation fixture"}`, agentKey), true))
+	conversationID := int64(conversation["id"].(float64))
+	object(call("PATCH", fmt.Sprintf("/api/conversations/%d", conversationID), `{"title":"mutation renamed"}`, true))
+	object(call("GET", fmt.Sprintf("/api/conversations/%d/messages", conversationID), "", true))
+	object(call("POST", fmt.Sprintf("/api/conversations/%d/stop", conversationID), "", true))
+	object(call("DELETE", fmt.Sprintf("/api/conversations/%d", conversationID), "", true))
+	object(call("DELETE", "/api/companies/"+companyID, "", true))
+
 	// Role sweep across baseline routes that exist in both trees. Statuses and
 	// shapes are recorded in the signed snapshot for the version-diff gate.
 	sweep := []string{
@@ -380,6 +409,9 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		"/api/reports", "/api/settings", "/api/skills", "/api/skills/stats", "/api/stats",
 		"/api/tasks", "/api/tokens/conversations", "/api/tokens/daily", "/api/tools",
 		"/api/tools/kali", "/api/tools/usage",
+		"/api/tasks/999999", "/api/companies/999999", "/api/findings/999999",
+		"/api/knowledge/999999", "/api/mcp/999999/tools", "/api/conversations/999999/messages",
+		"/api/intercept/task/999999", "/api/visibility/finding/999999",
 	}
 	for _, actor := range []struct{ label, token string }{
 		{"anonymous", ""}, {"admin", token}, {"viewer", extraTokens["viewer"]}, {"operator", extraTokens["operator"]},
