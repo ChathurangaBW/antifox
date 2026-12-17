@@ -65,10 +65,10 @@ export default function SystemSettingsPage() {
     setBraveKeyUnreadable(!!s.brave_key_unreadable);
     setTavilyKeySet(!!s.tavily_key_set);
     setTavilyKeyUnreadable(!!s.tavily_key_unreadable);
-    setSearxngUrlInput(s.searxng_url || "");
-    setProxyInput(s.web_search_proxy || "");
-    setGlobalProxy(s.global_proxy || "");
-    setPyInterp(s.python_interpreter || "");
+    setSearxngUrlInput(s.searxng_url ?? "");
+    setProxyInput(s.web_search_proxy ?? "");
+    setGlobalProxy(s.global_proxy ?? "");
+    setPyInterp(s.python_interpreter ?? "");
     setWorkers(String(s.workers ?? 3));
     setEgressEnabled(!!s.outbound_allowlist_enabled);
     setEgressPatterns((s.outbound_allowlist ?? []).join("\n"));

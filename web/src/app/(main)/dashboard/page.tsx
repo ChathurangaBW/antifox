@@ -546,7 +546,7 @@ export default function DashboardPage() {
     const m = new Map<number | null, { input: number; output: number; cacheRead: number; cacheWrite: number; taskCount: number }>();
     for (const t of tasks) {
       // null means "used whatever was active" → bucket under defaultProfileId
-      const key = t.llm_profile_id != null ? t.llm_profile_id : defaultProfileId;
+      const key = t.llm_profile_id ?? defaultProfileId;
       const prev = m.get(key) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, taskCount: 0 };
       m.set(key, {
         input: prev.input + (t.tokens?.input_tokens ?? 0),
@@ -559,7 +559,7 @@ export default function DashboardPage() {
     // merge conversation (chat) usage into the same per-profile buckets — token sums
     // only; taskCount stays a task count.
     for (const c of convTokens) {
-      const key = c.llm_profile_id != null ? c.llm_profile_id : defaultProfileId;
+      const key = c.llm_profile_id ?? defaultProfileId;
       const prev = m.get(key) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, taskCount: 0 };
       m.set(key, {
         input: prev.input + c.input_tokens,

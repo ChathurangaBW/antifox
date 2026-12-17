@@ -10,7 +10,7 @@ export function FindingGroup({ finding, onChanged }: { finding: Finding; onChang
   const { t } = useTranslation();
   const [choices, setChoices] = React.useState<Finding[]>();
   const [target, setTarget] = React.useState("");
-  const [primary, setPrimary] = React.useState(finding.primary_node_id || "");
+  const [primary, setPrimary] = React.useState(finding.primary_node_id ?? "");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const nodeId = finding.node_id;
