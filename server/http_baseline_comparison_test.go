@@ -3,8 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -83,5 +85,150 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &probe); err != nil || rec.Code != http.StatusOK || !probe.OK || probe.Count != 1 || probe.Backend != "searxng" {
 		t.Fatalf("local search probe: %d %s (%v)", rec.Code, rec.Body, err)
+	}
+	// Inspect JSON types as well as status codes. These checks deliberately
+	// allow additive response fields.
+	object := func(rec *httptest.ResponseRecorder) map[string]any {
+		t.Helper()
+		var result map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || rec.Code != 200 || result == nil {
+			t.Fatalf("expected successful JSON object: %d %s (%v)", rec.Code, rec.Body, err)
+		}
+		return result
+	}
+	for path, key := range map[string]string{
+		"/api/intercept/rules": "rules", "/api/intercept/pending": "pending",
+	} {
+		if _, ok := object(call("GET", path, "", true))[key].([]any); !ok {
+			t.Fatalf("%s must contain array %s", path, key)
+		}
+	}
+	ruleBody := `{"name":"http-parity-inert","match_target":"tool_name","match_type":"string","pattern":"http-parity-inert","action":"deny","enabled":false}`
+	created := object(call("POST", "/api/intercept/rules", ruleBody, true))
+	id, ok := created["id"].(float64)
+	if !ok || id <= 0 || created["enabled"] != false || created["action"] != "deny" {
+		t.Fatalf("invalid created rule schema: %+v", created)
+	}
+	ruleID := int64(id)
+	defer m.pg.DeleteInterceptRule(ruleID)
+	path := fmt.Sprintf("/api/intercept/rules/%d", ruleID)
+	updated := object(call("PUT", path, strings.ReplaceAll(ruleBody, "http-parity-inert", "http-parity-updated"), true))
+	if updated["id"] != id || updated["name"] != "http-parity-updated" || updated["enabled"] != false {
+		t.Fatalf("update schema/state: %+v", updated)
+	}
+	rules := object(call("GET", "/api/intercept/rules", "", true))["rules"].([]any)
+	found := false
+	for _, entry := range rules {
+		row, ok := entry.(map[string]any)
+		if ok && row["id"] == id {
+			found = row["name"] == "http-parity-updated" && row["enabled"] == false
+		}
+	}
+	if !found {
+		t.Fatal("updated rule not persisted in list")
+	}
+	pendingID, err := m.pg.CreateInterceptPending(ruleID, 0, "", "fixture", "http-parity-inert", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.pg.Exec(`DELETE FROM intercept_pending WHERE id=$1`, pendingID)
+	pendingPath := fmt.Sprintf("/api/intercept/pending/%d", pendingID)
+	pending := object(call("GET", pendingPath, "", true))
+	if pending["id"] != float64(pendingID) || pending["status"] != "pending" {
+		t.Fatalf("pending schema: %+v", pending)
+	}
+	if rec := call("POST", pendingPath+"/decide", `{"decision":"invalid"}`, true); rec.Code != 400 {
+		t.Fatalf("invalid decision accepted: %d", rec.Code)
+	}
+	if object(call("POST", pendingPath+"/decide", `{"decision":"denied"}`, true))["ok"] != true {
+		t.Fatal("decision response missing ok")
+	}
+	if object(call("GET", pendingPath, "", true))["status"] != "denied" {
+		t.Fatal("denial not persisted")
+	}
+	originalTools := object(call("GET", "/api/intercept/tool-config", "", true))
+	restoreTools, err := json.Marshal(originalTools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer call("PUT", "/api/intercept/tool-config", string(restoreTools), true)
+	if object(call("PUT", "/api/intercept/tool-config", `{"enabled_tools":["http-parity-inert"]}`, true))["ok"] != true {
+		t.Fatal("tool-config response missing ok")
+	}
+	tools, ok := object(call("GET", "/api/intercept/tool-config", "", true))["enabled_tools"].([]any)
+	if !ok || len(tools) != 1 || tools[0] != "http-parity-inert" {
+		t.Fatalf("tool config not persisted: %+v", tools)
+	}
+	if m.pg.GetBool("web_search_enabled", true) {
+		t.Fatal("search opt-out not persisted to database")
+	}
+	// Baseline used intercept:write for policy edits; current uses the
+	// narrower intercept:policy. The explicit baseline flag records that
+	// intentional difference rather than weakening current expectations.
+	if err := m.pg.SetBool("rbac.enforce", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, permissions := range [][]string{nil, {"intercept:read"}, {"intercept:write"}} {
+		role, err := m.pg.UpsertRBACRole("", fmt.Sprintf("http-parity-role-%d", len(permissions))+strings.Join(permissions, "-"), "", db.RBACScopeAssigned, permissions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.pg.DeleteRBACRole(role.ID)
+		user, err := m.pg.CreateRBACUser("http-parity-"+role.ID, "", "fixture-hash", true, []string{role.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.pg.DeleteRBACUser(user.ID)
+		roleToken, err := signJWTTTL(s.jwtKey, user.ID, user.Username, user.TokenVersion, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scopedPending, err := m.pg.CreateInterceptPending(ruleID, 0, "", "fixture", "http-parity-inert", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.pg.Exec(`DELETE FROM intercept_pending WHERE id=$1`, scopedPending)
+		adminToken := token
+		token = roleToken
+		readStatus, writeStatus, decisionStatus := 403, 403, 403
+		if len(permissions) > 0 && permissions[0] == "intercept:read" {
+			readStatus = 200
+		}
+		if len(permissions) > 0 && permissions[0] == "intercept:write" {
+			decisionStatus = 200
+			if os.Getenv("ANTIFOX_HTTP_BASELINE") == "dc8acd3" {
+				writeStatus = 200
+			}
+		}
+		if rec := call("GET", "/api/intercept/rules", "", true); rec.Code != readStatus {
+			t.Fatalf("permissions=%v read: got %d want %d", permissions, rec.Code, readStatus)
+		}
+		rec := call("PUT", "/api/intercept/tool-config", `{"enabled_tools":["http-parity-inert"]}`, true)
+		if rec.Code != writeStatus {
+			t.Fatalf("permissions=%v policy write: got %d want %d", permissions, rec.Code, writeStatus)
+		}
+		if rec := call("PUT", "/api/settings", `{"web_search_enabled":false}`, true); rec.Code != 403 {
+			t.Fatalf("intercept-only permissions changed settings: %d", rec.Code)
+		}
+		if rec := call("POST", fmt.Sprintf("/api/intercept/pending/%d/decide", scopedPending), `{"decision":"denied"}`, true); rec.Code != decisionStatus {
+			t.Fatalf("permissions=%v decision: got %d want %d", permissions, rec.Code, decisionStatus)
+		}
+		expectedState := "pending"
+		if decisionStatus == 200 {
+			expectedState = "denied"
+		}
+		if state, err := m.pg.GetInterceptPending(scopedPending); err != nil || state == nil || state.Status != expectedState {
+			t.Fatalf("permissions=%v pending state: %+v %v", permissions, state, err)
+		}
+		token = adminToken
+		t.Logf("scoped permissions=%v read=%d policy-write=%d decision=%d settings-write=403", permissions, readStatus, writeStatus, decisionStatus)
+	}
+	if object(call("DELETE", path, "", true))["deleted"] != id {
+		t.Fatal("delete response missing rule id")
+	}
+	for _, entry := range object(call("GET", "/api/intercept/rules", "", true))["rules"].([]any) {
+		if entry.(map[string]any)["id"] == id {
+			t.Fatal("deleted rule remains in list")
+		}
 	}
 }

@@ -72,3 +72,59 @@ The first full verification attempt failed the opt-out fixture's explicit
 database-name guard because the harness used a unique name. Rerunning with a
 newly created `antifox_optout_fixture` passed; no application change was needed.
 All three verification databases were dropped afterward.
+
+## Expanded mutation and scoped-RBAC comparison
+
+The shared fixture now also verifies:
+
+- JSON arrays for rule/pending lists; rule ID, enabled flag and action types;
+  update identity; pending ID/status; mutation acknowledgement fields.
+- Disabled deny-rule creation, update and deletion, each read back over HTTP.
+- Invalid pending decision rejection (400), valid denial (200), and persisted
+  state read back over HTTP.
+- Tool-config change/readback and restoration.
+- Search opt-out stored in the database, in addition to the settings response.
+- Explicitly enforced RBAC for empty, read-only and decision-only custom roles;
+  denied decisions leave pending state unchanged.
+
+The exact same test file ran against both trees on separate fresh databases.
+Set `ANTIFOX_HTTP_BASELINE=dc8acd3` **only in the baseline tree** to select the
+documented policy-write expectation; leave it unset for current-tree gates.
+No other assertion changes between runs.
+
+| Custom role permissions | Rules read | Policy write baseline/current | Pending decision | Settings write |
+| --- | --- | --- | --- | --- |
+| None | 403 | 403 / 403 | 403 | 403 |
+| `intercept:read` | 200 | 403 / 403 | 403 | 403 |
+| `intercept:write` | 403 | 200 / 403 | 200 | 403 |
+
+The policy-write difference is intentional least-privilege hardening.
+No unintended regression was observed in these assertions. This is still
+selected-contract coverage, not full response-schema or 30-capability parity.
+
+```text
+go test -race ./server -run '^TestHTTPBaselineSettingsAndSearch$' -count=1 -v
+baseline: PASS; ok antifox/server 1.451s
+current:  PASS; ok antifox/server 1.457s
+```
+
+Raw local evidence: `/tmp/opencode/http-expanded-final.zUr4xI` (baseline),
+`/tmp/opencode/http-expanded-final.r5cguX` (current).
+
+Final current-tree `bash scripts/verify.sh`: **`verify: OK`**.
+Final full affected race suites, on disposable databases:
+
+```text
+go test -race ./db ./server ./engine/tool ./engine/mcp ./knowledge ./report ./selfupdate ./security/... -count=1 -timeout 5m
+ok antifox/db                  3.479s
+ok antifox/server              7.806s
+ok antifox/engine/tool         1.019s
+ok antifox/engine/mcp          1.008s
+ok antifox/knowledge           1.010s
+ok antifox/report              1.019s
+ok antifox/selfupdate          1.061s
+ok antifox/security/processenv 1.006s
+ok antifox/security/secretbox  1.005s
+```
+
+All comparison and verification databases were dropped after their runs.
