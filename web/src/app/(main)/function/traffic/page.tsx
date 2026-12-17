@@ -75,9 +75,8 @@ function SnippetText({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   const re = /\x01([^\x02]*)\x02/g;
   let last = 0;
-  let m: RegExpExecArray | null;
   let i = 0;
-  while ((m = re.exec(text)) !== null) {
+  for (const m of text.matchAll(re)) {
     if (m.index > last) parts.push(text.slice(last, m.index));
     parts.push(
       <mark key={i++} className="rounded-sm bg-amber-300/60 px-0.5 text-foreground dark:bg-amber-500/40">

@@ -435,7 +435,8 @@ function RoleDialog({
     const g: Record<string, string[]> = {};
     Object.keys(permCatalog).sort().forEach((k) => {
       const m = k.split(":")[0];
-      (g[m] = g[m] ?? []).push(k);
+      g[m] ??= [];
+      g[m].push(k);
     });
     return g;
   }, [permCatalog]);
