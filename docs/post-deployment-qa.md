@@ -132,3 +132,37 @@ results do not qualify the new code or prove complete live functionality.
 - The disposable-database repository/browser gate was also launched after the
   renderer fix. Its result must be reviewed before rollout; neither package
   tests nor availability probes certify nested bubblewrap in live containers.
+
+### Further static and stability remediation
+
+- `3ad8da4` adds native keyboard-accessible evidence zoom, backdrop dismissal and
+  upload buttons, retaining paste/drop behavior.
+- The first post-DOCX browser run failed with Turbopack malformed Google-font
+  import queries and `/login` HTTP 500. `4ca984b` uses Next's supported Webpack
+  E2E bundler, without removing fonts, routes or assertions. The fresh full gate
+  `/tmp/opencode/evidenceqa-verify.log` passes, and
+  `npm run build:static -- --webpack` passes:
+  `/tmp/opencode/qa-production-web-build.log`.
+- A three-repeat race run exposed stale task fixture IDs on repeats two and
+  three (six assertion failures). `572ca44` expires the fixture cache during
+  cleanup and adds a real database/cache-lifetime regression test. Existing
+  task-reference assertions and database triggers are unchanged.
+- Post-fix targeted task-reference tests pass **10 race-enabled repetitions**.
+  The full `go test -json -race -p 1 -count=3 -timeout 10m ./...` passes with
+  **1,761 passing test events, zero failures or skips**:
+  `/tmp/opencode/fixtureqa-targeted.log`,
+  `/tmp/opencode/fixtureqa-stress.jsonl`.
+- `c38d302`, `fdf5d03`, `7ce892e`, `9b03e8f` surface previously silent request
+  and clipboard failures, preserve loaded data and retries, and explicitly
+  acknowledge handled background operations. All reported empty-block and
+  floating-promise diagnostics are resolved without disabling lint rules.
+- `f5938d8`, `8b23a84`, `312e32e`, `1c246a8` remove unused private bindings,
+  preserve dashboard refresh requests, use equivalent nullish defaults, and
+  stabilize hooks without discarding editor contents on language changes.
+- Current strict lint: **38 errors, 120 warnings**, with TypeScript passing.
+  `/tmp/opencode/qa-hooks-lint.json` records remaining findings. No claim of
+  strict-lint completion, comprehensive coverage, or live authenticated QA is
+  made.
+- A harmless live namespace trace creates its isolated namespaces and mounts
+  other filesystems successfully, but the private procfs mount returns EPERM.
+  No procfs masking, container privileges or sandbox checks were relaxed.
