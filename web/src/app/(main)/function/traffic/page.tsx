@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { splitSearchSnippet } from "@/lib/search-snippet";
 import {
   RadioTowerIcon,
   SearchIcon,
@@ -73,21 +74,21 @@ function statusTone(status: number) {
 // SnippetText renders a body-search match excerpt, bolding the hit that the backend
 // wrapped in \x01...\x02 markers (snippet() output).
 function SnippetText({ text }: { text: string }) {
-  const parts: React.ReactNode[] = [];
-  const re = /\x01([^\x02]*)\x02/g;
-  let last = 0;
-  let i = 0;
-  for (const m of text.matchAll(re)) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    parts.push(
-      <mark key={i++} className="rounded-sm bg-amber-300/60 px-0.5 text-foreground dark:bg-amber-500/40">
-        {m[1]}
-      </mark>,
-    );
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return <span className="font-mono text-[11px] leading-relaxed break-all text-muted-foreground">{parts}</span>;
+  const parts = splitSearchSnippet(text);
+  let offset = 0;
+  return (
+    <span className="font-mono text-[11px] leading-relaxed break-all text-muted-foreground">
+      {parts.map((part) => {
+        const key = offset;
+        offset += part.text.length + (part.highlighted ? 2 : 0);
+        return part.highlighted ? (
+          <mark key={key} className="rounded-sm bg-amber-300/60 px-0.5 text-foreground dark:bg-amber-500/40">
+            {part.text}
+          </mark>
+        ) : part.text;
+      })}
+    </span>
+  );
 }
 
 // Fixed method set (server filters exact-match); avoids deriving options from a

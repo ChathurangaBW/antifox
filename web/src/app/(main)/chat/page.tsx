@@ -665,6 +665,10 @@ function ConversationItem({
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
+  const renameRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (renaming) renameRef.current?.focus();
+  }, [renaming]);
   return (
     <div
       className={cn(
@@ -674,7 +678,7 @@ function ConversationItem({
     >
       {renaming ? (
         <input
-          autoFocus
+          ref={renameRef}
           value={renameText}
           onChange={(e) => onRenameText(e.target.value)}
           onBlur={onCommitRename}

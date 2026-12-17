@@ -30,6 +30,9 @@ node scripts/check-i18n-keys.mjs
 echo "== web typecheck =="
 (cd web && npx tsc --noEmit)
 
+echo "== traffic snippet parser regression =="
+node --test web/e2e/search-snippet.test.mjs
+
 if [[ -n "${ANTIFOX_E2E_PG_DSN:-}" ]]; then
   echo "== browser E2E =="
   (cd web && npm run test:e2e:security)
