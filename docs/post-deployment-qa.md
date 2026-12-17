@@ -95,13 +95,40 @@ live search connectivity and authenticated end-to-end readiness.
   aggregate statement coverage**. Evidence:
   `/tmp/opencode/postfix-race2.jsonl`,
   `/tmp/opencode/postfix-race2-coverage-summary.txt`.
-- The DOCX skip is not evidence of a missing Python package:
-  `report/docx.go` currently returns `ErrRendererIsolationUnavailable`
-  unconditionally from `requireRendererFilesystemBoundary`. Restoring real
-  isolated rendering and exercising the positive export path remains required.
+- The original DOCX skip was not evidence of a missing Python package:
+  `report/docx.go` returned `ErrRendererIsolationUnavailable`
+  unconditionally. This source defect is addressed below; live qualification
+  remains required.
 - A harmless worker bubblewrap probe with inherited/ambient capabilities dropped
   progresses past the capability error but still fails mounting `/proc`.
   No live container capability, seccomp, or namespace restrictions were relaxed.
 
 These remediation commits are not yet deployed. The earlier binary health
 results do not qualify the new code or prove complete live functionality.
+
+### Isolated DOCX restoration
+
+- `802780a` replaces the unconditional renderer refusal with a Linux/bubblewrap
+  process in a private per-export directory. Only report JSON, the embedded
+  renderer and explicitly staged image files are exposed; parent asset
+  directories and inherited controller credentials are not.
+- Reports are published after successful rendering with mode 0600, and
+  intermediate workspaces are removed. Missing optional images retain their
+  prior skip behavior.
+- Real tests verify an embedded logo in the DOCX archive, positive goal-outcome
+  export, explicit/deduplicated image staging, intermediate-file cleanup,
+  workspace writes and denied controller-file/environment access. The existing
+  untrusted-interpreter fail-closed test remains intact.
+- `go test -race -count=1 -v ./report` passes, including
+  `TestGoalOutcomeExports/docx` without a skip.
+  `go test -race -count=5 ./report` also passes.
+- `b6f7ffd` reports skill loading failures rather than swallowing them.
+  TypeScript passes. Strict lint is now **145 errors, 126 warnings**:
+  `/tmp/opencode/qa-docx-lint.json`.
+- Expanded full race/coverage execution after the renderer fix passes with
+  **585 passing test events, zero failures, zero skips; 38.8% aggregate
+  statement coverage**. Logs: `/tmp/opencode/docxqa-race.jsonl` and
+  `/tmp/opencode/docxqa-coverage-summary.txt`.
+- The disposable-database repository/browser gate was also launched after the
+  renderer fix. Its result must be reviewed before rollout; neither package
+  tests nor availability probes certify nested bubblewrap in live containers.
