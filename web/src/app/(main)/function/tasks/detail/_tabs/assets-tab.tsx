@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useResetOnChange } from "@/hooks/use-reset-on-change";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -161,7 +162,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
   const [page, setPage]       = React.useState(0);
   const [size, setSize]       = React.useState(50);
 
-  React.useEffect(() => setPage(0), [tab, size]);
+  useResetOnChange(`${tab}|${size}`, () => setPage(0));
 
   React.useEffect(() => {
     let alive = true;

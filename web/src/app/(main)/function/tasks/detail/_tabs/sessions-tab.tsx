@@ -389,9 +389,9 @@ export function SessionsTab({ taskId }: { taskId: string }) {
       // optimistic local echo — drop any entry the persisted (SSE) copy already
       // covers, so messages don't show twice once the backend round-trips.
       const mine = allActivity.filter((a) => a.worker === "mainagent");
-      const seen = new Set(mine.map((a) => `${a.kind} ${a.summary}`));
+      const seen = new Set(mine.map((a) => `${a.kind}\u0000${a.summary}`));
       const pending = chatExtra.filter(
-        (a) => !seen.has(`${a.kind} ${a.summary}`),
+        (a) => !seen.has(`${a.kind}\u0000${a.summary}`),
       );
       return [...mine, ...pending].sort((a, b) => a.seq - b.seq);
     }
@@ -495,9 +495,12 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     };
     vp.addEventListener("scroll", onScroll, { passive: true });
     return () => vp.removeEventListener("scroll", onScroll);
-  }, [viewport, activeId]);
+  }, [viewport]);
   // open/switch a session → jump to the latest (bottom)
+  const shownSession = React.useRef(activeId);
   React.useLayoutEffect(() => {
+    if (shownSession.current === activeId) return;
+    shownSession.current = activeId;
     const vp = viewport();
     if (vp) {
       vp.scrollTop = vp.scrollHeight;
@@ -505,7 +508,11 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     }
   }, [activeId, viewport]);
   // new activity → stick to bottom only if the user is already pinned there
+  const lastActivitySeq = React.useRef<number | null>(null);
   React.useLayoutEffect(() => {
+    const seq = activity.length ? activity[activity.length - 1].seq : null;
+    if (lastActivitySeq.current === seq) return;
+    lastActivitySeq.current = seq;
     if (!atBottomRef.current) return;
     const vp = viewport();
     if (vp) vp.scrollTop = vp.scrollHeight;

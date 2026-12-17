@@ -165,7 +165,8 @@ function SystemLogPanel() {
   }, [lines, q, level]);
 
   React.useEffect(() => {
-    if (stick.current && !paused) bottom.current?.scrollIntoView();
+    if (filtered.length === 0 || !stick.current || paused) return;
+    bottom.current?.scrollIntoView();
   }, [filtered, paused]);
 
   const counts = React.useMemo(() => {

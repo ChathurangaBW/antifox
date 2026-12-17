@@ -20,6 +20,7 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useResetOnChange } from "@/hooks/use-reset-on-change";
 
 import { FindingDetail } from "@/components/finding-detail";
 import { StatusBadge } from "@/components/status-badge";
@@ -159,9 +160,7 @@ export default function FindingsPage() {
     return list;
   }, [findings, severity, vulnclass, task, sort]);
 
-  React.useEffect(() => {
-    setPage(1);
-  }, [severity, vulnclass, task, sort]);
+  useResetOnChange(`${severity}|${vulnclass}|${task}|${sort}`, () => setPage(1));
 
   const paginated = React.useMemo(() => rows.slice((page - 1) * pageSize, page * pageSize), [rows, page, pageSize]);
 

@@ -15,6 +15,7 @@ import {
   Minimize2Icon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useResetOnChange } from "@/hooks/use-reset-on-change";
 
 import { HttpPacket, requestWithHost } from "@/components/http-packet";
 import { PacketShotModal } from "@/components/packet-shot-modal";
@@ -165,9 +166,10 @@ export default function TrafficPage() {
   }, []);
 
   // Any filter/size change resets to the first page.
-  React.useEffect(() => {
-    setPage(0);
-  }, [hostQ, queryQ, method, size, taskFilter, pathQ, statusFilter, respMin, respMax, bodyQ]);
+  useResetOnChange(
+    `${hostQ}|${queryQ}|${method}|${size}|${taskFilter}|${pathQ}|${statusFilter}|${respMin}|${respMax}|${bodyQ}`,
+    () => setPage(0),
+  );
 
   // Load the current page. Auto-refresh only on page 0 (newest) so paging back
   // through history isn't yanked out from under the user.

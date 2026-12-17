@@ -17,6 +17,7 @@ import {
   RotateCwIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useResetOnChange } from "@/hooks/use-reset-on-change";
 
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -150,7 +151,7 @@ export default function TasksPage() {
   }, [tasks, query, statusFilter]);
 
   // reset to page 1 whenever filters change
-  React.useEffect(() => { setPage(1); }, [query, statusFilter]);
+  useResetOnChange(`${query}|${statusFilter}`, () => setPage(1));
 
   const paginated = React.useMemo(
     () => filtered.slice((page - 1) * pageSize, page * pageSize),

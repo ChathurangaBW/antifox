@@ -495,7 +495,10 @@ function ChatView({
     return () => vp.removeEventListener("scroll", onScroll);
   }, [viewport]);
   // open/switch a conversation → jump to the latest (bottom)
+  const shownConversation = React.useRef(conv.id);
   React.useLayoutEffect(() => {
+    if (shownConversation.current === conv.id) return;
+    shownConversation.current = conv.id;
     const vp = viewport();
     if (vp) {
       vp.scrollTop = vp.scrollHeight;
@@ -503,7 +506,11 @@ function ChatView({
     }
   }, [conv.id, viewport]);
   // new activity → stick to bottom only if the user is already pinned there
+  const activitySignature = React.useRef(`${messages.length}:${running}`);
   React.useLayoutEffect(() => {
+    const signature = `${messages.length}:${running}`;
+    if (activitySignature.current === signature) return;
+    activitySignature.current = signature;
     if (!atBottomRef.current) return;
     const vp = viewport();
     if (vp) vp.scrollTop = vp.scrollHeight;

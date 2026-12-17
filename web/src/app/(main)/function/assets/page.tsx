@@ -20,6 +20,8 @@ import {
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
+import { useResetOnChange } from "@/hooks/use-reset-on-change";
+
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -371,14 +373,14 @@ export default function AssetsPage() {
     loadMeta();
   }, [loadMeta]);
 
-  // Reset query + page + selection when switching tabs
-  React.useEffect(() => {
+  // A tab switch starts a new query, and any filter change invalidates the
+  // current page. Both run during render, so no trigger-only effect is needed.
+  useResetOnChange(tab, () => {
     setQuery("");
     setDslError("");
     setSelected(new Set());
-  }, [tab]);
-
-  React.useEffect(() => setPage(0), [tab, size, query, taskFilter]);
+  });
+  useResetOnChange(`${tab}|${size}|${query}|${taskFilter}`, () => setPage(0));
 
   const dslMode = query.trim() !== "";
 
