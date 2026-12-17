@@ -20,8 +20,8 @@ const emptyObservation = (taskId: string): TaskObservation => ({
 // One read-only observation drives both the detail header and Overview.
 export function useTaskObservation(taskId: string) {
   const [observation, setObservation] = useState(() => emptyObservation(taskId));
-  const refreshRef = useRef<() => void>(() => {});
-  const refresh = useCallback(() => refreshRef.current(), []);
+  const refreshRef = useRef<(() => void) | null>(null);
+  const refresh = useCallback(() => refreshRef.current?.(), []);
 
   useEffect(() => {
     let alive = true;
@@ -72,7 +72,7 @@ export function useTaskObservation(taskId: string) {
       controller?.abort();
       clearTimeout(pollTimer);
       clearTimeout(staleTimer);
-      refreshRef.current = () => {};
+      refreshRef.current = null;
     };
   }, [taskId]);
 

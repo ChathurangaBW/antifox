@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { CheckIcon, CopyIcon, SearchIcon, WrapTextIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 
@@ -194,9 +195,13 @@ export function HttpPacket({ raw, className }: { raw: string; className?: string
   }, [copied]);
 
   function copy() {
-    navigator.clipboard?.writeText(value).then(
+    if (!navigator.clipboard) {
+      toast.error(t("findings.copyFailed"));
+      return;
+    }
+    navigator.clipboard.writeText(value).then(
       () => setCopied(true),
-      () => {},
+      () => toast.error(t("findings.copyFailed")),
     );
   }
 
