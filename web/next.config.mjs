@@ -6,6 +6,29 @@ const isExport = process.env.NEXT_EXPORT === "1";
 // Vercel demo:Let's go. mock,No backend, no need. /api Inverse.
 const isMock = process.env.NEXT_PUBLIC_MOCK === "1";
 
+// The runtime shape is one of three mutually exclusive deployments:
+// static export, mock demo, or development against the Go backend.
+let runtimeConfig;
+if (isExport) {
+  // Pure static export: no Node runtime, images are not optimized, and each route emits <route>/index.html.
+  runtimeConfig = {
+    output: "export",
+    images: { unoptimized: true },
+    trailingSlash: true,
+  };
+} else if (isMock) {
+  // Vercel mock demo:No back-end, no need. /api Inverse.
+  runtimeConfig = { images: { unoptimized: true } };
+} else {
+  // Development: /api/* Inversely. Go Backend (default) :8787,Available AUTOPENTEST_API Cover.
+  runtimeConfig = {
+    async rewrites() {
+      const backend = process.env.AUTOPENTEST_API ?? "http://localhost:8787";
+      return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
+    },
+  };
+}
+
 const nextConfig = {
   reactCompiler: true,
   // Allow from LAN IP Visits dev ResourcesHMR),Add or delete as required.
@@ -15,25 +38,7 @@ const nextConfig = {
   compiler: {
     removeConsole: process.env.NODE_ENV === "production",
   },
-  ...(isExport
-    ? {
-        // Pure static export: no Node runtime, images are not optimized, and each route emits <route>/index.html.
-        output: "export",
-        images: { unoptimized: true },
-        trailingSlash: true,
-      }
-    : isMock
-      ? {
-          // Vercel mock demo:No back-end, no need. /api Inverse.
-          images: { unoptimized: true },
-        }
-      : {
-          // Development: /api/* Inversely. Go Backend (default) :8787,Available AUTOPENTEST_API Cover.
-          async rewrites() {
-            const backend = process.env.AUTOPENTEST_API ?? "http://localhost:8787";
-            return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
-          },
-        }),
+  ...runtimeConfig,
 };
 
 export default nextConfig;
