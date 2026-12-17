@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { UpdateCard } from "@/app/(main)/system/settings/_components/update-card";
+import { FeedSources } from "@/app/(main)/system/settings/_components/feed-sources";
 import { api } from "@/lib/api";
 import type { Settings } from "@/lib/types";
 
@@ -235,6 +236,7 @@ export default function SystemSettingsPage() {
       {/* 2 It's an adaptation of waterfalls: a narrow screen line.≥lg Double column tight lined(Avoid line alignment) */}
       <div className="columns-1 gap-4 md:gap-6 lg:columns-2 [&>*]:mb-4 md:[&>*]:mb-6 [&>*]:break-inside-avoid">
       <UpdateCard />
+      <FeedSources />
 
       <Card className="max-w-2xl lg:max-w-none">
         <CardHeader>

@@ -207,6 +207,25 @@ CREATE TABLE IF NOT EXISTS settings (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Additive registry for credentialed intelligence feeds. No automatic puller
+-- is activated by this table: sources stay disabled until a reviewed intake
+-- and scheduler are integrated. Credentials use the per-instance secret key.
+CREATE TABLE IF NOT EXISTS sec_sources (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    name TEXT NOT NULL,
+    source_type TEXT NOT NULL CHECK (source_type IN ('http','taxii','misp')),
+    source_uri TEXT NOT NULL DEFAULT '',
+    enabled BOOLEAN NOT NULL DEFAULT false,
+    auth_token TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, name)
+);
+DROP TRIGGER IF EXISTS trg_sec_sources_upd ON sec_sources;
+CREATE TRIGGER trg_sec_sources_upd BEFORE UPDATE ON sec_sources
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
 CREATE TABLE IF NOT EXISTS llm_profiles (
     id               BIGSERIAL PRIMARY KEY,
     name             TEXT NOT NULL UNIQUE,

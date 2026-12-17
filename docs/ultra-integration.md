@@ -17,7 +17,7 @@ and documentation are reviewed rather than blindly imported.
 | 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | Not started |
 | 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | Not started |
 | 4 | Indicator tags affect verdicts | Intelligence store and `guard/` | Not started |
-| 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. Wrong/missing key disables search. Feed credentials are not yet present. |
+| 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. An optional, disabled-only feed registry stores HTTP/TAXII/MISP tokens with the same per-instance key; list/get responses expose only `auth_token_set`. No active feed puller, schedule, complete reference source model or browser E2E qualification exists. |
 | 6 | Sigma/YARA/Suricata intake | New parser-only quarantine path | Not started |
 | 7 | STIX 2.1 intake | New object-level quarantine path | Not started |
 | 8 | IOC normalization | New intelligence store | Not started |
@@ -139,6 +139,28 @@ and documentation are reviewed rather than blindly imported.
 - The harmless tool-version probe also filters inherited controller secrets;
   `TestToolVersionProbeDoesNotInheritControllerCredentials` checks its real
   child process with `-race`. This does not qualify installation subprocesses.
+
+### Feed credential groundwork (not an active intelligence hub)
+
+- Reviewed pinned reference `db/security_intel.go`, `security/intel/fetch.go`,
+  `server/security_intel.go` and `db/schema.sql`: source tokens are sealed in
+  `sec_sources.auth_token`, returned to clients only as `auth_token_set`, and
+  decrypted separately by the puller. AntiFox now has additive, initially
+  disabled HTTP/TAXII/MISP registration and write-only token rotation under
+  `/api/v1/security/intel/sources`, protected by the existing mandatory
+  `security:read` / `security:write` route permissions. The existing system
+  settings page shows this as an **inactive** optional source registry, not
+  as a replacement for web search. A disposable-database real-handler test
+  verifies viewer/admin authorization, sealed storage, redacted responses,
+  wrong-key refusal, failed clear and successful rotation. Source creation
+  and token rotation now commit together with verified-actor audit rows
+  containing only source/actor IDs: an injected audit-write failure rolls
+  back the token update. This is a focused #20 audit path, not full audit
+  coverage. Frontend typecheck/i18n checks pass; browser UI E2E remains open.
+- Do **not** treat registering a source as intelligence ingestion: no puller,
+  quarantine, scheduling, verdict or approval transition is wired yet. The
+  pinned reference source has more metadata and formats; this work is only
+  the credential lifecycle foundation, not item #5/#1 parity.
 - An older binary cannot understand sealed `enc:v1:` settings. Binary-only
   rollback after sealing a provider key is **not supported**. A safe downgrade
   requires restoring a verified pre-upgrade PostgreSQL snapshot together with

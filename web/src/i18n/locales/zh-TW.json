@@ -1211,6 +1211,20 @@
     }
   },
   "settings": {
+    "feedSources": {
+      "title": "選用威脅情報來源",
+      "disabledHint": "註冊只會儲存加密憑證，不會擷取、同步或啟用來源。匯入與審核功能尚未提供。",
+      "name": "來源名稱",
+      "uri": "來源網址",
+      "type": "來源類型",
+      "token": "憑證（僅供寫入；MISP 必填）",
+      "tokenSet": "已儲存憑證",
+      "tokenMissing": "無憑證",
+      "inactive": "未啟用：尚未設定擷取服務",
+      "replace": "替換已儲存憑證",
+      "add": "註冊未啟用來源",
+      "saved": "已儲存來源"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

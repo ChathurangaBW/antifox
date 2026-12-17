@@ -1211,6 +1211,20 @@
     }
   },
   "settings": {
+    "feedSources": {
+      "title": "可选威胁情报来源",
+      "disabledHint": "注册仅保存加密凭证，不会拉取、同步或启用来源。导入与审批功能尚未提供。",
+      "name": "来源名称",
+      "uri": "来源网址",
+      "type": "来源类型",
+      "token": "凭证（仅供写入；MISP 必填）",
+      "tokenSet": "已保存凭证",
+      "tokenMissing": "无凭证",
+      "inactive": "未启用：尚未配置拉取服务",
+      "replace": "替换已保存凭证",
+      "add": "注册未启用来源",
+      "saved": "已保存来源"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

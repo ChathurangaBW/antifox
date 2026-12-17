@@ -470,6 +470,15 @@ export interface Settings {
   workers?: number; // Co-work. agent Number(Default3);Entry into force for subsequent missions
 }
 
+export interface SecuritySource {
+  id: number;
+  name: string;
+  source_type: "http" | "taxii" | "misp";
+  source_uri: string;
+  enabled: boolean;
+  auth_token_set: boolean;
+}
+
 // ---- One Key Update ----
 export interface UpdateCheck {
   current: string; // Current Run Version ("dev"=Develop build, disable one key update)

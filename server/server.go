@@ -666,6 +666,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
 	mux.HandleFunc("POST /api/settings/web-search/test", s.testWebSearch)
 	mux.HandleFunc("POST /api/settings/global-proxy/test", s.testGlobalProxy)
+	// Optional intelligence feed registry. No existing search or settings
+	// route is replaced; security namespace requests retain mandatory RBAC.
+	mux.HandleFunc("GET /api/v1/security/intel/sources", s.securityListSources)
+	mux.HandleFunc("POST /api/v1/security/intel/sources", s.securityCreateSource)
+	mux.HandleFunc("PUT /api/v1/security/intel/sources/{id}/credential", s.securityReplaceSourceCredential)
 	mux.HandleFunc("GET /api/report", s.getReport)
 	mux.HandleFunc("POST /api/report/generate", s.generateReport)
 	mux.HandleFunc("GET /api/report/status", s.reportStatus)

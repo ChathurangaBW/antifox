@@ -18,6 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
+  SecuritySource,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -114,6 +115,14 @@ const arr = <T>(x: T[] | null | undefined): T[] => x ?? [];
 const tq = (task?: string, sep: "?" | "&" = "?") => (task ? `${sep}task=${encodeURIComponent(task)}` : "");
 
 export const api = {
+  // Optional intelligence registry. Tokens are write-only; no source pull is
+  // enabled by registering a feed.
+  securitySources: () =>
+    get<{ sources: SecuritySource[] }>("/v1/security/intel/sources").then((r) => arr(r.sources)),
+  securityCreateSource: (source: { name: string; source_type: SecuritySource["source_type"]; source_uri: string; auth_token: string }) =>
+    post<SecuritySource>("/v1/security/intel/sources", source),
+  securityReplaceSourceCredential: (id: number, authToken: string) =>
+    put<SecuritySource>(`/v1/security/intel/sources/${id}/credential`, { auth_token: authToken }),
   // ---- auth ----
   authStatus: () => get<{ initialized: boolean }>("/auth/status"),
   login: (username: string, password: string) =>

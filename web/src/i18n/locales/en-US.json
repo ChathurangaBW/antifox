@@ -1211,6 +1211,20 @@
     }
   },
   "settings": {
+    "feedSources": {
+      "title": "Optional intelligence sources",
+      "disabledHint": "Registration stores a sealed credential but does not fetch, sync, or activate a source. Intake and approval are not yet available.",
+      "name": "Source name",
+      "uri": "Source URL",
+      "type": "Source type",
+      "token": "Credential (write-only; required for MISP)",
+      "tokenSet": "Credential saved",
+      "tokenMissing": "No credential",
+      "inactive": "Inactive: no puller configured",
+      "replace": "Replace saved credential",
+      "add": "Register inactive source",
+      "saved": "Source saved"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",
