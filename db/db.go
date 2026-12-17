@@ -5,6 +5,7 @@ package db
 import (
 	"database/sql"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/url"
@@ -161,6 +162,93 @@ var builtinAgents = []builtinAgent{
 	{"pentest", "Penetration Testing", "assistant", "Independent penetration-testing agent: one operator covers the entire chain from reconnaissance to closeout - reconnaissance -> attack-surface discovery -> exploitation -> validation -> closeout - planning, executing, and adversarially verifying its own work.", nil, true, intp(0)},
 }
 
+// Installed-binary commands for the built-in stdio MCP servers. They come from
+// deploy/worker/Dockerfile.mcp-runtime; keeping the seed aligned with that image
+// makes fresh deployments reproduce the live wiring without manual SQL.
+const (
+	seededBrowserMCPCommand    = "/usr/local/bin/playwright-mcp"
+	seededFilesystemMCPCommand = "/usr/local/bin/mcp-server-filesystem"
+	seededGithubMCPCommand     = "/usr/local/bin/mcp-server-github"
+)
+
+// legacyMCPWiring maps each built-in server to its old npx package and the
+// installed binary that replaces it. Used only to migrate untouched legacy seed
+// rows; operator-customized rows (different command/package) are left alone.
+var legacyMCPWiring = map[string]struct {
+	npmPkg  string
+	command string
+}{
+	"browser":    {"@playwright/mcp", seededBrowserMCPCommand},
+	"filesystem": {"@modelcontextprotocol/server-filesystem", seededFilesystemMCPCommand},
+	"github":     {"@modelcontextprotocol/server-github", seededGithubMCPCommand},
+}
+
+// migratedLegacyMCPArgs converts an npx seed argument vector (package name
+// first) into arguments for the installed binary, preserving any extra flags or
+// paths the operator added after the package name.
+func migratedLegacyMCPArgs(command string, rawArgs []byte, npmPkg string) ([]byte, bool) {
+	if strings.TrimSpace(command) != "npx" {
+		return nil, false
+	}
+	var args []string
+	if err := json.Unmarshal(rawArgs, &args); err != nil || len(args) == 0 || args[0] != npmPkg {
+		return nil, false
+	}
+	rest := append([]string{}, args[1:]...)
+	out, err := json.Marshal(rest)
+	if err != nil {
+		return nil, false
+	}
+	return out, true
+}
+
+// migrateLegacyMCPWiring upgrades existing databases whose built-in MCP rows
+// still point at the old npx seed to the installed binaries. Idempotent, and
+// guarded by the exact legacy package signature so user customizations survive.
+func (d *DB) migrateLegacyMCPWiring() error {
+	rows, err := d.Query(`SELECT id, name, COALESCE(command,''), args FROM mcp_servers WHERE command = 'npx' ORDER BY id`)
+	if err != nil {
+		return fmt.Errorf("list legacy mcp rows: %w", err)
+	}
+	type pendingUpdate struct {
+		id      int64
+		name    string
+		command string
+		args    string
+	}
+	var updates []pendingUpdate
+	for rows.Next() {
+		var id int64
+		var name, command string
+		var raw []byte
+		if err := rows.Scan(&id, &name, &command, &raw); err != nil {
+			rows.Close()
+			return fmt.Errorf("scan legacy mcp row: %w", err)
+		}
+		wiring, ok := legacyMCPWiring[name]
+		if !ok {
+			continue
+		}
+		newArgs, ok := migratedLegacyMCPArgs(command, raw, wiring.npmPkg)
+		if !ok {
+			continue
+		}
+		updates = append(updates, pendingUpdate{id: id, name: name, command: wiring.command, args: string(newArgs)})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("read legacy mcp rows: %w", err)
+	}
+	rows.Close()
+	for _, u := range updates {
+		if _, err := d.Exec(`UPDATE mcp_servers SET command = $1, args = $2 WHERE id = $3 AND command = 'npx'`, u.command, u.args, u.id); err != nil {
+			return fmt.Errorf("migrate legacy mcp %s: %w", u.name, err)
+		}
+		log.Printf("[mcp] Upgraded %s from npx to %s", u.name, u.command)
+	}
+	return nil
+}
+
 // seedBuiltins inserts the fixed built-in agents and their variable catalog (idempotent).
 func (d *DB) seedBuiltins() error {
 	for _, a := range builtinAgents {
@@ -199,21 +287,25 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 		_ = d.SetSetting("interactive_shell_default_v1", "true")
 	}
 	// Seed built-in MCP servers — insert-if-absent so user edits survive restart.
+	// Commands point at the binaries installed by deploy/worker/Dockerfile.mcp-runtime
+	// (never npx: the worker egress allowlist cannot reach the npm registry).
 	// browser (Playwright): headless browser automation, MITM recording proxy auto-
 	// injected when traffic capture is on (server.Manager.syncBrowserMCPProxy).
 	if _, err := d.Exec(`
 INSERT INTO mcp_servers(name, transport, command, args, env, enabled)
-VALUES ('browser', 'stdio', 'npx', $1, '{}', true)
+VALUES ('browser', 'stdio', $1, $2, '{}', true)
 ON CONFLICT (name) DO NOTHING`,
-		`["@playwright/mcp","--headless"]`); err != nil {
+		seededBrowserMCPCommand, `["--headless"]`); err != nil {
 		return fmt.Errorf("seed browser mcp: %w", err)
 	}
 	// filesystem: read/write files during pentest (payloads, output, configs).
+	// /tmp/antifox-fs is the portable sentinel that Manager.ensureFilesystemMCPSandbox
+	// migrates to <dataDir>/fs-sandbox on startup.
 	if _, err := d.Exec(`
 INSERT INTO mcp_servers(name, transport, command, args, env, enabled, description)
-VALUES ('filesystem', 'stdio', 'npx', $1, '{}', true, 'Read and write local file systems——Access to payloads, script output, profile found, etc. in permeability tests')
+VALUES ('filesystem', 'stdio', $1, $2, '{}', true, 'Read and write local file systems——Access to payloads, script output, profile found, etc. in permeability tests')
 ON CONFLICT (name) DO NOTHING`,
-		`["@modelcontextprotocol/server-filesystem","/tmp/antifox-fs"]`); err != nil {
+		seededFilesystemMCPCommand, `["/tmp/antifox-fs"]`); err != nil {
 		return fmt.Errorf("seed filesystem mcp: %w", err)
 	}
 	// github: recon via GitHub API — search repos, find exposed secrets, analyze code.
@@ -222,10 +314,13 @@ ON CONFLICT (name) DO NOTHING`,
 	// deploy. Operator enables it after setting a token on the MCP page.
 	if _, err := d.Exec(`
 INSERT INTO mcp_servers(name, transport, command, args, env, enabled, description)
-VALUES ('github', 'stdio', 'npx', $1, $2, false, 'GitHub Warehouse reconnaissance——Search for possible leaking certificates, keys, sensitive configurations in the open code repository, or analyze the target organization open source project code (required) MCP Page Filling GITHUB_PERSONAL_ACCESS_TOKEN )')
+VALUES ('github', 'stdio', $1, $2, $3, false, 'GitHub Warehouse reconnaissance——Search for possible leaking certificates, keys, sensitive configurations in the open code repository, or analyze the target organization open source project code (required) MCP Page Filling GITHUB_PERSONAL_ACCESS_TOKEN )')
 ON CONFLICT (name) DO NOTHING`,
-		`["@modelcontextprotocol/server-github"]`, `{"GITHUB_PERSONAL_ACCESS_TOKEN":"<your-token>"}`); err != nil {
+		seededGithubMCPCommand, `[]`, `{"GITHUB_PERSONAL_ACCESS_TOKEN":"<your-token>"}`); err != nil {
 		return fmt.Errorf("seed github mcp: %w", err)
+	}
+	if err := d.migrateLegacyMCPWiring(); err != nil {
+		return err
 	}
 	if err := d.seedBuiltinMCPVisibility(); err != nil {
 		return fmt.Errorf("seed mcp visibility: %w", err)

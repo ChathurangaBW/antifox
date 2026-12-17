@@ -28,3 +28,16 @@ include the npm registry, so `npx` would hang until timeout):
 Each stdio server runs inside the filesystem isolation boundary
 (bubblewrap when usable, otherwise Landlock) with a private workspace under
 the data directory.
+
+## Fresh installs and upgrades
+
+`db.seedBuiltins` seeds `browser`, `filesystem` and `github` with the installed
+binary paths above, so a fresh database and the `universal-mcp` image match the
+live deployment with no manual SQL. `filesystem` is seeded with the portable
+`/tmp/antifox-fs` sentinel and `server.Manager` moves it to
+`<data dir>/fs-sandbox` on startup. On upgrade, any built-in row that still
+has the legacy `npx` seed command and package (`@playwright/mcp`,
+`@modelcontextprotocol/server-filesystem`, `@modelcontextprotocol/server-github`)
+is rewritten in place to the installed binary while preserving extra flags,
+custom sandbox paths, environment variables and the enabled flag. Custom rows
+or rows pointing `npx` at another package are left untouched.
