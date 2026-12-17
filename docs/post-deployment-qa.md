@@ -71,3 +71,37 @@ tests, emergency stop, schema failure injection and fixture account creation.
 Do not broaden live container privileges or remove isolation to obtain a pass.
 Preserve existing search configuration and distinguish health, fixture tests,
 live search connectivity and authenticated end-to-end readiness.
+
+## Continued remediation evidence
+
+- `1c8b8ec`, `b856bea`: removed unused imports without changing runtime behavior.
+- `fa210bb`: gave 13 non-submit UI controls an explicit button type.
+- `210a9ba`: clarified asset-selection and graph-layout side-effect loops.
+- `77ffdf7`: retained explicitly configured MCP environment values inside the
+  mandatory isolation boundary while continuing to filter controller secrets.
+  The real isolated MCP handshake, token delivery and filesystem/ambient-secret
+  denial tests pass five repetitions with `-race`.
+- `0dd97dd`: added explicit label/control associations for all 22 reported native
+  label errors. Targeted label/button/import lint and TypeScript pass.
+- `96786b0`: reported knowledge/MCP loading errors rather than swallowing them,
+  awaited intercept mutation refreshes, and marked already-handled background
+  operations explicitly. TypeScript and whitespace checks pass.
+- Current strict lint: **152 errors, 126 warnings, 544 informational
+  diagnostics**, recorded in `/tmp/opencode/qa-async-lint.json`.
+- Full verification including browser E2E passes through `0dd97dd`:
+  `/tmp/opencode/labelqa-verify.log` ends with `browser E2E: PASS`, `verify: OK`.
+- Expanded race run using the required `antifox_optout_fixture` database
+  succeeds: **581 passing test events, one skipped DOCX subtest; 38.4%
+  aggregate statement coverage**. Evidence:
+  `/tmp/opencode/postfix-race2.jsonl`,
+  `/tmp/opencode/postfix-race2-coverage-summary.txt`.
+- The DOCX skip is not evidence of a missing Python package:
+  `report/docx.go` currently returns `ErrRendererIsolationUnavailable`
+  unconditionally from `requireRendererFilesystemBoundary`. Restoring real
+  isolated rendering and exercising the positive export path remains required.
+- A harmless worker bubblewrap probe with inherited/ambient capabilities dropped
+  progresses past the capability error but still fails mounting `/proc`.
+  No live container capability, seccomp, or namespace restrictions were relaxed.
+
+These remediation commits are not yet deployed. The earlier binary health
+results do not qualify the new code or prove complete live functionality.
