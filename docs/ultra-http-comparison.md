@@ -226,12 +226,12 @@ selected contracts emitted by the comparison fixture, not the entire API.
 
 ## Final local runtime parity run
 
-Repeated on 2026-12-17 with the branch code at `2e877ac` (the following
-documentation-only reconciliation does not alter runtime code), using separate
-newly created disposable PostgreSQL databases for the baseline worktree and
-current tree. Baseline selection remained confined to
-`ANTIFOX_HTTP_BASELINE=dc8acd3` in the baseline tree; both databases were
-dropped afterward.
+Repeated on 2026-12-17 with the branch code and ledger reconciliation at
+`3f099be` (subsequent documentation-only evidence update does not alter
+runtime code), using separate newly created disposable PostgreSQL databases
+for the baseline worktree and current tree. Baseline selection remained
+confined to `ANTIFOX_HTTP_BASELINE=dc8acd3` in the baseline tree; both
+databases were dropped afterward.
 
 ```text
 baseline run: antiFox/server TestHTTPBaselineSettingsAndSearch PASS (race)
@@ -245,10 +245,11 @@ contracts (`GET /api/audit/logs` for admin/operator/viewer,
 `GET /api/rbac/metadata` for anonymous/admin/operator/viewer, and
 `GET /api/settings` for anonymous/admin/operator/viewer). No status changed
 and no contract was removed; the signed report classified every change as
-`schema`. Evidence directory: `/tmp/opencode/http-final.ur7xSY`
-(`baseline.json`, `current.json`, `report.json` and detached signatures).
+`schema`. Latest evidence directory: `/tmp/opencode/http-final2.B9nZA4`
+(`baseline.json`, `current.json`, `report.json` and detached signatures;
+earlier identical run: `/tmp/opencode/http-final.ur7xSY`).
 
-Final local gates on the same branch: `scripts/verify.sh` with disposable
+Final local gates on `3f099be`: `scripts/verify.sh` with disposable
 PostgreSQL and browser E2E returned **`verify: OK`** / **`browser E2E: PASS`**;
 `go test -race -p 1 -count=1 -timeout 10m ./...` on a disposable database
 returned exit 0 with every tested package passing. These remain local
