@@ -180,3 +180,29 @@ func TestVerifyRejectsInvalidBundles(t *testing.T) {
 		t.Fatal("oversized bundle accepted")
 	}
 }
+
+func TestVerifyRejectsMissingInputs(t *testing.T) {
+	now := time.Now()
+	key, pub := keyFixture(t)
+	raw := bundleFixture(t, now, nil)
+	signature := signFixture(t, key, raw)
+	if _, err := Verify(nil, signature, pub, now); err == nil {
+		t.Fatal("empty bundle accepted")
+	}
+	if _, err := Verify(raw, nil, pub, now); err == nil {
+		t.Fatal("missing signature accepted")
+	}
+	if _, err := Verify(raw, signature, nil, now); err == nil {
+		t.Fatal("missing trusted key accepted")
+	}
+	if _, err := VerifyWithKeys(raw, signature, nil, now); err == nil {
+		t.Fatal("empty key set accepted")
+	}
+	tooMany := make([]TrustedKey, MaxTrustedKeys+1)
+	if _, err := VerifyWithKeys(raw, signature, tooMany, now); err == nil {
+		t.Fatal("oversized key set accepted")
+	}
+	if _, err := VerifyWithKeys(make([]byte, MaxSize+1), signature, []TrustedKey{{key: &key.PublicKey}}, now); err == nil {
+		t.Fatal("oversized bundle accepted")
+	}
+}
