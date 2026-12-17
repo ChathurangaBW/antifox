@@ -491,6 +491,10 @@ export interface SecuritySource {
   enabled: boolean;
   auth_token_set: boolean;
   auth_token_unreadable: boolean;
+  last_pull_at?: string;
+  last_status: string;
+  last_error: string;
+  consecutive_failures: number;
 }
 
 export interface TaxiiCollection {

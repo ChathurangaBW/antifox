@@ -60,6 +60,50 @@ func (s *Server) securityDiscoverSource(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"collections": collections})
 }
 
+// securitySetSourceEnabled is the operator control for scheduled pulls. It
+// starts nothing immediately; the scheduler only considers enabled sources.
+func (s *Server) securitySetSourceEnabled(w http.ResponseWriter, r *http.Request) {
+	actor := CurrentAccess(r)
+	if actor == nil {
+		writeErr(w, http.StatusForbidden, "verified operator required")
+		return
+	}
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid source id")
+		return
+	}
+	var in struct {
+		Enabled *bool `json:"enabled"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	if err := decode(r, &in); err != nil || in.Enabled == nil {
+		writeErr(w, http.StatusBadRequest, "invalid enable request")
+		return
+	}
+	source, err := s.m.pg.SetSecuritySourceEnabled(id, *in.Enabled, actor.User.ID, actor.User.Username)
+	if errors.Is(err, db.ErrSecuritySourceNotFound) {
+		writeErr(w, http.StatusNotFound, "security source not found")
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "source update failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, source)
+}
+
+// securityRunFeedPass pulls every due enabled source once, bounded by the
+// scheduler pass limit. It returns counts, not feed bodies or credentials.
+func (s *Server) securityRunFeedPass(w http.ResponseWriter, r *http.Request) {
+	if CurrentAccess(r) == nil {
+		writeErr(w, http.StatusForbidden, "verified operator required")
+		return
+	}
+	pulled, failed := s.m.RunDueFeedPass(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{"pulled": pulled, "failed": failed})
+}
+
 // securitySetSourceCollection records the chosen TAXII collection. It does not
 // enable the source or start a scheduler.
 func (s *Server) securitySetSourceCollection(w http.ResponseWriter, r *http.Request) {

@@ -226,6 +226,11 @@ DROP TRIGGER IF EXISTS trg_sec_sources_upd ON sec_sources;
 CREATE TRIGGER trg_sec_sources_upd BEFORE UPDATE ON sec_sources
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS collection_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS cursor TEXT NOT NULL DEFAULT '';
+ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS last_pull_at TIMESTAMPTZ;
+ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS last_status TEXT NOT NULL DEFAULT '';
+ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS last_error TEXT NOT NULL DEFAULT '';
+ALTER TABLE sec_sources ADD COLUMN IF NOT EXISTS consecutive_failures INTEGER NOT NULL DEFAULT 0;
 
 -- Review ledger for imported indicators and verdicts. Rows are not detections
 -- and do not enable a feed scheduler.

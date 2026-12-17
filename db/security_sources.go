@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -21,11 +22,19 @@ type SecuritySource struct {
 	AuthTokenSet bool   `json:"auth_token_set"`
 	// Computed by the API at read time; never persisted or returned as a token.
 	AuthTokenUnreadable bool `json:"auth_token_unreadable"`
+	// Cursor is deliberately not serialized: it may contain a feed-supplied
+	// identifier and is only used by the puller.
+	Cursor              string     `json:"-"`
+	LastPullAt          *time.Time `json:"last_pull_at,omitempty"`
+	LastStatus          string     `json:"last_status"`
+	LastError           string     `json:"last_error"`
+	ConsecutiveFailures int        `json:"consecutive_failures"`
 }
 
 var ErrSecuritySourceNotFound = errors.New("security source not found")
 
-const securitySourceCols = `id,name,source_type,source_uri,collection_id,enabled,(auth_token <> '')`
+const securitySourceCols = `id,name,source_type,source_uri,collection_id,enabled,(auth_token <> ''),
+	cursor,last_pull_at,last_status,last_error,consecutive_failures`
 
 // CreateSecuritySource accepts only credentials sealed by the server's
 // per-instance key; registration is inert until a reviewed puller exists.
@@ -54,7 +63,8 @@ func (d *DB) CreateSecuritySource(name, sourceType, uri, collectionID, sealedTok
 	err = tx.QueryRow(`INSERT INTO sec_sources(name,source_type,source_uri,collection_id,auth_token)
 		VALUES ($1,$2,$3,$4,$5) RETURNING `+securitySourceCols,
 		name, sourceType, uri, collectionID, sealedToken).Scan(
-		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet)
+		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +87,8 @@ func (d *DB) ListSecuritySources() ([]SecuritySource, error) {
 	result := []SecuritySource{}
 	for rows.Next() {
 		var s SecuritySource
-		if err := rows.Scan(&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
+			&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures); err != nil {
 			return nil, err
 		}
 		result = append(result, s)
@@ -101,7 +112,8 @@ func (d *DB) ReplaceSecuritySourceToken(id int64, sealedToken, actorID, actorNam
 	err = tx.QueryRow(`UPDATE sec_sources SET auth_token=$2 WHERE id=$1 AND tenant_id='default'
 		AND (source_type <> 'misp' OR $2 <> '')
 		RETURNING `+securitySourceCols, id, sealedToken).Scan(
-		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet)
+		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSecuritySourceNotFound
 	}
@@ -176,7 +188,8 @@ func (d *DB) SetSecuritySourceCollection(id int64, collectionID, actorID, actorN
 	err = tx.QueryRow(`UPDATE sec_sources SET collection_id=$2
 		WHERE id=$1 AND tenant_id='default' AND source_type='taxii'
 		RETURNING `+securitySourceCols, id, collectionID).Scan(
-		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet)
+		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSecuritySourceNotFound
 	}
@@ -190,4 +203,83 @@ func (d *DB) SetSecuritySourceCollection(id int64, collectionID, actorID, actorN
 		return nil, err
 	}
 	return &s, nil
+}
+
+// SetSecuritySourceEnabled is the operator control for scheduled pulls. It
+// never starts a pull by itself and is audited with the actor.
+func (d *DB) SetSecuritySourceEnabled(id int64, enabled bool, actorID, actorName string) (*SecuritySource, error) {
+	if id <= 0 || actorID == "" || actorName == "" {
+		return nil, errors.New("invalid source enable request")
+	}
+	tx, err := d.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var s SecuritySource
+	err = tx.QueryRow(`UPDATE sec_sources SET enabled=$2
+		WHERE id=$1 AND tenant_id='default' RETURNING `+securitySourceCols, id, enabled).Scan(
+		&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
+		&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrSecuritySourceNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	action := "source_disabled"
+	if enabled {
+		action = "source_enabled"
+	}
+	if err := auditSecuritySourceMutation(tx, s.ID, actorID, actorName, action); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// ListDueSecuritySources returns enabled sources whose last pull is older than
+// interval. Repeated failures back off to an hourly retry after five attempts.
+func (d *DB) ListDueSecuritySources(interval time.Duration, limit int) ([]SecuritySource, error) {
+	if interval < time.Minute {
+		interval = time.Minute
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	rows, err := d.Query(`SELECT `+securitySourceCols+` FROM sec_sources
+		WHERE tenant_id='default' AND enabled AND (last_pull_at IS NULL OR last_pull_at <= now() -
+			CASE WHEN consecutive_failures >= 5 THEN interval '1 hour'
+			     ELSE make_interval(secs => $1) END)
+		ORDER BY COALESCE(last_pull_at, 'epoch'::timestamptz), id LIMIT $2`,
+		int(interval.Seconds()), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SecuritySource{}
+	for rows.Next() {
+		var s SecuritySource
+		if err := rows.Scan(&s.ID, &s.Name, &s.SourceType, &s.SourceURI, &s.CollectionID, &s.Enabled, &s.AuthTokenSet,
+			&s.Cursor, &s.LastPullAt, &s.LastStatus, &s.LastError, &s.ConsecutiveFailures); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// RecordSecuritySourcePull stores the cursor and outcome of one pull attempt.
+// Error text is bounded and the credential is never included by callers.
+func (d *DB) RecordSecuritySourcePull(id int64, cursor, status, errMsg string) error {
+	if id <= 0 || len(cursor) > 2048 || len(errMsg) > 256 ||
+		(status != "success" && status != "unchanged" && status != "failed") {
+		return errors.New("invalid pull record")
+	}
+	_, err := d.Exec(`UPDATE sec_sources SET cursor=$2,last_pull_at=now(),last_status=$3,last_error=$4,
+		consecutive_failures=CASE WHEN $3='failed' THEN consecutive_failures+1 ELSE 0 END
+		WHERE id=$1 AND tenant_id='default'`, id, cursor, status, errMsg)
+	return err
 }

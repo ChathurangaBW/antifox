@@ -64,6 +64,8 @@ type Manager struct {
 	enrich      *enrich.Engine         // engine-side asset auto-completion (DNS/HTTP)
 	interceptor *intercept.Interceptor // user-configured tool-call interception rules
 	secretBox   *secretbox.Box         // per-instance key; never stored in PostgreSQL
+	feedPullMu  sync.Mutex             // serializes manual and scheduled feed pulls
+	feedStop    chan struct{}          // closes when the optional scheduler stops
 
 	mu        sync.RWMutex
 	tasks     map[string]*Task
@@ -181,6 +183,9 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// Make the seeded filesystem MCP portable: migrate the broken /tmp/antifox-fs
 	// default to a persistent <dataDir>/fs-sandbox and ensure the dir exists.
 	m.ensureFilesystemMCPSandbox()
+	if interval := feedSchedulerInterval(); interval > 0 {
+		m.startFeedScheduler(interval)
+	}
 	return m, nil
 }
 
@@ -595,6 +600,10 @@ func (m *Manager) ProxyCACert() string {
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.feedStop != nil {
+		close(m.feedStop)
+		m.feedStop = nil
+	}
 	if m.traffic != nil {
 		m.traffic.Close()
 	}

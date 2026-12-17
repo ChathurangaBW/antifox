@@ -14,7 +14,7 @@ and documentation are reviewed rather than blindly imported.
 | # | Capability | AntiFox integration | Status |
 |---|---|---|---|
 | 1 | Governed threat-intelligence hub | `db/schema.sql`, new intelligence store and server API | Not started |
-| 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | Not started |
+| 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | **In progress:** enabled sources are pulled by an opt-in ticker (`ANTIFOX_FEED_SCHEDULER_INTERVAL`) or a manual due pass. Per-source cursor, last status/error, failure backoff and audited enable/disable exist. HTTP unchanged-subject and TAXII `added_after` cursors are supported; no per-source interval or MISP cursor semantics. |
 | 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | **In progress:** manual TAXII 2.1 collection discovery, origin-bounded paginated object fetch and collection selection; MISP `Attribute` parsing. MISP sync, TAXII cursors and client certificates are not implemented. |
 | 4 | Indicator tags affect verdicts | Intelligence store and `guard/` | Not started |
 | 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. The optional disabled-only feed registry stores HTTP/TAXII/MISP tokens with the same key; source-list responses expose only `auth_token_set` and `auth_token_unreadable`. A disposable-PostgreSQL Playwright E2E proves wrong-key warnings, recovery and failed-agent-preflight retry through the actual settings UI. No active feed puller, schedule, complete reference source model or live rollout qualification exists. |
@@ -287,3 +287,7 @@ and documentation are reviewed rather than blindly imported.
   closed with 503. The matching private key must stay outside AntiFox. A
   recorded bundle is review metadata only; deploying a policy still requires a
   separate reviewed release path that is not implemented here.
+- Feed scheduling is opt-in: set `ANTIFOX_FEED_SCHEDULER_INTERVAL` (for example
+  `5m`; minimum `30s`) to start the bounded puller, and enable individual
+  sources in the UI. Without it, use the manual due pass. Pulled indicators stay
+  quarantined and never activate a detection.

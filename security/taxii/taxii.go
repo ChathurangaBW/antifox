@@ -74,6 +74,18 @@ func ObjectsURL(apiRoot, collectionID string) (string, error) {
 	return base + url.PathEscape(collectionID) + "/objects/", nil
 }
 
+// ObjectsURLSince adds a validated added_after cursor.
+func ObjectsURLSince(apiRoot, collectionID, addedAfter string) (string, error) {
+	base, err := ObjectsURL(apiRoot, collectionID)
+	if err != nil || addedAfter == "" {
+		return base, err
+	}
+	if _, err := time.Parse(time.RFC3339, addedAfter); err != nil {
+		return "", errors.New("invalid TAXII added_after cursor")
+	}
+	return base + "?added_after=" + url.QueryEscape(addedAfter), nil
+}
+
 // Discover lists collections under an API root.
 func Discover(ctx context.Context, client *http.Client, apiRoot, token string) ([]Collection, error) {
 	target, err := collectionsURL(apiRoot)
@@ -106,7 +118,12 @@ func Discover(ctx context.Context, client *http.Client, apiRoot, token string) (
 // FetchObjects reads a collection with bounded pagination. Pages must stay on
 // the API root's origin.
 func FetchObjects(ctx context.Context, client *http.Client, apiRoot, collectionID, token string) ([]byte, error) {
-	target, err := ObjectsURL(apiRoot, collectionID)
+	return FetchObjectsSince(ctx, client, apiRoot, collectionID, token, "")
+}
+
+// FetchObjectsSince is FetchObjects with an added_after cursor.
+func FetchObjectsSince(ctx context.Context, client *http.Client, apiRoot, collectionID, token, addedAfter string) ([]byte, error) {
+	target, err := ObjectsURLSince(apiRoot, collectionID, addedAfter)
 	if err != nil {
 		return nil, err
 	}

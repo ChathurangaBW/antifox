@@ -126,6 +126,10 @@ export const api = {
     post<{ collections: TaxiiCollection[] }>(`/v1/security/intel/sources/${id}/discover`).then((r) => arr(r.collections)),
   securitySetSourceCollection: (id: number, collectionId: string) =>
     put<SecuritySource>(`/v1/security/intel/sources/${id}/collection`, { collection_id: collectionId }),
+  securitySetSourceEnabled: (id: number, enabled: boolean) =>
+    put<SecuritySource>(`/v1/security/intel/sources/${id}/enabled`, { enabled }),
+  securityRunFeedPass: () =>
+    post<{ pulled: number; failed: number }>("/v1/security/intel/scheduler/run"),
   securityReplaceSourceCredential: (id: number, authToken: string) =>
     put<SecuritySource>(`/v1/security/intel/sources/${id}/credential`, { auth_token: authToken }),
   securityPullSource: (id: number) =>

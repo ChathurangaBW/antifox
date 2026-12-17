@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"antifox/db"
-	"antifox/security/intel"
-	"antifox/security/taxii"
 )
 
 func (s *Server) securityListIntelDecisions(w http.ResponseWriter, r *http.Request) {
@@ -111,43 +109,29 @@ func (s *Server) securityPullSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "security sources unavailable")
 		return
 	}
-	token, err := s.m.SourceAuthToken(id)
-	if err != nil {
+	dec, err := s.m.pullSecuritySource(r.Context(), source, actor.User.ID, actor.User.Username, false)
+	switch {
+	case errors.Is(err, errFeedCollection):
+		writeErr(w, http.StatusBadRequest, "TAXII collection not selected")
+		return
+	case errors.Is(err, errFeedCredential):
 		writeErr(w, http.StatusServiceUnavailable, "source credential unavailable")
 		return
-	}
-	var subject string
-	var body []byte
-	if source.SourceType == "taxii" {
-		if source.CollectionID == "" {
-			writeErr(w, http.StatusBadRequest, "TAXII collection not selected")
-			return
-		}
-		body, err = taxii.FetchObjects(r.Context(), taxii.Client(), source.SourceURI, source.CollectionID, token)
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, "TAXII intake failed")
-			return
-		}
-		subject = intakeSubject(body)
-	} else {
-		subject, body, err = pullFeed(r.Context(), source.SourceURI, token)
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, "feed intake failed")
-			return
-		}
-	}
-	parsed, err := intel.Parse(body)
-	if err != nil {
+	case errors.Is(err, errFeedIntake):
+		writeErr(w, http.StatusBadGateway, "feed intake failed")
+		return
+	case errors.Is(err, errFeedParse):
 		writeErr(w, http.StatusUnprocessableEntity, "feed could not be parsed")
 		return
-	}
-	indicators := make([]db.IntelIndicator, 0, len(parsed))
-	for _, ind := range parsed {
-		indicators = append(indicators, db.IntelIndicator{Kind: ind.Kind, Value: ind.Value})
-	}
-	dec, err := s.m.pg.ImportSecurityIntelIndicators(id, subject, actor.User.ID, actor.User.Username, indicators)
-	if err != nil {
+	case errors.Is(err, errIntelImport):
 		writeErr(w, http.StatusConflict, "intelligence import rejected")
+		return
+	case err != nil:
+		writeErr(w, http.StatusServiceUnavailable, "feed pull recording failed")
+		return
+	}
+	if dec == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "unchanged": true})
 		return
 	}
 	writeJSON(w, http.StatusCreated, dec)

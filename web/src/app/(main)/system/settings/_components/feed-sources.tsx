@@ -127,6 +127,35 @@ export function FeedSources() {
     }
   }
 
+  async function toggleSource(source: SecuritySource) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      await api.securitySetSourceEnabled(source.id, !source.enabled);
+      setSources(await api.securitySources());
+      toast.success(t("settings.feedSources.saved"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runDue() {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      const counts = await api.securityRunFeedPass();
+      setSources(await api.securitySources());
+      setDecisions(await api.securityIntelDecisions());
+      toast.success(t("settings.feedSources.ranDue", { pulled: counts.pulled, failed: counts.failed }));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function replaceToken(source: SecuritySource) {
     if (!canWrite || busy) return;
     setBusy(true);
@@ -176,6 +205,9 @@ export function FeedSources() {
             <Button type="button" disabled={busy || !name.trim() || !uri.trim() || (sourceType === "misp" && !token.trim())} onClick={() => void createSource()}>
               {t("settings.feedSources.add")}
             </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void runDue()}>
+              {t("settings.feedSources.runDue")}
+            </Button>
           </div>
         )}
         {sources.map((source) => (
@@ -185,8 +217,15 @@ export function FeedSources() {
             <p className="text-muted-foreground text-xs">
               {source.auth_token_unreadable ? t("settings.feedSources.tokenUnreadable") :
                 source.auth_token_set ? t("settings.feedSources.tokenSet") : t("settings.feedSources.tokenMissing")}
-              {" · "}{t("settings.feedSources.inactive")}
+              {" · "}{source.enabled ? t("settings.feedSources.enabled") : t("settings.feedSources.disabled")}
             </p>
+            {source.last_status && (
+              <p className="text-muted-foreground text-xs">
+                {t("settings.feedSources.lastStatus", { status: source.last_status })}
+                {source.consecutive_failures > 0 && ` · ${source.consecutive_failures}`}
+                {source.last_error && ` · ${source.last_error}`}
+              </p>
+            )}
             {source.auth_token_unreadable && (
               <p role="alert" className="text-xs text-amber-500">{t("settings.feedSources.recoveryHint")}</p>
             )}
@@ -219,6 +258,9 @@ export function FeedSources() {
                 </Button>
                 <Button type="button" variant="outline" disabled={busy || source.auth_token_unreadable} onClick={() => void pullSource(source)}>
                   {t("settings.feedSources.pull")}
+                </Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void toggleSource(source)}>
+                  {source.enabled ? t("settings.feedSources.disable") : t("settings.feedSources.enable")}
                 </Button>
               </div>
             )}
