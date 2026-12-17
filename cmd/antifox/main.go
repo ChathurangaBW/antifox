@@ -19,6 +19,7 @@ import (
 
 	"antifox/agent"
 	"antifox/config"
+	"antifox/engine/tool"
 	"antifox/selfupdate"
 	"antifox/server"
 )
@@ -47,6 +48,11 @@ func printBanner(addr string) {
 func main() { os.Exit(run()) }
 
 func run() int {
+	// Re-exec entry point for the Landlock isolation launcher: apply the
+	// filesystem boundary, then exec the requested command.
+	if len(os.Args) > 1 && os.Args[1] == "__landlock_child" {
+		return tool.RunLandlockChild(os.Args[2:])
+	}
 	// First of all: on Linux, re-exec without the secrets in the start environment,
 	// so /proc/<pid>/environ never shows them (see secrets_linux.go).
 	handoffSecrets()

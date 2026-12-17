@@ -20,9 +20,31 @@ var ErrProcessIsolationRequired = errors.New("child process requires a filesyste
 type ProcessIsolation struct {
 	workspace string
 	launcher  string
+	landlock  bool // re-exec this binary and apply Landlock before exec'ing the child
 }
 
 type processIsolationKey struct{}
+
+func resolveIsolationWorkspace(workspace string) (string, error) {
+	workspace, err := filepath.Abs(workspace)
+	if err != nil {
+		return "", err
+	}
+	workspace, err = filepath.EvalSymlinks(workspace)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(workspace)
+	if err != nil || !info.IsDir() || info.Mode().Perm()&0o077 != 0 || workspace == "/" || workspace == "/tmp" {
+		return "", errors.New("worker isolation requires a dedicated workspace directory")
+	}
+	for _, reserved := range []string{"/dev", "/proc", "/usr", "/lib", "/lib64", "/bin"} {
+		if pathWithin(reserved, workspace) || pathWithin(workspace, reserved) {
+			return "", errors.New("worker workspace overlaps the isolated runtime")
+		}
+	}
+	return workspace, nil
+}
 
 func NewProcessIsolation(workspace string) (*ProcessIsolation, error) {
 	if runtime.GOOS != "linux" {
@@ -31,24 +53,29 @@ func NewProcessIsolation(workspace string) (*ProcessIsolation, error) {
 	if _, err := os.Stat("/usr/bin/bwrap"); err != nil {
 		return nil, fmt.Errorf("worker isolation launcher unavailable: %w", err)
 	}
-	workspace, err := filepath.Abs(workspace)
+	workspace, err := resolveIsolationWorkspace(workspace)
 	if err != nil {
 		return nil, err
-	}
-	workspace, err = filepath.EvalSymlinks(workspace)
-	if err != nil {
-		return nil, err
-	}
-	info, err := os.Stat(workspace)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0o077 != 0 || workspace == "/" || workspace == "/tmp" {
-		return nil, errors.New("worker isolation requires a dedicated workspace directory")
-	}
-	for _, reserved := range []string{"/dev", "/proc", "/usr", "/lib", "/lib64", "/bin"} {
-		if pathWithin(reserved, workspace) || pathWithin(workspace, reserved) {
-			return nil, errors.New("worker workspace overlaps the isolated runtime")
-		}
 	}
 	return &ProcessIsolation{workspace: workspace, launcher: "/usr/bin/bwrap"}, nil
+}
+
+// NewLandlockProcessIsolation returns a boundary that re-execs this binary and
+// applies a Landlock ruleset before exec'ing the child. It needs no CAP_SYS_ADMIN
+// and no mount namespace, so it also works inside a rootless container whose
+// procfs is a locked mount.
+func NewLandlockProcessIsolation(workspace string) (*ProcessIsolation, error) {
+	if runtime.GOOS != "linux" {
+		return nil, errors.New("worker process isolation is only supported on Linux")
+	}
+	if !LandlockAvailable() {
+		return nil, errors.New("worker isolation launcher unavailable: landlock is not supported by this kernel")
+	}
+	workspace, err := resolveIsolationWorkspace(workspace)
+	if err != nil {
+		return nil, err
+	}
+	return &ProcessIsolation{workspace: workspace, landlock: true}, nil
 }
 
 func WithProcessIsolation(ctx context.Context, isolation *ProcessIsolation) context.Context {
@@ -74,7 +101,7 @@ func (isolation *ProcessIsolation) Workspace() string {
 // ValidateWorkspace checks that a worker is configured for this boundary's
 // exact workspace, not the application data directory or another engagement.
 func (isolation *ProcessIsolation) ValidateWorkspace(workspace string) error {
-	if isolation == nil || isolation.workspace == "" || isolation.launcher == "" {
+	if isolation == nil || isolation.workspace == "" || (isolation.launcher == "" && !isolation.landlock) {
 		return errors.New("worker process isolation is required but not initialized")
 	}
 	resolved, err := filepath.Abs(workspace)
@@ -84,6 +111,12 @@ func (isolation *ProcessIsolation) ValidateWorkspace(workspace string) error {
 	resolved, err = filepath.EvalSymlinks(resolved)
 	if err != nil || resolved != isolation.workspace {
 		return errors.New("worker workspace does not match its process isolation boundary")
+	}
+	if isolation.landlock {
+		if !LandlockAvailable() {
+			return errors.New("worker isolation launcher unavailable: landlock is not supported by this kernel")
+		}
+		return nil
 	}
 	if _, err := os.Stat(isolation.launcher); err != nil {
 		return fmt.Errorf("worker isolation launcher unavailable: %w", err)
@@ -103,7 +136,7 @@ func (isolation *ProcessIsolation) PrepareProcess(cmd *exec.Cmd, parameters ...s
 	if isolation == nil {
 		return ErrProcessIsolationRequired
 	}
-	if isolation.launcher == "" || isolation.workspace == "" {
+	if (isolation.launcher == "" && !isolation.landlock) || isolation.workspace == "" {
 		return errors.New("worker isolation was not initialized")
 	}
 	if cmd.Err != nil {
@@ -129,6 +162,21 @@ func (isolation *ProcessIsolation) PrepareProcess(cmd *exec.Cmd, parameters ...s
 				return errors.New("worker isolation cannot reach the configured recorder/proxy; command was not started")
 			}
 		}
+	}
+	if isolation.landlock {
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		tmp := filepath.Join(isolation.workspace, "tmp")
+		if err := os.MkdirAll(tmp, 0o700); err != nil {
+			return err
+		}
+		cmd.Path = self
+		cmd.Args = append([]string{self, "__landlock_child", isolation.workspace, "--", executable}, cmd.Args[1:]...)
+		cmd.Dir = isolation.workspace
+		cmd.Env = append([]string{"PATH=/usr/bin:/bin", "HOME=" + isolation.workspace, "TMPDIR=" + tmp}, parameters...)
+		return nil
 	}
 	args := []string{isolation.launcher, "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session",
 		"--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib"}
