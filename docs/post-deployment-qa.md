@@ -357,6 +357,11 @@ signing keys.
   `vcs.revision=0e9df5cce5b3345af298e8bbe0fec6289707fece`,
   `vcs.modified=false`, SHA-256
   `9761279e192087d4ae8dcfd039382efa4149f4f41684e7859095d35abee1432f`.
+  This locally deployed binary reports version `dev` (no release-version
+  `-ldflags` were set), so the one-click self-update path intentionally remains
+  unavailable; the signed-artifact fixtures prove verification logic, **not**
+  that this binary has been published as a signed release artifact. Publishing
+  a versioned/signed distribution is a separate release-authority step.
 - Pre-deploy backup:
   `~/.antifox-release-backups/live-pre-0e9df5c-20261217T215550Z` (six
   `pg_dump -Fc` archives, six state archives, previous binary and verified
