@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strconv"
 	"syscall"
+
+	"antifox/security/processenv"
 )
 
 // createNewProcessGroup isolates the child from our console so it survives the
@@ -22,5 +24,7 @@ func setDetached(cmd *exec.Cmd) {
 
 // treeKill terminates the process and its descendants via taskkill.
 func treeKill(p *os.Process) {
-	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(p.Pid)).Run()
+	cmd := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(p.Pid))
+	cmd.Env = processenv.Inherited(os.Environ())
+	_ = cmd.Run()
 }

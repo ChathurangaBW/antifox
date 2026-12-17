@@ -212,6 +212,7 @@ def main():
     mode.add_argument("--antifox-recorder", action="store_true", help="run the recorder in an offline fixture network")
     mode.add_argument("--antifox-startup", action="store_true", help="run normal worker startup with an inert provider")
     mode.add_argument("--antifox-worker-recorder", action="store_true", help="run the inert worker and recorder together")
+    parser.add_argument("--race", action="store_true", help="compile the opt-in AntiFox fixture with Go's race detector")
     args = parser.parse_args()
     bubblewrap = shutil.which("bwrap")
     require(bubblewrap, "bubblewrap is required")
@@ -223,8 +224,9 @@ def main():
         if args.antifox or args.antifox_launch or args.antifox_native or recorder_fixture or args.antifox_startup:
             repository = Path(__file__).resolve().parents[2]
             subprocess.run(
-                ["go", "test", "-tags", "workerisolationfixture", "-c", "-o", str(test_binary), "./server"],
-                cwd=repository, env={**os.environ, "CGO_ENABLED": "0", "GOPROXY": "off"},
+                ["go", "test", *(["-race"] if args.race else []),
+                 "-tags", "workerisolationfixture", "-c", "-o", str(test_binary), "./server"],
+                cwd=repository, env={**os.environ, "CGO_ENABLED": "1" if args.race else "0", "GOPROXY": "off"},
                 check=True, timeout=120,
             )
         secret = root / "app-secret"

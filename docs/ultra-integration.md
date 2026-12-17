@@ -24,7 +24,7 @@ and documentation are reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
-| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python and stdio MCP environments; explicit tool/MCP settings remain available. Other subprocess launch paths and filesystem access to controller secrets have not been isolated or verified, so this point is not complete. |
+| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, report/extract, update-smoke, ripgrep/npm and now all version/installation child paths; Windows `taskkill` and browser-fixture children are filtered too. Inert `-race` installer probes and a two-engagement native worker boundary fixture with `-race` passed. Installer processes remain unsandboxed with controller filesystem privileges; no claim of complete filesystem isolation or all-platform parity. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
@@ -97,8 +97,16 @@ and documentation are reviewed rather than blindly imported.
   environment. The ripgrep search child and both npm resolution/install
   children also filter inherited secrets. Child-process `-race` tests verify
   their actual environment with synthetic secrets and retained region/smoke
-  flags. **Other launch paths (including tool installation and Windows taskkill)
-  remain to be audited and tested; filesystem isolation remains unverified.**
+  flags. Installation probes, post-install shell, git, pip and apt now use a
+  shared filtered child environment; `TestInstallerChildFiltersControllerCredentials`
+  exercises the actual version-probe path plus inert helper subprocesses with
+  `-race`, without installing or fetching any packages. The Windows `taskkill`
+  child is filtered and cross-compiles, but has no Windows runtime test. Existing
+  opt-in `check-worker-isolation.py --antifox-native --race` verifies that
+  Bash, PTY, Python and stdio MCP children inside a Linux namespace cannot
+  read the controller's or a peer's synthetic files, including symlink and
+  `/proc` paths, in two separate engagements. **Installation subprocesses are
+  not filesystem-sandboxed; this is not item 12 parity.**
   Explicit per-process configuration is still required for any
   integration relying on controller-only `ANTIFOX_*` variables.
 - `go test ./... -count=1 -timeout 5m` passes using a disposable PostgreSQL
@@ -134,11 +142,12 @@ and documentation are reviewed rather than blindly imported.
   keeps that provider's password input visible even while search is disabled,
   explains restoring the matching key or entering a replacement, and requires
   a subsequent explicit re-enable. A disposable-DB handler test covers status,
-  replacement, and re-enable; frontend typecheck and i18n-key checks do not
-  substitute for a browser-driven recovery test.
+  replacement, and re-enable; the opt-in disposable browser test described
+  below now exercises those controls through the current static export.
 - The harmless tool-version probe also filters inherited controller secrets;
   `TestToolVersionProbeDoesNotInheritControllerCredentials` checks its real
-  child process with `-race`. This does not qualify installation subprocesses.
+  child process with `-race`. The separate installer fixture above now checks
+  filtered environments, not installer filesystem isolation.
 
 ### Feed credential groundwork (not an active intelligence hub)
 

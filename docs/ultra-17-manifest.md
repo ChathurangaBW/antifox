@@ -27,7 +27,7 @@ bulk-merge.
 | 9 | Runtime risk guard | `guard/guard.go`, `guard/risk.go` | No runtime guard |
 | 10 | Target-artifact execution approval | `security/policy/assess.go`, `guard/` | No artifact approval transition |
 | 11 | Optional task namespace sandbox | `security/sandbox/` | No qualified task namespace sandbox |
-| 12 | Credential isolation | `security/policy/env.go`, `security/sandbox/` | Partial inherited-env filtering; filesystem/remaining launches unqualified |
+| 12 | Credential isolation | `security/policy/env.go`, `security/sandbox/` | Child launch inventory filtered; native worker FS fixture passed `-race`; unsandboxed installers still not isolated |
 | 16 | Emergency stop/session revocation | `guard/emergency_test.go`, `server/security_runtime.go` | No six-node stop/revocation |
 | 19 | Seven roles and two-person approval | `db/security_evolution.go`, `server/security_evolution.go` | Revisioned proposal/plan subject handlers and 2-approver API test; release/run activation unimplemented |
 | 20 | Auditable security decisions | `security/audit/`, `server/security_audit.go` | Votes, revision and handoff records audited; imports/verdicts/rollback missing |

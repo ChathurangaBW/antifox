@@ -1437,6 +1437,15 @@ func formatShellHint(row *db.Tool) string {
 	return fmt.Sprintf("- %s [not installed — call ensure_kali_tool(tool=%q, action=\"install\")]: %s", row.Key, row.Key, row.Description)
 }
 
+// installerCommand is shared by version checks and every installer subprocess.
+// These commands run with the controller's OS privileges; filtering inherited
+// variables limits credential disclosure but does NOT isolate its filesystem.
+func installerCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = processenv.Inherited(os.Environ())
+	return cmd
+}
+
 // CheckKaliToolStatus inspects whether a catalog tool is installed and optionally
 // probes its version string.
 func CheckKaliToolStatus(ctx context.Context, sp KaliToolSpec, probeVersion bool) KaliToolStatus {
@@ -1458,8 +1467,7 @@ func CheckKaliToolStatus(ctx context.Context, sp KaliToolSpec, probeVersion bool
 	if probeVersion && len(sp.VersionArgs) > 0 {
 		vctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(vctx, p, sp.VersionArgs...)
-		cmd.Env = processenv.Inherited(os.Environ())
+		cmd := installerCommand(vctx, p, sp.VersionArgs...)
 		out, _ := cmd.CombinedOutput()
 		line := strings.TrimSpace(string(out))
 		if idx := strings.IndexByte(line, '\n'); idx >= 0 {
@@ -1543,7 +1551,7 @@ func InstallOrUpdateKaliTool(ctx context.Context, dataDir, name, action string) 
 	// Run post-install hook (e.g. `nuclei -ut -silent` for latest nuclei-templates).
 	if strings.TrimSpace(sp.PostInstallCmd) != "" {
 		pctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-		_ = exec.CommandContext(pctx, "sh", "-c", sp.PostInstallCmd).Run()
+		_ = installerCommand(pctx, "sh", "-c", sp.PostInstallCmd).Run()
 		cancel()
 	}
 
@@ -1788,13 +1796,13 @@ func installFromGitRepo(ctx context.Context, sp KaliToolSpec, toolsDir, binDir s
 	defer cancel()
 
 	if _, err := os.Stat(filepath.Join(repoDir, ".git")); err == nil {
-		cmd := exec.CommandContext(gctx, "git", "-C", repoDir, "pull", "--ff-only")
+		cmd := installerCommand(gctx, "git", "-C", repoDir, "pull", "--ff-only")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("git pull %s: %v (%s)", sp.GitHubRepo, err, strings.TrimSpace(string(out)))
 		}
 	} else {
 		_ = os.RemoveAll(repoDir)
-		cmd := exec.CommandContext(gctx, "git", "clone", "--depth", "1", repoURL, repoDir)
+		cmd := installerCommand(gctx, "git", "clone", "--depth", "1", repoURL, repoDir)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("git clone %s: %v (%s)", sp.GitHubRepo, err, strings.TrimSpace(string(out)))
 		}
@@ -1805,8 +1813,8 @@ func installFromGitRepo(ctx context.Context, sp KaliToolSpec, toolsDir, binDir s
 	if sp.GitInterpreter == "python3" {
 		if _, err := os.Stat(reqFile); err == nil {
 			if py := detectPython(); py != "" {
-				_ = exec.CommandContext(gctx, py, "-m", "pip", "install", "--quiet", "--user", "-r", reqFile).Run()
-				_ = exec.CommandContext(gctx, py, "-m", "pip", "install", "--quiet", "--break-system-packages", "-r", reqFile).Run()
+				_ = installerCommand(gctx, py, "-m", "pip", "install", "--quiet", "--user", "-r", reqFile).Run()
+				_ = installerCommand(gctx, py, "-m", "pip", "install", "--quiet", "--break-system-packages", "-r", reqFile).Run()
 			}
 		}
 	}
@@ -1839,7 +1847,7 @@ func installViaPip(ctx context.Context, pkg, binary, binDir string) error {
 	var lastOut []byte
 	var lastErr error
 	for _, args := range attempts {
-		out, err := exec.CommandContext(pctx, py, args...).CombinedOutput()
+		out, err := installerCommand(pctx, py, args...).CombinedOutput()
 		if err == nil {
 			lastErr = nil
 			break
@@ -1874,7 +1882,7 @@ func installViaApt(ctx context.Context, pkg string) error {
 			return fmt.Errorf("apt-get requires root privileges (euid=%d)", os.Geteuid())
 		}
 	}
-	out, err := exec.CommandContext(actx, "sh", "-c", shCmd).CombinedOutput()
+	out, err := installerCommand(actx, "sh", "-c", shCmd).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("apt-get install %s: %v (%s)", pkg, err, strings.TrimSpace(string(out)))
 	}

@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"antifox/db"
+	"antifox/security/processenv"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -185,7 +186,7 @@ await p.screenshot({path:process.env.FIXTURE_SCREENSHOT,fullPage:true});console.
 			t.Fatal(err)
 		}
 		cmd := exec.Command("node", file)
-		cmd.Env = append(os.Environ(), "FIXTURE_URL="+server.URL, "FIXTURE_PASSWORD="+password)
+		cmd.Env = append(processenv.Inherited(os.Environ()), "FIXTURE_URL="+server.URL, "FIXTURE_PASSWORD="+password)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("actual UI login: %v: %s", err, out)
@@ -222,7 +223,7 @@ results.push({path,status:response.status}); } return results;
 			t.Fatal(err)
 		}
 		cmd := exec.Command("node", file)
-		cmd.Env = append(os.Environ(), "FIXTURE_URL="+server.URL, "FIXTURE_TOKEN="+token, "FIXTURE_PHASE="+phase)
+		cmd.Env = append(processenv.Inherited(os.Environ()), "FIXTURE_URL="+server.URL, "FIXTURE_TOKEN="+token, "FIXTURE_PHASE="+phase)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%s: %v: %s", phase, err, out)
