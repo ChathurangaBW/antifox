@@ -2061,6 +2061,22 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	searchUpdate := req.WebSearchEnabled != nil || req.WebSearchBackend != nil || req.BraveKey != nil || req.TavilyKey != nil || req.SearxngURL != nil || req.WebSearchProxy != nil
+	securityUpdate := req.OutboundAllowlistEnabled != nil || req.OutboundAllowlist != nil ||
+		req.ReadOnlyFirstContact != nil || req.RuntimeRiskThreshold != nil ||
+		req.RequireArtifactApproval != nil || req.TaskNamespaceSandbox != nil
+	if req.RuntimeRiskThreshold != nil &&
+		(*req.RuntimeRiskThreshold < 0 || *req.RuntimeRiskThreshold > 100) {
+		writeErr(w, 400, "runtime risk threshold must be between 0 and 100")
+		return
+	}
+	var actor *db.RBACAccess
+	if securityUpdate {
+		actor = CurrentAccess(r)
+		if actor == nil || strings.TrimSpace(actor.User.ID) == "" || strings.TrimSpace(actor.User.Username) == "" {
+			writeErr(w, 403, "verified operator required")
+			return
+		}
+	}
 	if searchUpdate && s.m.searchSettingsUnreadable {
 		writeErr(w, 503, "Web Search settings unavailable")
 		return
@@ -2112,15 +2128,15 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	securityValues := map[string]string{}
+	egressChanged := false
 	if req.OutboundAllowlistEnabled != nil {
 		value := "false"
 		if *req.OutboundAllowlistEnabled {
 			value = "true"
 		}
-		if err := s.m.pg.SetSetting(settingEgressEnabled, value); err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
+		securityValues[settingEgressEnabled] = value
+		egressChanged = true
 	}
 	if req.OutboundAllowlist != nil {
 		raw, err := json.Marshal(*req.OutboundAllowlist)
@@ -2128,41 +2144,30 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		if err := s.m.pg.SetSetting(settingEgressAllowlist, string(raw)); err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
-	}
-	if req.OutboundAllowlistEnabled != nil || req.OutboundAllowlist != nil {
-		if err := s.m.ReloadEgressPolicy(); err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
+		securityValues[settingEgressAllowlist] = string(raw)
+		egressChanged = true
 	}
 	if req.ReadOnlyFirstContact != nil {
-		if err := s.m.pg.SetBool(settingFirstContact, *req.ReadOnlyFirstContact); err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
+		securityValues[settingFirstContact] = strconv.FormatBool(*req.ReadOnlyFirstContact)
 	}
 	if req.RuntimeRiskThreshold != nil {
-		if *req.RuntimeRiskThreshold < 0 || *req.RuntimeRiskThreshold > 100 {
-			writeErr(w, 400, "runtime risk threshold must be between 0 and 100")
-			return
-		}
-		if err := s.m.pg.SetSetting(settingRiskThreshold, strconv.Itoa(*req.RuntimeRiskThreshold)); err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
+		securityValues[settingRiskThreshold] = strconv.Itoa(*req.RuntimeRiskThreshold)
 	}
 	if req.RequireArtifactApproval != nil {
-		if err := s.m.pg.SetBool(settingArtifactApproval, *req.RequireArtifactApproval); err != nil {
+		securityValues[settingArtifactApproval] = strconv.FormatBool(*req.RequireArtifactApproval)
+	}
+	if req.TaskNamespaceSandbox != nil {
+		securityValues[settingTaskSandbox] = strconv.FormatBool(*req.TaskNamespaceSandbox)
+	}
+	if len(securityValues) > 0 {
+		if err := s.m.pg.SetSecuritySettingsAudited(securityValues, actor.User.ID,
+			actor.User.Username, clientIP(r)); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
 	}
-	if req.TaskNamespaceSandbox != nil {
-		if err := s.m.pg.SetBool(settingTaskSandbox, *req.TaskNamespaceSandbox); err != nil {
+	if egressChanged {
+		if err := s.m.ReloadEgressPolicy(); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
