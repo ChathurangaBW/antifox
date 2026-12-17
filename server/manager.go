@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"antifox/agent"
@@ -19,6 +20,7 @@ import (
 	"antifox/enrich"
 	"antifox/guard"
 	"antifox/intercept"
+	"antifox/security/egress"
 	"antifox/security/secretbox"
 	"antifox/traffic"
 )
@@ -60,12 +62,13 @@ type Manager struct {
 	dir         string
 	pg          *pgdb.DB
 	assets      *pgdb.AssetStore
-	traffic     *traffic.Traffic       // process-wide recording proxy (may be nil)
-	enrich      *enrich.Engine         // engine-side asset auto-completion (DNS/HTTP)
-	interceptor *intercept.Interceptor // user-configured tool-call interception rules
-	secretBox   *secretbox.Box         // per-instance key; never stored in PostgreSQL
-	feedPullMu  sync.Mutex             // serializes manual and scheduled feed pulls
-	feedStop    chan struct{}          // closes when the optional scheduler stops
+	traffic     *traffic.Traffic             // process-wide recording proxy (may be nil)
+	enrich      *enrich.Engine               // engine-side asset auto-completion (DNS/HTTP)
+	interceptor *intercept.Interceptor       // user-configured tool-call interception rules
+	secretBox   *secretbox.Box               // per-instance key; never stored in PostgreSQL
+	feedPullMu  sync.Mutex                   // serializes manual and scheduled feed pulls
+	feedStop    chan struct{}                // closes when the optional scheduler stops
+	egress      atomic.Pointer[egress.Rules] // outbound host allowlist snapshot
 
 	mu        sync.RWMutex
 	tasks     map[string]*Task
@@ -96,6 +99,8 @@ const (
 	settingWorkers          = "workers"
 	settingLLMPoolEnabled   = "llm_pool_enabled" // LLM Fragmentation(Rotation)Total switch, default switch
 	settingGlobalProxy      = "global_proxy"     // Global Export Agent(http/https/socks5):agent Target traffic. MITM Upper netting; empty=Straight Company
+	settingEgressEnabled    = "outbound_allowlist_enabled"
+	settingEgressAllowlist  = "outbound_allowlist"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// defaultWorkers is the concurrent work-agent count when the setting is unset.
@@ -122,6 +127,39 @@ func (m *Manager) SetWorkers(n int) error {
 		return fmt.Errorf("workers must be greater than 0")
 	}
 	return m.pg.SetSetting(settingWorkers, strconv.Itoa(n))
+}
+
+// EgressRules returns the current outbound allowlist snapshot.
+func (m *Manager) EgressRules() egress.Rules {
+	if rules := m.egress.Load(); rules != nil {
+		return *rules
+	}
+	return egress.Rules{}
+}
+
+// ReloadEgressPolicy refreshes the allowlist from settings. Unreadable stored
+// content fails closed: hosts stay denied while the list is enabled.
+func (m *Manager) ReloadEgressPolicy() error {
+	enabled := m.pg.GetBool(settingEgressEnabled, false)
+	var patterns []string
+	raw, ok, err := m.pg.GetSetting(settingEgressAllowlist)
+	if err != nil {
+		m.egress.Store(&egress.Rules{Enabled: enabled})
+		return err
+	}
+	if ok && strings.TrimSpace(raw) != "" {
+		if err := json.Unmarshal([]byte(raw), &patterns); err != nil {
+			m.egress.Store(&egress.Rules{Enabled: enabled})
+			return err
+		}
+	}
+	rules, err := egress.Parse(enabled, patterns)
+	if err != nil {
+		m.egress.Store(&egress.Rules{Enabled: enabled})
+		return err
+	}
+	m.egress.Store(&rules)
+	return nil
 }
 
 // Enrich returns the asset auto-completion engine (may be nil if init failed).
@@ -157,12 +195,18 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		return nil, fmt.Errorf("load credential key: %w", err)
 	}
 	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg), secretBox: box}
+	if err := m.ReloadEgressPolicy(); err != nil {
+		log.Printf("[egress] allowlist settings unreadable; denying while enabled: %v", err)
+	}
 	if proxyAddr != "" {
 		tr, err := traffic.Open(filepath.Join(dir, "traffic"), proxyAddr)
 		if err != nil {
 			log.Printf("[traffic] disabled: %v", err)
 		} else {
 			m.traffic = tr
+			tr.SetEgressPolicy(func(host string) (bool, string) {
+				return m.EgressRules().Allowed(host), ""
+			})
 			m.applyGlobalProxy() // Restoring durable global export agents(Do it. MITM Upstream)
 			go func() {
 				log.Printf("[traffic] recording proxy on %s (set HTTP_PROXY=%s + trust _ca CA)", proxyAddr, tr.ProxyAddr())

@@ -55,6 +55,19 @@ try {
   await page.locator('[data-testid="policy-bundle-row"]').filter({ hasText: policyID }).waitFor({ timeout: 15000 });
   await page.click('[data-testid="seal-timeline"]');
   await page.locator('[data-testid="timeline-segment"]').first().waitFor({ timeout: 15000 });
+  await page.locator('[data-testid="egress-allowlist"]').waitFor({ timeout: 15000 });
+  await page.fill('[data-testid="egress-patterns"]', "api.example.com");
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
+    page.click('[data-testid="save-egress"]'),
+  ]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('[data-testid="egress-allowlist"]').waitFor({ timeout: 30000 });
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="egress-patterns"]')?.value ?? "").includes("api.example.com"),
+    { timeout: 15000 });
+  check((await page.locator('[data-testid="egress-patterns"]').inputValue()).includes("api.example.com"),
+    "outbound allowlist did not persist");
 
   // --- Review page: evidence parser and rule intake ---
   await page.goto(`${base}/system/security-review`, { waitUntil: "domcontentloaded" });

@@ -83,6 +83,9 @@ type Traffic struct {
 	// reason; connections to them are tunneled transparently (fail-open) so the
 	// request still reaches the target — unrecorded — instead of being killed.
 	pass sync.Map // hostname(string) -> struct{}
+	// egressFn optionally decides whether a host may be contacted. nil allows all.
+	egressMu sync.RWMutex
+	egressFn func(host string) (bool, string)
 }
 
 // Open initializes the traffic tree, blob store and SQLite index under dir.
@@ -132,6 +135,18 @@ func Open(dir, addr string) (*Traffic, error) {
 	// egress proxy IS configured (SetUpstream), every captured request is forwarded
 	// through it instead — hiding the platform's source IP.
 	p.SetUpstreamProxy(func(*http.Request) (*url.URL, error) { return t.upstream.Load(), nil })
+	// Outbound allowlist enforcement runs on every proxied request, including
+	// CONNECT tunnels, before any target connection is opened.
+	p.SetAuthProxy(func(_ http.ResponseWriter, req *http.Request) (bool, error) {
+		host := req.URL.Hostname()
+		if host == "" {
+			host = hostOnly(req.Host)
+		}
+		if !t.egressAllowed(host) {
+			return false, fmt.Errorf("outbound host is not allowed: %s", host)
+		}
+		return true, nil
+	})
 	// Fail-open: MITM every host by default, EXCEPT ones a prior request proved we
 	// can't intercept without breaking (see maybePassthrough). Those are tunneled
 	// transparently so the request still reaches the target instead of being killed.
@@ -155,6 +170,25 @@ func hostOnly(hostport string) string {
 
 // ProxyAddr returns the address workers should set as HTTP(S)_PROXY.
 func (t *Traffic) ProxyAddr() string { return "http://127.0.0.1" + t.addr }
+
+// SetEgressPolicy installs the outbound host decision used by the proxy. A nil
+// function (the default) allows everything.
+func (t *Traffic) SetEgressPolicy(fn func(host string) (bool, string)) {
+	t.egressMu.Lock()
+	t.egressFn = fn
+	t.egressMu.Unlock()
+}
+
+func (t *Traffic) egressAllowed(host string) bool {
+	t.egressMu.RLock()
+	fn := t.egressFn
+	t.egressMu.RUnlock()
+	if fn == nil {
+		return true
+	}
+	allowed, _ := fn(host)
+	return allowed
+}
 
 // SetUpstream points every captured target request at a global egress proxy
 // (http/https/socks5), or restores direct dialing when raw is empty. Hot-swappable at

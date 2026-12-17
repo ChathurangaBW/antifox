@@ -468,6 +468,9 @@ export interface Settings {
   global_proxy?: string;
   python_interpreter?: string; // Customised Script Tool python Interpret path(Empty=Run-time detection)
   workers?: number; // Co-work. agent Number(Default3);Entry into force for subsequent missions
+  // Recording-proxy outbound allowlist. Enabling with an empty list denies all.
+  outbound_allowlist_enabled?: boolean;
+  outbound_allowlist?: string[];
 }
 
 export interface SecurityIntelDecision {

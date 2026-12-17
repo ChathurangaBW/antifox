@@ -1364,6 +1364,13 @@
       "empty": "尚無已封存區段。",
       "segment": "{{count}} 列稽核 · 由 {{by}} 封存 · {{at}}"
     },
+    "egress": {
+      "title": "對外允許清單",
+      "desc": "限制可透過錄製代理連線的主機。",
+      "enabled": "強制允許清單",
+      "hint": "每行一個主機：精確（api.example.com）、萬用字元（*.example.com）或 * 代表全部。啟用但清單為空時會拒絕所有主機。",
+      "saved": "已儲存對外允許清單"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

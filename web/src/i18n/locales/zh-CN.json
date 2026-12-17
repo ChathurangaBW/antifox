@@ -1364,6 +1364,13 @@
       "empty": "尚无已封存区段。",
       "segment": "{{count}} 行审计 · 由 {{by}} 封存 · {{at}}"
     },
+    "egress": {
+      "title": "出站允许列表",
+      "desc": "限制可通过录制代理连接的主机。",
+      "enabled": "强制执行允许列表",
+      "hint": "每行一个主机：精确（api.example.com）、通配符（*.example.com）或 * 表示全部。启用但列表为空时会拒绝所有主机。",
+      "saved": "已保存出站允许列表"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

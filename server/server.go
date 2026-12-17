@@ -27,6 +27,7 @@ import (
 	"antifox/intercept"
 	"antifox/llmpool"
 	"antifox/report"
+	"antifox/security/egress"
 	"antifox/traffic"
 )
 
@@ -1983,18 +1984,20 @@ func (s *Server) settingsPayload() map[string]any {
 	braveUnreadable, tavilyUnreadable := s.m.WebSearchCredentialStatus()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
 	return map[string]any{
-		"traffic_capture":       s.m.TrafficEnabled(),
-		"web_search_enabled":    on,
-		"web_search_backend":    backend,
-		"brave_key_set":         strings.TrimSpace(braveKey) != "",
-		"tavily_key_set":        strings.TrimSpace(tavilyKey) != "",
-		"brave_key_unreadable":  braveUnreadable,
-		"tavily_key_unreadable": tavilyUnreadable,
-		"web_search_proxy":      proxy,                       // Independent export agent(http/https/socks5),Empty=Straight Company
-		"searxng_url":           searxngURL,                  // SearXNG base URL when that backend is selected
-		"global_proxy":          s.m.GlobalProxy(),           // Global export agents:agent Target traffic goes through it.(Do it. MITM Upstream),Empty=Straight Company
-		"python_interpreter":    strings.TrimSpace(pyStored), // User/Automatically set values(Empty=Use run-time detection)
-		"workers":               s.m.Workers(),               // Co-work. agent Number(Default3);Entry into force for subsequent missions
+		"traffic_capture":            s.m.TrafficEnabled(),
+		"web_search_enabled":         on,
+		"web_search_backend":         backend,
+		"brave_key_set":              strings.TrimSpace(braveKey) != "",
+		"tavily_key_set":             strings.TrimSpace(tavilyKey) != "",
+		"brave_key_unreadable":       braveUnreadable,
+		"tavily_key_unreadable":      tavilyUnreadable,
+		"web_search_proxy":           proxy,                       // Independent export agent(http/https/socks5),Empty=Straight Company
+		"searxng_url":                searxngURL,                  // SearXNG base URL when that backend is selected
+		"global_proxy":               s.m.GlobalProxy(),           // Global export agents:agent Target traffic goes through it.(Do it. MITM Upstream),Empty=Straight Company
+		"python_interpreter":         strings.TrimSpace(pyStored), // User/Automatically set values(Empty=Use run-time detection)
+		"workers":                    s.m.Workers(),               // Co-work. agent Number(Default3);Entry into force for subsequent missions
+		"outbound_allowlist_enabled": s.m.EgressRules().Enabled,
+		"outbound_allowlist":         s.m.EgressRules().Patterns,
 	}
 }
 
@@ -2029,6 +2032,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		GlobalProxy      *string `json:"global_proxy"`       // Global Export Agent(http/https/socks5);null=Don't change.""=Clear(Straight Company)
 		PythonInterp     *string `json:"python_interpreter"` // Customised Script Tool python Interpret path
 		Workers          *int    `json:"workers"`            // Co-work. agent Number(>0);Entry into force for subsequent missions
+		// Outbound allowlist for the recording proxy. Enabling with an empty
+		// list denies every host (fail closed).
+		OutboundAllowlistEnabled *bool     `json:"outbound_allowlist_enabled"`
+		OutboundAllowlist        *[]string `json:"outbound_allowlist"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -2054,6 +2061,20 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if req.OutboundAllowlistEnabled != nil || req.OutboundAllowlist != nil {
+		enabled := s.m.EgressRules().Enabled
+		patterns := s.m.EgressRules().Patterns
+		if req.OutboundAllowlistEnabled != nil {
+			enabled = *req.OutboundAllowlistEnabled
+		}
+		if req.OutboundAllowlist != nil {
+			patterns = *req.OutboundAllowlist
+		}
+		if _, err := egress.Parse(enabled, patterns); err != nil {
+			writeErr(w, 400, "Invalid outbound allowlist:"+err.Error())
+			return
+		}
+	}
 	if req.Workers != nil {
 		if err := s.m.SetWorkers(*req.Workers); err != nil {
 			writeErr(w, 400, err.Error())
@@ -2068,6 +2089,33 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.PythonInterp != nil {
 		if err := s.m.pg.SetSetting(settingPythonInterp, strings.TrimSpace(*req.PythonInterp)); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.OutboundAllowlistEnabled != nil {
+		value := "false"
+		if *req.OutboundAllowlistEnabled {
+			value = "true"
+		}
+		if err := s.m.pg.SetSetting(settingEgressEnabled, value); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.OutboundAllowlist != nil {
+		raw, err := json.Marshal(*req.OutboundAllowlist)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := s.m.pg.SetSetting(settingEgressAllowlist, string(raw)); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.OutboundAllowlistEnabled != nil || req.OutboundAllowlist != nil {
+		if err := s.m.ReloadEgressPolicy(); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

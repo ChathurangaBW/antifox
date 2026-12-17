@@ -45,6 +45,9 @@ export default function SystemSettingsPage() {
   const [globalProxy, setGlobalProxy] = React.useState("");
   const [savingGlobalProxy, setSavingGlobalProxy] = React.useState(false);
   const [testingGlobalProxy, setTestingGlobalProxy] = React.useState(false);
+  const [egressEnabled, setEgressEnabled] = React.useState(false);
+  const [egressPatterns, setEgressPatterns] = React.useState("");
+  const [savingEgress, setSavingEgress] = React.useState(false);
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
@@ -59,6 +62,8 @@ export default function SystemSettingsPage() {
     setGlobalProxy(s.global_proxy || "");
     setPyInterp(s.python_interpreter || "");
     setWorkers(String(s.workers ?? 3));
+    setEgressEnabled(!!s.outbound_allowlist_enabled);
+    setEgressPatterns((s.outbound_allowlist ?? []).join("\n"));
   }, []);
 
   const saveGlobalProxy = () => {
@@ -71,6 +76,21 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => toast.error((e as Error).message))
       .finally(() => setSavingGlobalProxy(false));
+  };
+
+  const saveEgress = () => {
+    setSavingEgress(true);
+    api
+      .setSettings({
+        outbound_allowlist_enabled: egressEnabled,
+        outbound_allowlist: egressPatterns.split("\n").map((v) => v.trim()).filter(Boolean),
+      })
+      .then((s) => {
+        apply(s);
+        toast.success(t("settings.egress.saved"));
+      })
+      .catch((e) => toast.error((e as Error).message))
+      .finally(() => setSavingEgress(false));
   };
 
   const testGlobalProxy = () => {
@@ -241,6 +261,25 @@ export default function SystemSettingsPage() {
       <FeedSources />
       <PolicyBundles />
       <SecurityTimeline />
+      <Card className="max-w-2xl lg:max-w-none" data-testid="egress-allowlist">
+        <CardHeader>
+          <CardTitle className="text-base">{t("settings.egress.title")}</CardTitle>
+          <CardDescription>{t("settings.egress.desc")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <Switch id="egress-enabled" checked={egressEnabled} onCheckedChange={setEgressEnabled} />
+            <Label htmlFor="egress-enabled" className="cursor-pointer">{t("settings.egress.enabled")}</Label>
+          </div>
+          <textarea id="egress-patterns" data-testid="egress-patterns"
+            className="min-h-20 rounded-md border bg-background p-2 font-mono text-xs"
+            value={egressPatterns} onChange={(e) => setEgressPatterns(e.target.value)} />
+          <p className="text-muted-foreground text-xs">{t("settings.egress.hint")}</p>
+          <Button type="button" data-testid="save-egress" disabled={savingEgress} onClick={saveEgress}>
+            {savingEgress ? t("common.saving") : t("common.save")}
+          </Button>
+        </CardContent>
+      </Card>
 
       <Card className="max-w-2xl lg:max-w-none">
         <CardHeader>

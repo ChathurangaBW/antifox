@@ -1364,6 +1364,13 @@
       "empty": "No sealed segments yet.",
       "segment": "{{count}} audit rows · sealed by {{by}} · {{at}}"
     },
+    "egress": {
+      "title": "Outbound allowlist",
+      "desc": "Restrict hosts reachable through the recording proxy.",
+      "enabled": "Enforce allowlist",
+      "hint": "One host per line: exact (api.example.com), wildcard (*.example.com), or * for all. Empty while enforced denies every host.",
+      "saved": "Outbound allowlist saved"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",
