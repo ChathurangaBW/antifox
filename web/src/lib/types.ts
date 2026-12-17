@@ -615,8 +615,7 @@ export interface SecurityValidationRun {
   created_at: string;
 }
 
-export interface ConnectorRecord {
-  timestamp?: string;
+export interface ConnectorRecord {  timestamp?: string;
   host?: string;
   severity?: string;
   message: string;
@@ -626,6 +625,14 @@ export interface ConnectorRecord {
 export interface ConnectorResult {
   format: "csv" | "jsonl" | "syslog";
   records: ConnectorRecord[];
+}
+
+export interface AssetDomainCoverage {
+  asset_id: number;
+  domain: string;
+  status: "uncovered" | "in_progress" | "covered";
+  updated_by: string;
+  updated_at: string;
 }
 
 export interface ParsedRule {

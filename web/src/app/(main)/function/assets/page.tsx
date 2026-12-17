@@ -13,6 +13,7 @@ import {
   ChevronRightIcon,
   RefreshCwIcon,
   Trash2Icon,
+  ShieldCheckIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -65,7 +66,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { taskLabel } from "@/lib/task-label";
-import type { Asset, Company, Task } from "@/lib/types";
+import type { Asset, AssetDomainCoverage, Company, Task } from "@/lib/types";
 
 // ── DSL autocomplete ──────────────────────────────────────────────────────────
 
@@ -247,6 +248,11 @@ export default function AssetsPage() {
 
   // asset selection & delete
   const [selected, setSelected] = React.useState<Set<number>>(new Set());
+  const [coverageID, setCoverageID] = React.useState<number | null>(null);
+  const [coverageRows, setCoverageRows] = React.useState<AssetDomainCoverage[]>([]);
+  const [coverageDomains, setCoverageDomains] = React.useState<string[]>([]);
+  const [coverageStatuses, setCoverageStatuses] = React.useState<string[]>([]);
+  const [coverageBusy, setCoverageBusy] = React.useState(false);
   const [deleteIds, setDeleteIds] = React.useState<number[]>([]);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -296,6 +302,33 @@ export default function AssetsPage() {
   const openDelete = (ids: number[]) => {
     setDeleteIds(ids);
     setDeleteOpen(true);
+  };
+
+  const openCoverage = async (id: number) => {
+    setCoverageID(id);
+    try {
+      const page = await api.assetCoverage(id);
+      setCoverageRows(page.coverage);
+      setCoverageDomains(page.domains);
+      setCoverageStatuses(page.statuses);
+    } catch (e) {
+      setCoverageID(null);
+      toast.error(String((e as Error)?.message ?? e));
+    }
+  };
+
+  const saveCoverage = async (domain: string, status: string) => {
+    if (coverageID === null || coverageBusy) return;
+    setCoverageBusy(true);
+    try {
+      const row = await api.setAssetCoverage(coverageID, domain, status);
+      setCoverageRows((prev) => [...prev.filter((item) => item.domain !== row.domain), row]
+        .sort((a, b) => a.domain.localeCompare(b.domain)));
+    } catch (e) {
+      toast.error(String((e as Error)?.message ?? e));
+    } finally {
+      setCoverageBusy(false);
+    }
   };
 
   const confirmDelete = async () => {
@@ -463,6 +496,15 @@ export default function AssetsPage() {
           <span className="text-sm text-muted-foreground tabular-nums">
             {tr("assets.totalAssets", { count: totalAssets })}
           </span>
+          {selected.size === 1 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void openCoverage(Array.from(selected)[0])}
+            >
+              <ShieldCheckIcon className="size-3.5" /> {tr("assets.coverage")}
+            </Button>
+          )}
           {selected.size > 0 && (
             <Button
               variant="destructive"
@@ -815,6 +857,34 @@ export default function AssetsPage() {
           </AssetCard>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={coverageID !== null} onOpenChange={(open) => { if (!open) setCoverageID(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("assets.coverageTitle")}</DialogTitle>
+            <DialogDescription>{tr("assets.coverageDesc", { id: coverageID ?? "" })}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            {coverageDomains.map((domain) => {
+              const row = coverageRows.find((item) => item.domain === domain);
+              return (
+                <div key={domain} className="flex items-center justify-between gap-3">
+                  <span className="text-sm">{domain}</span>
+                  <Select value={row?.status ?? "uncovered"} disabled={coverageBusy}
+                    onValueChange={(value) => void saveCoverage(domain, value)}>
+                    <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {coverageStatuses.map((status) => (
+                        <SelectItem key={status} value={status}>{tr(`assets.coverageStatus.${status}`)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>

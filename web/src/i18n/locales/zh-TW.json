@@ -531,6 +531,14 @@
     "filterTask": "Filter by task",
     "allTasks": "All tasks",
     "deleteSelected": "Delete selected ({{count}})",
+    "coverage": "涵蓋範圍",
+    "coverageTitle": "問題領域涵蓋",
+    "coverageDesc": "檢視資產 #{{id}} 的涵蓋狀態。僅記錄狀態，不會啟動掃描。",
+    "coverageStatus": {
+      "uncovered": "未涵蓋",
+      "in_progress": "進行中",
+      "covered": "已涵蓋"
+    },
     "deletedAssets": "Deleted {{count}} assets",
     "deleteFailed": "Delete failed: {{msg}}",
     "saveFailed": "Save failed: {{msg}}",

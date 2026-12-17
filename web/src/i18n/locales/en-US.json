@@ -531,6 +531,14 @@
     "filterTask": "Filter by task",
     "allTasks": "All tasks",
     "deleteSelected": "Delete selected ({{count}})",
+    "coverage": "Coverage",
+    "coverageTitle": "Problem-domain coverage",
+    "coverageDesc": "Review coverage for asset #{{id}}. Status is recorded only; it starts no scan.",
+    "coverageStatus": {
+      "uncovered": "Uncovered",
+      "in_progress": "In progress",
+      "covered": "Covered"
+    },
     "deletedAssets": "Deleted {{count}} assets",
     "deleteFailed": "Delete failed: {{msg}}",
     "saveFailed": "Save failed: {{msg}}",

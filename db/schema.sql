@@ -84,6 +84,19 @@ CREATE INDEX IF NOT EXISTS idx_av2_bound_domains ON assets USING GIN(bound_domai
 CREATE INDEX IF NOT EXISTS idx_av2_open_ports   ON assets USING GIN(open_ports)    WHERE type = 'ip';
 CREATE INDEX IF NOT EXISTS idx_av2_last_seen    ON assets(last_seen DESC);
 CREATE INDEX IF NOT EXISTS idx_av2_type_seen    ON assets(type, last_seen DESC);
+
+-- Problem-domain coverage per asset. Status is operator review metadata and
+-- never triggers a tool or scan.
+CREATE TABLE IF NOT EXISTS asset_domain_coverage (
+    asset_id   BIGINT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    domain     TEXT NOT NULL CHECK (domain IN ('web','network','identity','cloud','mobile','crypto','osint')),
+    status     TEXT NOT NULL CHECK (status IN ('uncovered','in_progress','covered')),
+    updated_by TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (asset_id, domain)
+);
+CREATE INDEX IF NOT EXISTS idx_asset_domain_coverage_domain
+    ON asset_domain_coverage(domain, status);
 DROP TRIGGER IF EXISTS trg_av2_upd ON assets;
 CREATE TRIGGER trg_av2_upd BEFORE UPDATE ON assets
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();

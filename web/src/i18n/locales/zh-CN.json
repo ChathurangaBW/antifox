@@ -531,6 +531,14 @@
     "filterTask": "Filter by task",
     "allTasks": "All tasks",
     "deleteSelected": "Delete selected ({{count}})",
+    "coverage": "覆盖范围",
+    "coverageTitle": "问题域覆盖",
+    "coverageDesc": "查看资产 #{{id}} 的覆盖状态。仅记录状态，不会启动扫描。",
+    "coverageStatus": {
+      "uncovered": "未覆盖",
+      "in_progress": "进行中",
+      "covered": "已覆盖"
+    },
     "deletedAssets": "Deleted {{count}} assets",
     "deleteFailed": "Delete failed: {{msg}}",
     "saveFailed": "Save failed: {{msg}}",

@@ -8,7 +8,7 @@ import { COOKIE_MAX_AGE, TOKEN_KEY } from "@/lib/auth";
 import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
 import type {
-  Task, Stats, Asset, AssetNode, Edge, Company, TaskNode, TaskGoalOutcome, Finding, Activity,
+  Task, Stats, Asset, AssetDomainCoverage, AssetNode, Edge, Company, TaskNode, TaskGoalOutcome, Finding, Activity,
   Audit, TrafficResp, TrafficDetail, TrafficExchange, Settings, LLMProfile, LocalGatewayPreset, LLMPoolStatus, Agent, AgentDetail, PromptVar,
   PromptVersion, MCPServer, MCPStat, MCPStatsResp, MCPTool, SkillItem, SkillStatsResp, TokenUsage, TokenTotal, DailyTokenBucket,
   Tool, Conversation, AgentTrigger, ToolUsage,
@@ -245,6 +245,10 @@ export const api = {
       `/assets?dsl=${encodeURIComponent(dsl)}${type ? `&type=${encodeURIComponent(type)}` : ""}&limit=${limit}&offset=${offset}`,
     ).then((r) => ({ assets: r?.assets ?? [], total: r?.total ?? r?.count ?? 0 })),
   assetCounts: (task = 0) => get<Record<string, number>>(`/assets/counts${task ? `?task=${task}` : ""}`),
+  assetCoverage: (id: number) =>
+    get<{ coverage: AssetDomainCoverage[]; domains: string[]; statuses: string[] }>(`/assets/${id}/coverage`),
+  setAssetCoverage: (id: number, domain: string, status: string) =>
+    put<AssetDomainCoverage>(`/assets/${id}/coverage`, { domain, status }),
   deleteAssets: (ids: number[]) =>
     http<{ deleted: number }>("/assets", { method: "DELETE", body: JSON.stringify({ ids }) }),
   // legacy — kept for task-specific views; hits the same endpoint with task_id filter
