@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityIntelDecision, SecuritySource, TaxiiCollection } from "@/lib/types";
+import type { SecurityIntelDecision, SecurityIntelIndicator, SecuritySource, TaxiiCollection } from "@/lib/types";
 
 export function FeedSources() {
   const { t } = useTranslation();
@@ -20,6 +20,7 @@ export function FeedSources() {
   const canWrite = ready && has("security:write");
   const [sources, setSources] = React.useState<SecuritySource[]>([]);
   const [decisions, setDecisions] = React.useState<SecurityIntelDecision[]>([]);
+  const [indicators, setIndicators] = React.useState<Record<number, SecurityIntelIndicator[]>>({});
   const [name, setName] = React.useState("");
   const [sourceType, setSourceType] = React.useState<SecuritySource["source_type"]>("http");
   const [uri, setUri] = React.useState("");
@@ -120,6 +121,19 @@ export function FeedSources() {
       setSources(await api.securitySources());
       setCollections((prev) => ({ ...prev, [source.id]: [] }));
       toast.success(t("settings.feedSources.collectionSaved"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function showIndicators(row: SecurityIntelDecision) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const page = await api.securityIntelIndicators(row.id);
+      setIndicators((prev) => ({ ...prev, [row.id]: page.indicators }));
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -271,6 +285,19 @@ export function FeedSources() {
             <p className="text-sm">{row.subject} · {row.kind} · {row.verdict}
               {row.kind === "import" && row.indicator_count > 0 && " · " + t("settings.feedSources.indicators", { count: row.indicator_count })}
             </p>
+            {row.kind === "import" && row.indicator_count > 0 && (
+              <div className="flex flex-col gap-1">
+                <Button type="button" size="sm" variant="ghost" className="self-start" disabled={busy}
+                  onClick={() => void showIndicators(row)}>
+                  {t("settings.feedSources.showIndicators")}
+                </Button>
+                {(indicators[row.id] ?? []).map((indicator) => (
+                  <p key={indicator.id} className="text-muted-foreground break-all font-mono text-xs">
+                    {indicator.kind} · {indicator.value}
+                  </p>
+                ))}
+              </div>
+            )}
             {canWrite && (row.kind === "import" || row.kind === "verdict") &&
               !decisions.some((other) => other.subject === row.subject && other.id > row.id) && (
               <div className="flex gap-2">

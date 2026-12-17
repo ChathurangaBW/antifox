@@ -679,6 +679,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/security/intel/sources/{id}/enabled", s.securitySetSourceEnabled)
 	mux.HandleFunc("POST /api/v1/security/intel/scheduler/run", s.securityRunFeedPass)
 	mux.HandleFunc("GET /api/v1/security/intel/decisions", s.securityListIntelDecisions)
+	mux.HandleFunc("GET /api/v1/security/intel/indicators", s.securityListIntelIndicators)
 	mux.HandleFunc("POST /api/v1/security/intel/imports", s.securityImportIntel)
 	mux.HandleFunc("POST /api/v1/security/intel/decisions/{id}/verdict", s.securityIntelVerdict)
 	mux.HandleFunc("POST /api/v1/security/intel/decisions/{id}/rollback", s.securityIntelRollback)

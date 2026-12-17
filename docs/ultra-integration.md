@@ -13,7 +13,7 @@ and documentation are reviewed rather than blindly imported.
 
 | # | Capability | AntiFox integration | Status |
 |---|---|---|---|
-| 1 | Governed threat-intelligence hub | `db/schema.sql`, new intelligence store and server API | Not started |
+| 1 | Governed threat-intelligence hub | `db/schema.sql`, new intelligence store and server API | **In progress:** sealed source registry, manual and scheduled pulls, parsed/deduplicated quarantine indicators with a filtered review API, verdict/rollback decisions, signed policy bundles, a hash-chained audit timeline, and review UI. There is no cross-source correlation, automatic verdicting or detection activation. |
 | 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | **In progress:** enabled sources are pulled by an opt-in ticker (`ANTIFOX_FEED_SCHEDULER_INTERVAL`) or a manual due pass. Per-source cursor, last status/error, failure backoff and audited enable/disable exist. HTTP unchanged-subject, TAXII `added_after` and MISP timestamp cursors are supported; no per-source interval. |
 | 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | **In progress:** manual TAXII 2.1 collection discovery, origin-bounded paginated object fetch and collection selection; MISP `Attribute` parsing with timestamp-cursor sync through the scheduler. MISP client certificates and TAXII cursors are not implemented. |
 | 4 | Indicator tags affect verdicts | Intelligence store and `guard/` | Not started |

@@ -134,6 +134,30 @@ func TestSecurityIntelImportVerdictRollbackAndPull(t *testing.T) {
 	if err := m.pg.QueryRow(`SELECT count(*) FROM security_intel_indicators WHERE source_id=$1`, source.ID).Scan(&stored); err != nil || stored != 3 {
 		t.Fatalf("duplicate indicators stored: %d %v", stored, err)
 	}
+	var pulledDecision db.SecurityIntelDecision
+	if err := json.Unmarshal(pulled.Body.Bytes(), &pulledDecision); err != nil {
+		t.Fatal(err)
+	}
+	indicatorPath := fmt.Sprintf("/api/v1/security/intel/indicators?source_id=%d&limit=2", source.ID)
+	rec := send(http.MethodGet, indicatorPath, viewerToken, "")
+	var indicatorPage struct {
+		Indicators []db.SecurityIntelIndicator `json:"indicators"`
+		Total      int                         `json:"total"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &indicatorPage); rec.Code != http.StatusOK ||
+		err != nil || indicatorPage.Total != 3 || len(indicatorPage.Indicators) != 2 {
+		t.Fatalf("indicator page: %d %s %v", rec.Code, rec.Body, err)
+	}
+	rec = send(http.MethodGet, fmt.Sprintf("/api/v1/security/intel/indicators?import_id=%d", pulledDecision.ID), viewerToken, "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &indicatorPage); rec.Code != http.StatusOK ||
+		err != nil || indicatorPage.Total != 3 {
+		t.Fatalf("indicators by import: %d %s %v", rec.Code, rec.Body, err)
+	}
+	for _, invalid := range []string{"limit=abc", "limit=201", "offset=-1", "source_id=nope"} {
+		if rec := send(http.MethodGet, "/api/v1/security/intel/indicators?"+invalid, viewerToken, ""); rec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid indicator filter %q: %d", invalid, rec.Code)
+		}
+	}
 	listed := send(http.MethodGet, "/api/v1/security/intel/decisions", viewerToken, "")
 	if listed.Code != http.StatusOK || !strings.Contains(listed.Body.String(), `"quarantine"`) {
 		t.Fatalf("list: %d %s", listed.Code, listed.Body.String())

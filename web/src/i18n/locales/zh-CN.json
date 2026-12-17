@@ -1340,6 +1340,7 @@
       "pull": "拉取并隔离一次",
       "pulled": "已隔离来源",
       "indicators": "{{count}} 个已隔离指标",
+      "showIndicators": "显示指标",
       "decided": "已记录情报判定",
       "allow": "允许",
       "deny": "拒绝",

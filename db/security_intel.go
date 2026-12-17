@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -219,4 +220,55 @@ func (d *DB) ListSecurityIntelDecisions() ([]*SecurityIntelDecision, error) {
 		out = append(out, &dec)
 	}
 	return out, rows.Err()
+}
+
+// SecurityIntelIndicator is one quarantined review value.
+type SecurityIntelIndicator struct {
+	ID        int64     `json:"id"`
+	SourceID  int64     `json:"source_id"`
+	ImportID  int64     `json:"import_id"`
+	Kind      string    `json:"kind"`
+	Value     string    `json:"value"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ListSecurityIntelIndicators returns review values filtered by source and/or
+// import decision, newest first. Values are inert data, never matched.
+func (d *DB) ListSecurityIntelIndicators(sourceID, importID int64, limit, offset int) ([]*SecurityIntelIndicator, int, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	where := `WHERE tenant_id='default'`
+	args := []any{}
+	if sourceID > 0 {
+		args = append(args, sourceID)
+		where += fmt.Sprintf(` AND source_id=$%d`, len(args))
+	}
+	if importID > 0 {
+		args = append(args, importID)
+		where += fmt.Sprintf(` AND import_id=$%d`, len(args))
+	}
+	var total int
+	if err := d.QueryRow(`SELECT count(*) FROM security_intel_indicators `+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	args = append(args, limit, offset)
+	rows, err := d.Query(`SELECT id,source_id,import_id,kind,value,created_at
+		FROM security_intel_indicators `+where+fmt.Sprintf(` ORDER BY id DESC LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []*SecurityIntelIndicator{}
+	for rows.Next() {
+		var ind SecurityIntelIndicator
+		if err := rows.Scan(&ind.ID, &ind.SourceID, &ind.ImportID, &ind.Kind, &ind.Value, &ind.CreatedAt); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, &ind)
+	}
+	return out, total, rows.Err()
 }

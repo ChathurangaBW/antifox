@@ -487,8 +487,7 @@ export interface SecurityIntelDecision {
   indicator_count: number;
 }
 
-export interface SecuritySource {
-  id: number;
+export interface SecuritySource {  id: number;
   name: string;
   source_type: "http" | "taxii" | "misp";
   source_uri: string;
@@ -566,6 +565,15 @@ export interface SecurityPolicyTrust {
   reason?: string;
   verified_signer?: string;
   allow_policies?: number;
+}
+
+export interface SecurityIntelIndicator {
+  id: number;
+  source_id: number;
+  import_id: number;
+  kind: string;
+  value: string;
+  created_at: string;
 }
 
 export interface SecurityChangeBody {

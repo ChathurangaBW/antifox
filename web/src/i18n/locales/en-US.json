@@ -1340,6 +1340,7 @@
       "pull": "Pull and quarantine once",
       "pulled": "Feed quarantined",
       "indicators": "{{count}} quarantined indicators",
+      "showIndicators": "Show indicators",
       "decided": "Intelligence decision recorded",
       "allow": "Allow",
       "deny": "Deny",

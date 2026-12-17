@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,53 @@ func (s *Server) securityListIntelDecisions(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"decisions": rows})
+}
+
+func (s *Server) securityListIntelIndicators(w http.ResponseWriter, r *http.Request) {
+	parseID := func(key string) (int64, bool) {
+		raw := strings.TrimSpace(r.URL.Query().Get(key))
+		if raw == "" {
+			return 0, true
+		}
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 0 {
+			return 0, false
+		}
+		return n, true
+	}
+	sourceID, ok := parseID("source_id")
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid source filter")
+		return
+	}
+	importID, ok := parseID("import_id")
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid import filter")
+		return
+	}
+	limit, offset := 50, 0
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 || n > 200 {
+			writeErr(w, http.StatusBadRequest, "invalid limit")
+			return
+		}
+		limit = n
+	}
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeErr(w, http.StatusBadRequest, "invalid offset")
+			return
+		}
+		offset = n
+	}
+	rows, total, err := s.m.pg.ListSecurityIntelIndicators(sourceID, importID, limit, offset)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "intelligence indicators unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"indicators": rows, "total": total})
 }
 
 func (s *Server) securityImportIntel(w http.ResponseWriter, r *http.Request) {

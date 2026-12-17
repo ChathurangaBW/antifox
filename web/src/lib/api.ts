@@ -18,7 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
-  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, SecurityPolicyTrust, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
+  SecuritySource, SecurityIntelDecision, SecurityIntelIndicator, SecurityPolicyBundle, SecurityPolicyTrust, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
   SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, ConnectorResult, RuleParseResult, RuleQuarantineRecord, HoneypotAssessment, SafetyLabReport,
 } from "@/lib/types";
 
@@ -136,6 +136,8 @@ export const api = {
     post<SecurityIntelDecision>(`/v1/security/intel/sources/${id}/pull`),
   securityIntelDecisions: () =>
     get<{ decisions: SecurityIntelDecision[] }>("/v1/security/intel/decisions").then((r) => arr(r.decisions)),
+  securityIntelIndicators: (importId: number) =>
+    get<{ indicators: SecurityIntelIndicator[]; total: number }>(`/v1/security/intel/indicators?import_id=${importId}`),
   securityImportIntel: (sourceId: number, subject: string) =>
     post<SecurityIntelDecision>("/v1/security/intel/imports", { source_id: sourceId, subject }),
   securityIntelVerdict: (id: number, verdict: "allow" | "deny" | "promote") =>

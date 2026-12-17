@@ -1340,6 +1340,7 @@
       "pull": "擷取並隔離一次",
       "pulled": "已隔離來源",
       "indicators": "{{count}} 個已隔離指標",
+      "showIndicators": "顯示指標",
       "decided": "已記錄情報判定",
       "allow": "允許",
       "deny": "拒絕",
