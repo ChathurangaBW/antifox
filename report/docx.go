@@ -9,6 +9,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -18,15 +19,22 @@ import (
 	"time"
 
 	"antifox/db"
-	"antifox/security/processenv"
 )
 
 //go:embed pybuilder/report_builder.py
 var reportBuilderPy string
 
+// ErrRendererIsolationUnavailable prevents spawning python-docx as the
+// controller. Callers already fall back to the Markdown report.
+var ErrRendererIsolationUnavailable = errors.New("docx rendering requires a filesystem-isolated python; use the markdown report")
+
 // GenerateDocx builds the report and renders it to a .docx under workDir. Returns
 // the absolute path to the generated file. taskID is used only to name the file.
+// Unisolated python is never started.
 func GenerateDocx(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID string) (string, error) {
+	if err := requireRendererFilesystemBoundary(); err != nil {
+		return "", err
+	}
 	py := findPython()
 	if py == "" {
 		return "", fmt.Errorf("No available found python3(Report docx Rendering needs python3 + python-docx)")
@@ -57,7 +65,6 @@ func GenerateDocx(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID 
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, py, builderPath, inPath, outPath)
-	cmd.Env = processenv.Inherited(os.Environ())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("python Rendering failed: %v: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -120,26 +127,20 @@ func findPython() string {
 		if first == "" {
 			first = p
 		}
-		cmd := exec.Command(p, "-c", "import docx")
-		cmd.Env = processenv.Inherited(os.Environ())
-		if cmd.Run() == nil {
-			return p
-		}
 	}
 	return first
 }
 
-// PythonAvailable reports whether python3 + the python-docx module are usable.
+// requireRendererFilesystemBoundary is fail-closed. Do not replace this with
+// an environment variable: python-docx can still read controller files.
+func requireRendererFilesystemBoundary() error {
+	return ErrRendererIsolationUnavailable
+}
+
+// PythonAvailable reports whether an isolated python-docx renderer can run.
+// Unisolated interpreters are not probed.
 func PythonAvailable() bool {
-	py := findPython()
-	if py == "" {
-		return false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, py, "-c", "import docx")
-	cmd.Env = processenv.Inherited(os.Environ())
-	return cmd.Run() == nil
+	return requireRendererFilesystemBoundary() == nil
 }
 
 func safeName(s string) string {

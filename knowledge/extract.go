@@ -1,21 +1,20 @@
 package knowledge
 
 import (
-	"bytes"
+	"errors"
 	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-
-	"antifox/security/processenv"
 )
 
+// ErrExtractorIsolationUnavailable prevents running python-docx/pdfplumber as
+// the controller. A filtered environment does not stop those children from
+// reading controller files.
+var ErrExtractorIsolationUnavailable = errors.New("binary document extraction requires a filesystem-isolated python; upload a text format or convert outside the controller")
+
 // ExtractText returns the plain text of an uploaded document. Text formats are
-// read raw; .docx/.pdf go through a best-effort python extractor. The python is
-// chosen by PROBING candidates for the needed library (see findPythonWith), so a
-// misordered PATH (e.g. a homebrew python3 without python-docx shadowing a pyenv
-// one that has it) no longer breaks parsing.
+// read raw. .docx/.pdf extraction used to spawn python; that path is fail-closed
+// until a verified process boundary exists.
 func ExtractText(path string, raw []byte) (string, error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".md", ".markdown", ".txt", ".text", ".csv", ".json", ".log", ".yaml", ".yml", ".htm", ".html", "":
@@ -56,82 +55,11 @@ print(text)
 `
 
 func pythonExtract(path, script, requireMod string, raw []byte) (string, error) {
-	// The upload lives only in memory (the caller passes the original filename, not a
-	// real path). Write the bytes to a temp file so python can open it.
-	tmp, err := os.CreateTemp("", "kbdoc-*"+filepath.Ext(path))
-	if err != nil {
-		return "", fmt.Errorf("Failed to create temporary file: %w", err)
-	}
-	defer os.Remove(tmp.Name())
-	if _, werr := tmp.Write(raw); werr != nil {
-		tmp.Close()
-		return "", fmt.Errorf("Failed to write temporary file: %w", werr)
-	}
-	tmp.Close()
-
-	py := findPythonWith(requireMod)
-	if py == "" {
-		return "", fmt.Errorf("Not found python3(Parsing .docx/.pdf Yes python3 + python-docx / pdfplumber)")
-	}
-	cmd := exec.Command(py, "-c", script, tmp.Name())
-	cmd.Env = processenv.Inherited(os.Environ())
-	var errb bytes.Buffer
-	cmd.Stderr = &errb
-	out, err := cmd.Output()
-	if err != nil {
-		detail := strings.TrimSpace(errb.String())
-		if len(detail) > 400 {
-			detail = "…" + detail[len(detail)-400:]
-		}
-		return "", fmt.Errorf("parsing failed (python=%s; if dependencies are missing, run: pip install python-docx pdfplumber): %v: %s",
-			filepath.Base(py), err, detail)
-	}
-	return string(out), nil
-}
-
-// findPythonWith returns the first candidate python3 that can import requireMod.
-// If none can, it returns the first python found anyway so the caller surfaces the
-// real python stderr (missing-module message) instead of a generic "no python".
-func findPythonWith(requireMod string) string {
-	var first string
-	for _, py := range pythonCandidates() {
-		if first == "" {
-			first = py
-		}
-		cmd := exec.Command(py, "-c", "import "+requireMod)
-		cmd.Env = processenv.Inherited(os.Environ())
-		if cmd.Run() == nil {
-			return py
-		}
-	}
-	return first
-}
-
-// pythonCandidates lists python3 interpreters to try, de-duplicated: PATH-resolved
-// first, then common absolute locations (pyenv shim, homebrew, framework, system) —
-// so we still find a lib-equipped python even when the server's PATH resolves to one
-// without the libs.
-func pythonCandidates() []string {
-	var out []string
-	seen := map[string]bool{}
-	add := func(p string) {
-		if p == "" || seen[p] {
-			return
-		}
-		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-			out = append(out, p)
-			seen[p] = true
-		}
-	}
-	for _, c := range []string{"python3", "python"} {
-		if p, err := exec.LookPath(c); err == nil {
-			add(p)
-		}
-	}
-	home, _ := os.UserHomeDir()
-	add(filepath.Join(home, ".pyenv", "shims", "python3"))
-	add("/opt/homebrew/bin/python3")
-	add("/usr/local/bin/python3")
-	add("/usr/bin/python3")
-	return out
+	_ = path
+	_ = script
+	_ = requireMod
+	_ = raw
+	// Do not write a temp file or start python. A same-UID interpreter can
+	// read controller secrets even with a filtered environment.
+	return "", ErrExtractorIsolationUnavailable
 }
