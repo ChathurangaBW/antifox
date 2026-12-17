@@ -373,7 +373,7 @@ func (d *DB) ListRBACUserRoleIDs(userID string) ([]string, error) {
 	return out, rows.Err()
 }
 
-func (d *DB) CreateRBACUser(username, displayName, passwordHash string, enabled bool, roleIDs []string) (*RBACUser, error) {
+func (d *DB) CreateRBACUser(username, displayName, passwordHash string, enabled bool, roleIDs []string, audits ...AuditEntry) (*RBACUser, error) {
 	username = strings.TrimSpace(strings.ToLower(username))
 	if username == "" || passwordHash == "" {
 		return nil, errors.New("Username and password must be filled")
@@ -396,13 +396,16 @@ func (d *DB) CreateRBACUser(username, displayName, passwordHash string, enabled 
 			}
 		}
 	}
+	if err := insertAuditsTx(tx, audits); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return d.GetRBACUserByID(id)
 }
 
-func (d *DB) UpdateRBACUser(userID, displayName string, enabled *bool, roleIDs *[]string) error {
+func (d *DB) UpdateRBACUser(userID, displayName string, enabled *bool, roleIDs *[]string, audits ...AuditEntry) error {
 	userID = strings.TrimSpace(userID)
 	if userID == "" {
 		return errors.New("Missing users ID")
@@ -438,25 +441,48 @@ func (d *DB) UpdateRBACUser(userID, displayName string, enabled *bool, roleIDs *
 			}
 		}
 	}
+	if err := insertAuditsTx(tx, audits); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
-func (d *DB) UpdateRBACUserPassword(userID, passwordHash string) error {
+func (d *DB) UpdateRBACUserPassword(userID, passwordHash string, audits ...AuditEntry) error {
 	if strings.TrimSpace(userID) == "" || passwordHash == "" {
 		return errors.New("Missing arguments")
 	}
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
 	// token_version+1:Reclassification is the cancellation of all previously issued by the user JWT(Old token The next request is denied.
-	_, err := d.Exec(`UPDATE rbac_users SET password_hash=$1,token_version=token_version+1,updated_at=now() WHERE id=$2`, passwordHash, userID)
-	return err
+	if _, err := tx.Exec(`UPDATE rbac_users SET password_hash=$1,token_version=token_version+1,updated_at=now() WHERE id=$2`, passwordHash, userID); err != nil {
+		return err
+	}
+	if err := insertAuditsTx(tx, audits); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
-func (d *DB) DeleteRBACUser(userID string) error {
+func (d *DB) DeleteRBACUser(userID string, audits ...AuditEntry) error {
 	userID = strings.TrimSpace(userID)
 	if userID == "" || userID == "admin" {
 		return errors.New("The user cannot delete")
 	}
-	_, err := d.Exec(`DELETE FROM rbac_users WHERE id=$1 AND is_builtin=false`, userID)
-	return err
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM rbac_users WHERE id=$1 AND is_builtin=false`, userID); err != nil {
+		return err
+	}
+	if err := insertAuditsTx(tx, audits); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ----- Role -----
@@ -506,7 +532,7 @@ func (d *DB) ListRBACRolePermissionKeys(roleID string) ([]string, error) {
 }
 
 // UpsertRBACRole New/Update self-defined roles (systemic roles are not subject to change).
-func (d *DB) UpsertRBACRole(id, name, description, scope string, permKeys []string) (*RBACRole, error) {
+func (d *DB) UpsertRBACRole(id, name, description, scope string, permKeys []string, audits ...AuditEntry) (*RBACRole, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, errors.New("Role name cannot be empty")
@@ -557,13 +583,16 @@ func (d *DB) UpsertRBACRole(id, name, description, scope string, permKeys []stri
 			return nil, err
 		}
 	}
+	if err := insertAuditsTx(tx, audits); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return d.GetRBACRoleByID(id)
 }
 
-func (d *DB) DeleteRBACRole(id string) error {
+func (d *DB) DeleteRBACRole(id string, audits ...AuditEntry) error {
 	id = strings.TrimSpace(id)
 	tx, err := d.Begin()
 	if err != nil {
@@ -582,6 +611,9 @@ func (d *DB) DeleteRBACRole(id string) error {
 		return errors.New("System roles cannot be deleted")
 	}
 	if _, err := tx.Exec(`DELETE FROM rbac_roles WHERE id=$1 AND is_system=false`, id); err != nil {
+		return err
+	}
+	if err := insertAuditsTx(tx, audits); err != nil {
 		return err
 	}
 	return tx.Commit()

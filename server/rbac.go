@@ -114,7 +114,9 @@ func (s *Server) rbacCreateUser(w http.ResponseWriter, r *http.Request) {
 	if req.Enabled != nil {
 		enabled = *req.Enabled
 	}
-	u, err := pg.CreateRBACUser(username, req.DisplayName, string(hash), enabled, req.RoleIDs)
+	u, err := pg.CreateRBACUser(username, req.DisplayName, string(hash), enabled, req.RoleIDs,
+		db.AuditEntry{Actor: auditActor(r), IP: clientIP(r), Category: "rbac", Action: "create_user",
+			Message: "Create User " + username, Detail: map[string]any{"username": username, "role_ids": req.RoleIDs}})
 	if err != nil {
 		msg := "Failed to create user"
 		if strings.Contains(strings.ToLower(err.Error()), "unique") || strings.Contains(err.Error(), "duplicate") {
@@ -123,7 +125,6 @@ func (s *Server) rbacCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, msg)
 		return
 	}
-	pg.RecordAudit(auditActor(r), "rbac", "create_user", "success", clientIP(r), "Create User "+username, map[string]any{"user_id": u.ID})
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
@@ -148,10 +149,9 @@ func (s *Server) rbacUpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "Invalid Parameter")
 		return
 	}
-	if err := pg.UpdateRBACUser(id, req.DisplayName, req.Enabled, req.RoleIDs); err != nil {
-		writeErr(w, 500, "Failed to update user")
-		return
-	}
+	// Validate and hash before persisting anything so a bad password cannot
+	// leave a partially applied user update.
+	passwordHash := ""
 	if pw := strings.TrimSpace(req.Password); pw != "" {
 		if len(pw) < 8 {
 			writeErr(w, 400, "Password at least 8 bit")
@@ -162,7 +162,18 @@ func (s *Server) rbacUpdateUser(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, "Password processing failed")
 			return
 		}
-		if err := pg.UpdateRBACUserPassword(id, string(hash)); err != nil {
+		passwordHash = string(hash)
+	}
+	if err := pg.UpdateRBACUser(id, req.DisplayName, req.Enabled, req.RoleIDs,
+		db.AuditEntry{Actor: auditActor(r), IP: clientIP(r), Category: "rbac", Action: "update_user",
+			Message: "Update User " + id, Detail: map[string]any{"user_id": id, "enabled": req.Enabled, "role_ids": req.RoleIDs, "password_changed": passwordHash != ""}}); err != nil {
+		writeErr(w, 500, "Failed to update user")
+		return
+	}
+	if passwordHash != "" {
+		if err := pg.UpdateRBACUserPassword(id, passwordHash,
+			db.AuditEntry{Actor: auditActor(r), IP: clientIP(r), Category: "rbac", Action: "reset_user_password",
+				Message: "Reset password " + id, Detail: map[string]any{"user_id": id}}); err != nil {
 			writeErr(w, 500, "Failed to reset password")
 			return
 		}
@@ -177,11 +188,12 @@ func (s *Server) rbacDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
-	if err := pg.DeleteRBACUser(id); err != nil {
+	if err := pg.DeleteRBACUser(id,
+		db.AuditEntry{Actor: auditActor(r), IP: clientIP(r), Category: "rbac", Action: "delete_user",
+			Message: "Remove User " + id, Detail: map[string]any{"user_id": id}}); err != nil {
 		writeErr(w, 400, "Failed to delete: "+err.Error())
 		return
 	}
-	pg.RecordAudit(auditActor(r), "rbac", "delete_user", "success", clientIP(r), "Remove User "+id, nil)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -225,7 +237,9 @@ func (s *Server) rbacCreateRole(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "Role name cannot be empty")
 		return
 	}
-	role, err := pg.UpsertRBACRole("", req.Name, req.Description, req.Scope, req.Permissions)
+	role, err := pg.UpsertRBACRole("", req.Name, req.Description, req.Scope, req.Permissions,
+		db.AuditEntry{Actor: auditActor(r), IP: clientIP(r), Category: "rbac", Action: "create_role",
+			Message: "Create Role " + req.Name, Detail: map[string]any{"role_name": req.Name, "permissions": req.Permissions}})
 	if err != nil {
 		writeErr(w, 400, "Creating Role Failed: "+err.Error())
 		return
@@ -245,7 +259,9 @@ func (s *Server) rbacUpdateRole(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "Role name cannot be empty")
 		return
 	}
-	role, err := pg.UpsertRBACRole(id, req.Name, req.Description, req.Scope, req.Permissions)
+	role, err := pg.UpsertRBACRole(id, req.Name, req.Description, req.Scope, req.Permissions,
+		db.AuditEntry{Actor: auditActor(r), IP: clientIP(r), Category: "rbac", Action: "update_role",
+			Message: "Update Role " + id, Detail: map[string]any{"role_id": id, "permissions": req.Permissions}})
 	if err != nil {
 		writeErr(w, 400, "Failed to update role: "+err.Error())
 		return
@@ -260,7 +276,9 @@ func (s *Server) rbacDeleteRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
-	if err := pg.DeleteRBACRole(id); err != nil {
+	if err := pg.DeleteRBACRole(id,
+		db.AuditEntry{Actor: auditActor(r), IP: clientIP(r), Category: "rbac", Action: "delete_role",
+			Message: "Delete Role " + id, Detail: map[string]any{"role_id": id}}); err != nil {
 		writeErr(w, 400, "Failed to delete character: "+err.Error())
 		return
 	}

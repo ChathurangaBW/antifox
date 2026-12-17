@@ -1,8 +1,11 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -33,6 +36,59 @@ func (d *DB) RecordAudit(actor, category, action, result, ip, message string, de
 	}
 	_, _ = d.Exec(`INSERT INTO audit_logs(actor,category,action,result,ip,message,detail)
 		VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`, actor, category, action, result, ip, message, string(dj))
+}
+
+// AuditEntry describes a privileged mutation that must be recorded in the same
+// transaction, so a failed audit insert also rolls back the mutation.
+type AuditEntry struct {
+	Actor    string
+	IP       string
+	Category string
+	Action   string
+	Message  string
+	Detail   map[string]any
+}
+
+func (e AuditEntry) validate() error {
+	if strings.TrimSpace(e.Actor) == "" || strings.TrimSpace(e.Category) == "" || strings.TrimSpace(e.Action) == "" {
+		return errors.New("audit entry requires actor, category and action")
+	}
+	return nil
+}
+
+// validateActor checks the attribution available before a mutation builds the
+// action-specific fields of its audit entry.
+func (e AuditEntry) validateActor() error {
+	if strings.TrimSpace(e.Actor) == "" {
+		return errors.New("audit entry requires an actor")
+	}
+	return nil
+}
+
+// insertAuditTx writes one successful audit row inside tx.
+func insertAuditTx(tx *sql.Tx, e AuditEntry) error {
+	if err := e.validate(); err != nil {
+		return err
+	}
+	detail, err := json.Marshal(e.Detail)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO audit_logs(actor,category,action,result,ip,message,detail)
+		VALUES ($1,$2,$3,'success',$4,$5,$6::jsonb)`,
+		e.Actor, e.Category, e.Action, e.IP, e.Message, string(detail))
+	return err
+}
+
+// insertAuditsTx records every entry in tx, or none of the surrounding
+// mutation is committed.
+func insertAuditsTx(tx *sql.Tx, entries []AuditEntry) error {
+	for _, e := range entries {
+		if err := insertAuditTx(tx, e); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ListAuditLogs returns the latest matching audit entries.

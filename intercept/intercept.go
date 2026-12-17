@@ -400,15 +400,9 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 	}
 }
 
-// Decide resolves a pending request. Called by the HTTP decide endpoint.
-func (i *Interceptor) Decide(pendingID int64, allowed bool) error {
-	status := "denied"
-	if allowed {
-		status = "allowed"
-	}
-	if err := i.db.DecideInterceptPending(pendingID, status); err != nil {
-		return err
-	}
+// ResolvePending releases an in-memory waiter after the caller has persisted
+// the decision. Used by the HTTP endpoint, which writes the decision and its
+// audit row in one database transaction.
+func (i *Interceptor) ResolvePending(pendingID int64, allowed bool) {
 	i.pending.resolve(pendingID, allowed)
-	return nil
 }

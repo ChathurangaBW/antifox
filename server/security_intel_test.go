@@ -131,11 +131,7 @@ func TestSecurityIntelImportVerdictRollbackAndPull(t *testing.T) {
 		t.Fatalf("audit export: %d %s", exported.Code, exported.Body.String())
 	}
 	// An audit failure must abort the mutation, not leave an unaudited import.
-	m.pg.SetMaxOpenConns(1)
-	if _, err := m.pg.Exec(`CREATE TEMP TABLE audit_logs (LIKE public.audit_logs INCLUDING DEFAULTS);
-		ALTER TABLE audit_logs ADD CHECK (category <> 'security')`); err != nil {
-		t.Fatal(err)
-	}
+	restore := blockAuditCategory(t, m, "security")
 	failed := send(http.MethodPost, "/api/v1/security/intel/imports", adminToken,
 		fmt.Sprintf(`{"source_id":%d,"subject":"audit-failure-fixture"}`, source.ID))
 	if failed.Code != http.StatusConflict {
@@ -146,9 +142,7 @@ func TestSecurityIntelImportVerdictRollbackAndPull(t *testing.T) {
 		WHERE source_id=$1 AND subject='audit-failure-fixture'`, source.ID).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("unaudited import persisted: %d %v", count, err)
 	}
-	if _, err := m.pg.Exec(`DROP TABLE pg_temp.audit_logs`); err != nil {
-		t.Fatal(err)
-	}
+	restore()
 }
 
 func TestFeedHashRejectsRedirectAndOversizedResponse(t *testing.T) {
