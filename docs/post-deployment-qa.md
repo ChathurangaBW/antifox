@@ -66,6 +66,11 @@ providers, or isolation checks were removed or disabled.
 
 ## Operator items still required
 
+> Resolved during go-live closure: authenticated live smoke and live functional
+> tests passed on all six nodes, and the deployed `universal-mcp` workers run
+> the seeded stdio MCP entries via installed binaries (see **Go-live closing
+> evidence** and the 2026-12-18 360° audit below).
+
 1. **Authenticated live browser E2E:** provide the existing portal
    administrator password through a secure channel (or a supported test
    session). It is not stored in this repository or the QA record.
