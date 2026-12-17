@@ -68,18 +68,18 @@ export function PolicyBundles() {
         {canWrite && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="policy-bundle">{t("settings.policyBundles.bundle")}</Label>
-            <Textarea id="policy-bundle" className="min-h-24 font-mono text-xs" value={bundle}
+            <Textarea id="policy-bundle" data-testid="policy-bundle-input" className="min-h-24 font-mono text-xs" value={bundle}
               onChange={(e) => setBundle(e.target.value)} disabled={busy} />
             <Label htmlFor="policy-signature">{t("settings.policyBundles.signature")}</Label>
-            <Textarea id="policy-signature" className="min-h-12 font-mono text-xs" value={signature}
+            <Textarea id="policy-signature" data-testid="policy-signature-input" className="min-h-12 font-mono text-xs" value={signature}
               onChange={(e) => setSignature(e.target.value)} disabled={busy} />
-            <Button type="button" disabled={busy || !bundle.trim() || !signature.trim()} onClick={() => void submit()}>
+            <Button type="button" data-testid="submit-policy-bundle" disabled={busy || !bundle.trim() || !signature.trim()} onClick={() => void submit()}>
               {t("settings.policyBundles.submit")}
             </Button>
           </div>
         )}
         {bundles.map((row) => (
-          <div key={row.id} className="flex flex-col gap-1 border-t pt-3">
+          <div key={row.id} className="flex flex-col gap-1 border-t pt-3" data-testid="policy-bundle-row">
             <p className="text-sm font-medium">{row.policy_id} · v{row.version} · {row.status}</p>
             <p className="text-muted-foreground break-all text-xs">{row.digest}</p>
             <p className="text-muted-foreground text-xs">

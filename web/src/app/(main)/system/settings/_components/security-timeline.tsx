@@ -54,18 +54,18 @@ export function SecurityTimeline() {
         <CardDescription>{t("settings.timeline.hint")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <p className={verified ? "text-xs text-emerald-500" : "text-xs text-amber-500"}>
+        <p className={verified ? "text-xs text-emerald-500" : "text-xs text-amber-500"} data-testid="timeline-status">
           {segments.length === 0
             ? t("settings.timeline.empty")
             : verified ? t("settings.timeline.verified") : t("settings.timeline.broken")}
         </p>
         {canWrite && (
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void seal()}>
+          <Button type="button" variant="outline" data-testid="seal-timeline" disabled={busy} onClick={() => void seal()}>
             {t("settings.timeline.seal")}
           </Button>
         )}
         {segments.map((segment) => (
-          <div key={segment.id} className="flex flex-col gap-1 border-t pt-3">
+          <div key={segment.id} className="flex flex-col gap-1 border-t pt-3" data-testid="timeline-segment">
             <p className="font-mono text-xs">{segment.hash.slice(0, 24)}…</p>
             <p className="text-muted-foreground text-xs">
               {t("settings.timeline.segment", {

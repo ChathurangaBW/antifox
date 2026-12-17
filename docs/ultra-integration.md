@@ -31,8 +31,8 @@ and documentation are reviewed rather than blindly imported.
 | 16 | Emergency stop/session revocation | Auth, guard and authenticated six-node control | **In progress:** an admin-only audited endpoint bumps every session token and disables all intelligence sources in one transaction; the UI requires a reason and signs the caller out. Multi-node propagation and stopping in-flight tasks are not implemented. |
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
-| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and two-person votes are tested on real proposal/plan handlers. An approved in-window validation plan now measures harmless in-process control checks and persists per-case results; the review UI exposes the control and supported check ids. No target-facing execution, signed release or six-node behavior exists. |
-| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** votes, revisions, handoffs, recorded validation execution and intercept pending decisions write actor-attributed rows. Intelligence review-ledger import, verdict and rollback, intercept rule/scope/decision (including automatic timeout/cancel as `system`), RBAC user/role mutations and password changes now commit their audit row in the same transaction; a failed audit insert rolls the mutation back. Query/export and review controls exist. These records do not activate runtime detection policy; a browser E2E harness covers settings rendering and evidence parsing, while approval/gate browser flows remain unqualified. |
+| 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and two-person votes are tested on real proposal/plan handlers and through separate browser sessions. An approved in-window validation plan measures harmless in-process control checks and persists per-case results. No target-facing execution, signed release or six-node behavior exists. |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** votes, revisions, handoffs, recorded validation execution and intercept pending decisions write actor-attributed rows. Intelligence review-ledger import, verdict and rollback, intercept rule/scope/decision (including automatic timeout/cancel as `system`), RBAC user/role mutations and password changes now commit their audit row in the same transaction; a failed audit insert rolls the mutation back. Query/export and review controls exist. These records do not activate runtime detection policy; a browser E2E covers settings, intake, two-approver approval, gate evaluation and emergency stop. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | **In progress:** sealed segments chain digests of security audit rows; verification detects edited or deleted rows and broken segments; a review UI lists segments and chain status. Details are never copied into the chain, and sealing never changes or replays policy. Automatic sealing and agent-behaviour events are not implemented. |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
@@ -73,9 +73,11 @@ asserts the feed/policy/timeline settings cards render, and sends CSV evidence
 through the real parser endpoint, asserting the displayed records.
 `scripts/verify.sh` runs it when `ANTIFOX_E2E_PG_DSN` points at a disposable
 empty database (`npm --prefix web install` and
-`npx --prefix web playwright install chromium` once). It does **not** cover
-approval votes, release gates, policy submission or emergency stop in a
-browser. Raw local run: `browser E2E: PASS`.
+`npx --prefix web playwright install chromium` once). It covers signed
+policy-bundle submission, audit-timeline sealing, evidence and rule intake,
+a two-approver proposal vote through separate browser sessions, release-gate
+evaluation to `ready`, and emergency stop ending on the signed-out login page.
+Raw local run: `browser E2E: PASS`.
 - Full signed-release, all-platform isolation, measured validation execution,
   and complete baseline `dc8acd3` runtime parity gates remain open.
 

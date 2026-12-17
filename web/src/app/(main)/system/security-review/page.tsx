@@ -290,9 +290,9 @@ export default function SecurityReviewPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             <Label htmlFor="emergency-reason">{t("securityReview.emergencyReason")}</Label>
-            <Input id="emergency-reason" value={stopReason} disabled={busy}
+            <Input id="emergency-reason" data-testid="emergency-reason" value={stopReason} disabled={busy}
               onChange={(e) => setStopReason(e.target.value)} />
-            <Button type="button" variant="destructive" disabled={busy || !stopReason.trim()}
+            <Button type="button" variant="destructive" data-testid="emergency-stop" disabled={busy || !stopReason.trim()}
               onClick={() => void emergencyStop()}>
               {t("securityReview.emergencyStop")}
             </Button>
@@ -342,15 +342,15 @@ export default function SecurityReviewPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Label htmlFor="review-title">{t("securityReview.name")}</Label>
-            <Input id="review-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
+            <Input id="review-title" data-testid="review-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
             {kind === "proposal" ? (
               <>
                 <Label htmlFor="review-change">{t("securityReview.change")}</Label>
-                <Input id="review-change" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} disabled={busy} />
+                <Input id="review-change" data-testid="review-change" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} disabled={busy} />
                 <Label htmlFor="review-test">{t("securityReview.testPlan")}</Label>
-                <Input id="review-test" value={testPlan} onChange={(e) => setTestPlan(e.target.value)} disabled={busy} />
+                <Input id="review-test" data-testid="review-test" value={testPlan} onChange={(e) => setTestPlan(e.target.value)} disabled={busy} />
                 <Label htmlFor="review-rollback">{t("securityReview.rollback")}</Label>
-                <Input id="review-rollback" value={rollbackPlan} onChange={(e) => setRollbackPlan(e.target.value)} disabled={busy} />
+                <Input id="review-rollback" data-testid="review-rollback" value={rollbackPlan} onChange={(e) => setRollbackPlan(e.target.value)} disabled={busy} />
               </>
             ) : (
               <>
@@ -374,7 +374,7 @@ export default function SecurityReviewPage() {
                 )}
               </>
             )}
-            <Button type="button" onClick={() => void create()} disabled={busy || !title.trim()}>
+            <Button type="button" data-testid="save-revision" onClick={() => void create()} disabled={busy || !title.trim()}>
               {t("common.save")}
             </Button>
           </CardContent>
@@ -436,10 +436,10 @@ export default function SecurityReviewPage() {
             {canApprove && userID !== change.author_id &&
               (change.status === "draft" || change.status === "pending_approval") && (
                 <>
-                  <Button type="button" disabled={busy} onClick={() => void decide(change.id, true)}>
+                  <Button type="button" data-testid="approve-revision" disabled={busy} onClick={() => void decide(change.id, true)}>
                     {t("securityReview.approve")}
                   </Button>
-                  <Button type="button" variant="outline" disabled={busy} onClick={() => void decide(change.id, false)}>
+                  <Button type="button" variant="outline" data-testid="reject-revision" disabled={busy} onClick={() => void decide(change.id, false)}>
                     {t("securityReview.reject")}
                   </Button>
                 </>
@@ -447,7 +447,7 @@ export default function SecurityReviewPage() {
             {change.status === "approved" &&
               !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
               canApprove && (
-                <Button type="button" variant="outline" disabled={busy} onClick={() => void evaluateGate(change)}>
+                <Button type="button" variant="outline" data-testid="evaluate-gate" disabled={busy} onClick={() => void evaluateGate(change)}>
                   {t("securityReview.gate")}
                 </Button>
               )}
@@ -463,13 +463,13 @@ export default function SecurityReviewPage() {
               !revisions.some((other) => other.group_id === change.group_id && other.revision > change.revision) &&
               !handoffs.some((h) => h.revision_id === change.id) &&
               (kind === "proposal" ? canApprove : canWrite) && (
-                <Button type="button" variant="outline" disabled={busy} onClick={() => void handoff(change)}>
+                <Button type="button" variant="outline" data-testid="request-gates" disabled={busy} onClick={() => void handoff(change)}>
                   {t(kind === "proposal" ? "securityReview.requestGates" : "securityReview.openEvidence")}
                 </Button>
               )}
           </CardContent>
           {gates.filter((gate) => gate.revision_id === change.id).slice(0, 1).map((gate) => (
-            <CardContent key={`gate-${gate.id}`} className="flex flex-col gap-1">
+            <CardContent key={`gate-${gate.id}`} className="flex flex-col gap-1" data-testid="gate-result" data-status={gate.status}>
               <p className={gate.status === "ready" ? "text-sm text-emerald-500" : "text-sm text-amber-500"}>
                 {gate.status === "ready" ? t("securityReview.gateReady") : t("securityReview.gateBlocked")}
               </p>

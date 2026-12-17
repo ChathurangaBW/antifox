@@ -1,12 +1,16 @@
 // Browser E2E for the security review and settings surfaces.
-// Requires a running web + API pair; run-security-review.sh provisions both.
+// Requires a running web + API pair; run-security-review.sh provisions both,
+// generates the policy signing key and passes it through the environment.
+import crypto from "node:crypto";
 import { chromium } from "playwright";
 
 const base = process.env.ANTIFOX_WEB_URL ?? "http://127.0.0.1:13000";
+const apiBase = process.env.ANTIFOX_API_URL ?? "http://127.0.0.1:18787";
 const username = process.env.ANTIFOX_E2E_USER ?? "admin";
 const password = process.env.ANTIFOX_E2E_PASSWORD;
-if (!password) {
-  console.error("ANTIFOX_E2E_PASSWORD is required");
+const policyKey = process.env.ANTIFOX_E2E_POLICY_PRIVATE_KEY;
+if (!password || !policyKey) {
+  console.error("ANTIFOX_E2E_PASSWORD and ANTIFOX_E2E_POLICY_PRIVATE_KEY are required");
   process.exit(2);
 }
 
@@ -16,31 +20,53 @@ const check = (condition, message) => {
 };
 
 const browser = await chromium.launch();
-try {
-  const page = await browser.newPage();
-  page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
-
+const login = async (page, user) => {
   await page.goto(`${base}/login`, { waitUntil: "domcontentloaded" });
-  await page.fill("#username", username);
+  await page.fill("#username", user);
   await page.fill("#password", password);
   await page.click('button[type="submit"]');
   await page.waitForURL("**/function/tasks", { timeout: 30000 });
+};
 
+try {
+  const now = Date.now();
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
+  await login(page, username);
+
+  // --- Settings: signed policy bundle and sealed audit timeline ---
   await page.goto(`${base}/system/settings`, { waitUntil: "domcontentloaded" });
   for (const id of ["feed-sources", "policy-bundles", "security-timeline"]) {
     await page.locator(`[data-testid="${id}"]`).waitFor({ timeout: 30000 });
   }
+  const policyID = `browser-policy-${now}`;
+  const bundle = JSON.stringify({
+    version: 1,
+    policy_id: policyID,
+    issued_at: new Date(now - 3600_000).toISOString(),
+    expires_at: new Date(now + 3600_000).toISOString(),
+    policies: [{ id: "browser-deny", action: "deny", match: "tool_name == 'fixture-inert'" }],
+  });
+  const signature = crypto.sign("sha256", Buffer.from(bundle), policyKey).toString("base64");
+  await page.fill('[data-testid="policy-bundle-input"]', bundle);
+  await page.fill('[data-testid="policy-signature-input"]', signature);
+  await page.click('[data-testid="submit-policy-bundle"]');
+  await page.locator('[data-testid="policy-bundle-row"]').filter({ hasText: policyID }).waitFor({ timeout: 15000 });
+  await page.click('[data-testid="seal-timeline"]');
+  await page.locator('[data-testid="timeline-segment"]').first().waitFor({ timeout: 15000 });
 
+  // --- Review page: evidence parser and rule intake ---
   await page.goto(`${base}/system/security-review`, { waitUntil: "domcontentloaded" });
   await page.locator('[data-testid="security-review"]').waitFor({ timeout: 30000 });
   await page.fill('[data-testid="evidence-input"]', "host,severity,message\nnode-a,high,browser fixture\n");
   await page.click('[data-testid="parse-evidence"]');
   const records = page.locator('[data-testid="evidence-records"]');
   await records.waitFor({ timeout: 15000 });
-  const text = await records.innerText();
-  check(text.includes("csv"), `missing csv format in: ${text}`);
-  check(text.includes("node-a"), `missing parsed host in: ${text}`);
-  check(text.includes("browser fixture"), `missing parsed message in: ${text}`);
+  const evidenceText = await records.innerText();
+  check(evidenceText.includes("csv"), `missing csv format in: ${evidenceText}`);
+  check(evidenceText.includes("node-a"), `missing parsed host in: ${evidenceText}`);
+  check(evidenceText.includes("browser fixture"), `missing parsed message in: ${evidenceText}`);
 
   await page.fill('[data-testid="rule-input"]', 'alert tcp any any -> any 80 (msg:"Browser rule"; sid:3000001;)');
   await page.click('[data-testid="parse-rule"]');
@@ -51,6 +77,65 @@ try {
   check(ruleText.includes("Browser rule"), `missing rule name in: ${ruleText}`);
   await page.click('[data-testid="quarantine-rule"]');
   await page.locator('[data-testid="rule-quarantine-list"]').getByText(/Browser rule/).waitFor({ timeout: 15000 });
+
+  // --- Two-approver proposal, release gate and emergency stop ---
+  const title = `Browser proposal ${now}`;
+  await page.fill('[data-testid="review-title"]', title);
+  await page.fill('[data-testid="review-change"]', "Browser fixture change");
+  await page.fill('[data-testid="review-test"]', "Browser fixture test");
+  await page.fill('[data-testid="review-rollback"]', "Browser fixture rollback");
+  await page.click('[data-testid="save-revision"]');
+  await page.getByText(title, { exact: false }).first().waitFor({ timeout: 15000 });
+
+  const token = await page.evaluate(() => localStorage.getItem("antifox_token"));
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const rolesResponse = await fetch(`${apiBase}/api/rbac/roles`, { headers });
+  if (!rolesResponse.ok) throw new Error(`roles: ${rolesResponse.status}`);
+  const roles = await rolesResponse.json();
+  const approveRole = (roles.roles ?? []).find((role) => (role.permissions ?? []).includes("security:approve"));
+  if (!approveRole) throw new Error("no role with security:approve");
+  const approvers = [];
+  for (const suffix of ["a", "b"]) {
+    const name = `e2e-approver-${suffix}-${now}`;
+    const created = await fetch(`${apiBase}/api/rbac/users`, {
+      method: "POST", headers,
+      body: JSON.stringify({ username: name, display_name: name, password, enabled: true, role_ids: [approveRole.id] }),
+    });
+    if (!created.ok) throw new Error(`create approver ${name}: ${created.status}`);
+    approvers.push(name);
+  }
+  for (const approver of approvers) {
+    const approverContext = await browser.newContext();
+    const approverPage = await approverContext.newPage();
+    await login(approverPage, approver);
+    await approverPage.goto(`${base}/system/security-review`, { waitUntil: "domcontentloaded" });
+    const approve = approverPage.locator('[data-testid="approve-revision"]').first();
+    await approve.waitFor({ timeout: 30000 });
+    await Promise.all([
+      approverPage.waitForResponse((response) => response.url().includes("/approve") && response.request().method() === "POST"),
+      approve.click(),
+    ]);
+    await approverContext.close();
+  }
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const requestGates = page.locator('[data-testid="request-gates"]').first();
+  await requestGates.waitFor({ timeout: 30000 });
+  await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/release-request")),
+    requestGates.click(),
+  ]);
+  const evaluateGate = page.locator('[data-testid="evaluate-gate"]').first();
+  await evaluateGate.waitFor({ timeout: 15000 });
+  await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/gate") && response.request().method() === "POST"),
+    evaluateGate.click(),
+  ]);
+  await page.locator('[data-testid="gate-result"][data-status="ready"]').first().waitFor({ timeout: 15000 });
+
+  await page.fill('[data-testid="emergency-reason"]', "browser E2E drill");
+  await page.click('[data-testid="emergency-stop"]');
+  await page.waitForURL("**/login", { timeout: 30000 });
 } finally {
   await browser.close();
 }

@@ -41,7 +41,11 @@ wait_for() {
 }
 
 go build -o "$data/antifox" "$repo/cmd/antifox"
-(cd "$repo" && exec env ANTIFOX_PG_DSN="$ANTIFOX_E2E_PG_DSN" "$data/antifox" \
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$data/policy.key" 2>/dev/null
+openssl pkey -in "$data/policy.key" -pubout -out "$data/policy.pub" 2>/dev/null
+policy_public_key=$(cat "$data/policy.pub")
+policy_private_key=$(cat "$data/policy.key")
+(cd "$repo" && exec env ANTIFOX_PG_DSN="$ANTIFOX_E2E_PG_DSN" ANTIFOX_POLICY_PUBLIC_KEY="$policy_public_key" "$data/antifox" \
   -addr "127.0.0.1:$api_port" -proxy "" -data "$data/data" >"$api_log" 2>&1) &
 api_pid=$!
 if ! wait_for "http://127.0.0.1:$api_port/api/auth/status"; then
@@ -62,5 +66,6 @@ if ! wait_for "http://127.0.0.1:$web_port/login"; then
   exit 1
 fi
 
-ANTIFOX_WEB_URL="http://127.0.0.1:$web_port" ANTIFOX_E2E_PASSWORD="$password" \
+ANTIFOX_WEB_URL="http://127.0.0.1:$web_port" ANTIFOX_API_URL="http://127.0.0.1:$api_port" \
+  ANTIFOX_E2E_PASSWORD="$password" ANTIFOX_E2E_POLICY_PRIVATE_KEY="$policy_private_key" \
   node "$here/security-review.mjs"
