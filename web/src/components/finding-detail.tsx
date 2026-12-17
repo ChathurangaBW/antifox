@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 
 import { CameraIcon, CheckIcon, ChevronDownIcon, CopyIcon, ExternalLinkIcon, ImagePlusIcon, Link2Icon, Loader2Icon, PencilIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldQuestionIcon, ShieldXIcon, SparklesIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -612,7 +613,7 @@ function ReproductionSection({
             onClick={() => setLightbox(null)}
           />
           <button type="button" aria-label={t("common.close")} className="relative max-h-full max-w-full" onClick={() => setLightbox(null)}>
-            <img src={lightbox} alt="evidence" className="max-h-[calc(100vh-3rem)] max-w-full rounded-md object-contain shadow-2xl" />
+            <Image unoptimized src={lightbox} alt="evidence" width={1600} height={900} className="max-h-[calc(100vh-3rem)] max-w-full rounded-md object-contain shadow-2xl" />
           </button>
           <button
             type="button"
@@ -709,9 +710,12 @@ function EvidenceStrip({
             className="block w-full cursor-zoom-in"
             onClick={() => onZoom(it.url)}
           >
-            <img
+            <Image
+              unoptimized
               src={it.url}
               alt={it.evidence.caption || "evidence"}
+              width={320}
+              height={192}
               className="h-24 w-full bg-muted object-cover"
             />
           </button>

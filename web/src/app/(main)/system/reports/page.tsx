@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 
 import { DownloadIcon, FileTextIcon, ImageIcon, Loader2Icon, PencilIcon, PlusIcon, SparklesIcon, TrashIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -367,8 +368,7 @@ export default function ReportsPage() {
             <div className="flex items-center gap-3">
               <div className="flex size-16 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
                 {s.logo_path ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={logoUrl(s.logo_path)} alt="logo" className="max-h-full max-w-full object-contain" />
+                  <Image unoptimized src={logoUrl(s.logo_path)} alt="logo" width={64} height={64} className="max-h-full max-w-full object-contain" />
                 ) : (
                   <ImageIcon className="size-6 text-muted-foreground/50" />
                 )}
