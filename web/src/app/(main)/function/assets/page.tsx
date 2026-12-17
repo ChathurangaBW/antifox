@@ -435,7 +435,7 @@ export default function AssetsPage() {
     let cancelled = false;
     const clause = `task_id==${taskFilter}`;
     const types = TABS.filter((t) => t.key !== "company").map((t) => t.key);
-    Promise.all(
+    void Promise.all(
       types.map((type) =>
         api
           .searchAssets(clause, type, 1, 0)
@@ -899,7 +899,7 @@ export default function AssetsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>{tr("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
+              onClick={(e) => { e.preventDefault(); void confirmDelete(); }}
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -935,7 +935,7 @@ export default function AssetsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={companyDeleting}>{tr("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); confirmDeleteCompany(); }}
+              onClick={(e) => { e.preventDefault(); void confirmDeleteCompany(); }}
               disabled={companyDeleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

@@ -91,7 +91,7 @@ export default function ApprovalsPage() {
   }
 
   React.useEffect(() => {
-    load();
+    void load();
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, []);

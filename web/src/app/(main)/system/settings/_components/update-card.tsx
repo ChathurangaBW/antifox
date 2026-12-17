@@ -51,7 +51,7 @@ export function UpdateCard() {
   );
 
   React.useEffect(() => {
-    check(false);
+    void check(false);
     return () => esRef.current?.close();
   }, [check]);
 
@@ -97,7 +97,7 @@ export function UpdateCard() {
       setProgress(p);
       if (p.phase === "staged") {
         es.close();
-        waitForRestart(prevVersion); // server exits ~1.5s after staging
+        void waitForRestart(prevVersion); // server exits ~1.5s after staging
       } else if (p.phase === "failed") {
         es.close();
         setBusy(false);
@@ -130,7 +130,7 @@ export function UpdateCard() {
       const prev = info?.current ?? "";
       await api.updateRollback();
       toast.success(t("update.rollingBack"));
-      waitForRestart(prev);
+      await waitForRestart(prev);
     } catch (e) {
       setBusy(false);
       toast.error(t("update.rollbackFailed", { msg: (e as Error).message }));

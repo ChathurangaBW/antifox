@@ -177,7 +177,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         if (alive) setLoaded(true);
       }
     };
-    load();
+    void load();
     const timer = setInterval(load, 10_000);
     return () => { alive = false; clearInterval(timer); };
   }, [taskId]);

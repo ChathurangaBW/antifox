@@ -184,7 +184,7 @@ export default function TrafficPage() {
           if (alive) setTraffic(r);
         })
         .catch(() => {});
-    load();
+    void load();
     const t = page === 0 ? setInterval(load, 5000) : null;
     return () => {
       alive = false;

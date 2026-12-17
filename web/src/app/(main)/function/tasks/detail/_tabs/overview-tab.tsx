@@ -78,12 +78,14 @@ export function OverviewTab({ taskId, observation }: { taskId: string; observati
           setFindings(work[1]);
         }
         setDetailsStale(!work);
+      } catch {
+        if (!cancelled) setDetailsStale(true);
       } finally {
         if (!cancelled) timer = setTimeout(load, 3000);
       }
     };
 
-    load();
+    void load();
     return () => {
       cancelled = true;
       clearTimeout(timer);

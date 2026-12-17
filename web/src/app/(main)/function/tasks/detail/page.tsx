@@ -81,7 +81,7 @@ function TaskDetailInner({ id }: { id: string }) {
       api.interceptTask(id)
         .then((rows) => { if (alive) setInterceptPendingCount(rows.filter((r) => r.status === "pending").length); })
         .catch(() => {});
-    load();
+    void load();
     const t = setInterval(load, 5000);
     return () => { alive = false; clearInterval(t); };
   }, [id]);

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import {
   RadioIcon,
   BrainIcon,
@@ -217,7 +218,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
           if (alive) setTaskTokens(r.total);
         })
         .catch(() => {});
-    load();
+    void load();
     const t = setInterval(load, 5000);
     return () => {
       alive = false;
@@ -231,7 +232,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
       api.interceptTask(taskId)
         .then((rows) => { if (alive) setPendingIntercepts(rows.filter((r) => r.status === "pending")); })
         .catch(() => {});
-    load();
+    void load();
     const t = setInterval(load, 5000);
     return () => { alive = false; clearInterval(t); };
   }, [taskId]);
@@ -303,7 +304,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
       api.intents(taskId).then((nodes) => {
         if (active) setIntents(nodes);
       }).catch(() => {});
-    load();
+    void load();
     const t = setInterval(load, 5000);
     return () => {
       active = false;
@@ -513,7 +514,9 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   function stop() {
     if (stopping) return;
     setStopping(true);
-    api.stopChat(taskId).finally(() => setStopping(false));
+    api.stopChat(taskId)
+      .catch((e) => toast.error((e as Error).message))
+      .finally(() => setStopping(false));
   }
 
   function send() {

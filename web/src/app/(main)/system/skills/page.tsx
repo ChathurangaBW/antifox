@@ -194,7 +194,7 @@ export default function SkillsPage() {
   function onUploadPick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = ""; // reset so picking the same file again re-fires
-    if (f) uploadZip(f);
+    if (f) void uploadZip(f);
   }
 
   React.useEffect(() => {
@@ -440,7 +440,7 @@ export default function SkillsPage() {
                   <FolderPlusIcon className="size-3 text-muted-foreground" />
                 </Button>
                 <Button size="icon" variant="ghost" className="size-5" title={t("skills.deleteFolder")}
-                  onClick={(e) => { e.stopPropagation(); deletePath(skill, node.path); }}>
+                  onClick={(e) => { e.stopPropagation(); void deletePath(skill, node.path); }}>
                   <Trash2Icon className="size-3 text-destructive" />
                 </Button>
               </span>
@@ -472,7 +472,7 @@ export default function SkillsPage() {
           <span className="flex-1 truncate font-mono text-xs">{node.name}</span>
           <Button size="icon" variant="ghost" className="ml-auto hidden size-5 group-hover:flex"
             title={t("skills.deleteFile")}
-            onClick={(e) => { e.stopPropagation(); deletePath(skill, node.path); }}>
+            onClick={(e) => { e.stopPropagation(); void deletePath(skill, node.path); }}>
             <Trash2Icon className="size-3 text-destructive" />
           </Button>
         </div>
@@ -576,7 +576,7 @@ export default function SkillsPage() {
                           <FolderPlusIcon className="size-3 text-muted-foreground" />
                         </Button>
                         <Button size="icon" variant="ghost" className="size-5" title={t("skills.deleteSkill")}
-                          onClick={(e) => { e.stopPropagation(); deleteSkill(s.name); }}>
+                          onClick={(e) => { e.stopPropagation(); void deleteSkill(s.name); }}>
                           <Trash2Icon className="size-3 text-destructive" />
                         </Button>
                       </span>

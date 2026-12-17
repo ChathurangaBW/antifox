@@ -327,7 +327,7 @@ function AuditLogPanel() {
   }, [category, result, page, t]);
 
   React.useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   function changeCategory(v: string) {

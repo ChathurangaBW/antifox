@@ -238,7 +238,7 @@ export default function DashboardPage() {
         /* transient errors — next poll retries */
       }
     };
-    load();
+    void load();
     const t = setInterval(load, 5000);
     return () => { alive = false; clearInterval(t); };
   }, []);
@@ -285,7 +285,7 @@ export default function DashboardPage() {
         /* transient errors */
       }
     };
-    load();
+    void load();
     const t = setInterval(load, 15000);
     return () => { alive = false; clearInterval(t); };
   }, []);
@@ -316,7 +316,7 @@ export default function DashboardPage() {
         /* transient errors — next poll retries */
       }
     };
-    load();
+    void load();
     const t = setInterval(load, 15000);
     return () => { alive = false; clearInterval(t); };
   }, [selectedTask]);
@@ -350,7 +350,7 @@ export default function DashboardPage() {
     let alive = true;
     const load = () =>
       api.activity(activityTaskId, { limit: 30 }).then((r) => { if (alive) setActivity(r.items); }).catch(() => {});
-    load();
+    void load();
     const t = setInterval(load, 5000);
     return () => { alive = false; clearInterval(t); };
   }, [activityTaskId]);

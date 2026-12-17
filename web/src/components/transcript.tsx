@@ -320,11 +320,13 @@ function ToolBlock({
           .join("\n\n"),
       );
       loadedKey.current = detailKey;
+    }).catch(() => {
+      if (live) setDetail(t("transcript.tool.loadFailed"));
     });
     return () => {
       live = false;
     };
-  }, [open, detailKey, use, result, getDetail]);
+  }, [open, detailKey, use, result, getDetail, cmdLabel, t, toolName]);
 
   function toggle() {
     setOpen((o) => !o);
@@ -389,11 +391,13 @@ function MessageBlock({
       if (!live) return;
       setDetail(group.steps.map((s, i) => `【${kindLabel(s.kind, t)}】\n${parts[i]}`).join("\n\n"));
       loadedKey.current = detailKey;
+    }).catch(() => {
+      if (live) setDetail(t("transcript.tool.loadFailed"));
     });
     return () => {
       live = false;
     };
-  }, [open, detailKey, group.steps, getDetail]);
+  }, [open, detailKey, group.steps, getDetail, t]);
 
   function toggle() {
     setOpen((o) => !o);
