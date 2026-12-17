@@ -98,7 +98,7 @@ export default function ReportsPage() {
   const [tplForm, setTplForm] = React.useState<ReportTemplate>(emptyTemplate());
 
   const loadReports = React.useCallback(() => {
-    api.reports().then(setReports).catch(() => {});
+    api.reports().then(setReports).catch((e) => toast.error((e as Error).message, { id: "reports-load" }));
   }, []);
   // resolve the unified task label (Name Priority→#id·Description) for the list, consistent
   // with findings/dashboard/assets; falls back to the stored task_desc.
@@ -121,11 +121,11 @@ export default function ReportsPage() {
       .catch((e) => toast.error((e as Error).message));
   }
   const loadTemplates = React.useCallback(() => {
-    api.reportTemplates().then(setTemplates).catch(() => {});
+    api.reportTemplates().then(setTemplates).catch((e) => toast.error((e as Error).message));
   }, []);
 
   React.useEffect(() => {
-    api.reportSettings().then((r) => setS({ ...r, personnel: r.personnel ?? [] })).catch(() => {});
+    api.reportSettings().then((r) => setS({ ...r, personnel: r.personnel ?? [] })).catch((e) => toast.error((e as Error).message));
     loadReports();
     loadTemplates();
   }, [loadReports, loadTemplates]);
@@ -192,7 +192,7 @@ export default function ReportsPage() {
     setTaskFindings([]);
     setSelFindings(new Set());
     setShowAllFindings(false);
-    api.tasks().then((r) => setTasks(r.tasks)).catch(() => {});
+    api.tasks().then((r) => setTasks(r.tasks)).catch((e) => toast.error((e as Error).message));
     setDialogOpen(true);
   }
 
@@ -266,7 +266,7 @@ export default function ReportsPage() {
             toast.error(t("reports.genFailed", { msg: j.error ?? "" }));
           }
         })
-        .catch(() => {});
+        .catch((e) => toast.error((e as Error).message, { id: `report-status-${taskId}` }));
     }, 5000);
   }
 

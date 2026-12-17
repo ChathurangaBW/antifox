@@ -71,11 +71,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const [settings, setSettings] = React.useState<Settings | null>(null);
 
   React.useEffect(() => {
-    api.mcpServers().then(setMcp).catch(() => {});
-    api.skills().then(setSkills).catch(() => {});
-    api.tools().then(setTools).catch(() => {});
-    api.settings().then(setSettings).catch(() => {});
-    api.llmProfiles().then(setProfiles).catch(() => {});
+    api.mcpServers().then(setMcp).catch((e) => toast.error((e as Error).message));
+    api.skills().then(setSkills).catch((e) => toast.error((e as Error).message));
+    api.tools().then(setTools).catch((e) => toast.error((e as Error).message));
+    api.settings().then(setSettings).catch((e) => toast.error((e as Error).message));
+    api.llmProfiles().then(setProfiles).catch((e) => toast.error((e as Error).message));
   }, []);
   // global gates: traffic tools need Flow capture, web search needs the master switch.
   const captureOn = !!settings?.traffic_capture;
@@ -240,7 +240,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
     } catch (e) {
       toast.error(tr("agentEditor.toast.toolBindFailed", { msg: (e as Error).message }));
       reload();
-      api.tools().then(setTools).catch(() => {});
+      api.tools().then(setTools).catch((e) => toast.error((e as Error).message));
     }
   }
 

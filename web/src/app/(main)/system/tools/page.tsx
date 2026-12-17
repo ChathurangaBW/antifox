@@ -436,8 +436,8 @@ export default function ToolsPage() {
   }, []);
   React.useEffect(() => {
     reload();
-    api.agents().then(setAgents).catch(() => {});
-    api.settings().then((s) => setCaptureOn(!!s.traffic_capture)).catch(() => {});
+    api.agents().then(setAgents).catch((e) => toast.error((e as Error).message));
+    api.settings().then((s) => setCaptureOn(!!s.traffic_capture)).catch((e) => toast.error((e as Error).message));
     // Registry rows can change outside this page (agent, CLI, another admin).
     const onFocus = () => reload();
     window.addEventListener("focus", onFocus);

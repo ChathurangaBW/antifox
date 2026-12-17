@@ -74,7 +74,7 @@ export default function KnowledgePage() {
   const fileRef = React.useRef<HTMLInputElement>(null);
   // task list for the task-scope picker (so Mission knowledge lands on the right task, not global)
   const [tasks, setTasks] = React.useState<Task[]>([]);
-  React.useEffect(() => { api.tasks().then((r) => setTasks(r.tasks)).catch(() => {}); }, []);
+  React.useEffect(() => { api.tasks().then((r) => setTasks(r.tasks)).catch((e) => toast.error((e as Error).message)); }, []);
 
   // config dialog
   const [cfgOpen, setCfgOpen] = React.useState(false);
@@ -88,10 +88,10 @@ export default function KnowledgePage() {
 
   const loadDocs = React.useCallback(() => {
     setLoading(true);
-    api.knowledgeDocs(scope, 0).then(setDocs).catch(() => {}).finally(() => setLoading(false));
+    api.knowledgeDocs(scope, 0).then(setDocs).catch((e) => toast.error((e as Error).message)).finally(() => setLoading(false));
   }, [scope]);
   const loadCfg = React.useCallback(() => {
-    api.knowledgeConfig().then(setCfg).catch(() => {});
+    api.knowledgeConfig().then(setCfg).catch((e) => toast.error((e as Error).message));
   }, []);
 
   React.useEffect(() => { loadDocs(); }, [loadDocs]);
@@ -174,7 +174,7 @@ export default function KnowledgePage() {
   }
 
   function openLogs() {
-    api.knowledgeLogs().then(setLogs).catch(() => {});
+    api.knowledgeLogs().then(setLogs).catch((e) => toast.error((e as Error).message));
     setLogsOpen(true);
   }
 

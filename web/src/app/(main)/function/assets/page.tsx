@@ -264,14 +264,14 @@ export default function AssetsPage() {
 
   // Companies + per-type counts (tab badges) — loaded on demand, no background polling.
   const loadMeta = React.useCallback(() => {
-    api.assetCounts().then(setCounts).catch(() => {});
-    api.tasks().then((r) => setTasks(r.tasks)).catch(() => {});
+    api.assetCounts().then(setCounts).catch((e) => toast.error((e as Error).message, { id: "asset-counts-load" }));
+    api.tasks().then((r) => setTasks(r.tasks)).catch((e) => toast.error((e as Error).message));
   }, []);
 
   // Companies reload scoped to the selected task (Enterprise tab respects the task filter:
   // only companies owning assets in the task are shown; "all" ⇒ global).
   React.useEffect(() => {
-    api.companies(taskFilter === "all" ? 0 : Number(taskFilter)).then(setCompanies).catch(() => {});
+    api.companies(taskFilter === "all" ? 0 : Number(taskFilter)).then(setCompanies).catch((e) => toast.error((e as Error).message, { id: "asset-companies-load" }));
   }, [taskFilter, refreshKey]);
 
   // Manual refresh: reload counts/companies and re-fetch the current page.
