@@ -351,8 +351,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 		}
 		// shell hints: user-defined kind="shell" tools are not callable — they are
 		// environment declarations that tell the model which command-line tools are
-		// registered (and whether each binary is currently installed or can be installed
-		// on demand via ensure_kali_tool / antifox-tool). Collect the ones bound to this
+		// registered (and whether each binary is currently installed). Collect the ones bound to this
 		// agent and append to Bash's description when Bash decoration is enabled.
 		if !actool.InteractiveShellDisabled() {
 			var shellHints []string
@@ -362,7 +361,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 				}
 			}
 			if len(shellHints) > 0 {
-				note := "\n\nCLI tools registered in this Bash environment (call directly via Bash; if a tool is marked [not installed], call ensure_kali_tool or run `antifox-tool install <name>` to install the latest release on demand):\n" + strings.Join(shellHints, "\n")
+				note := "\n\nCLI tools registered in this Bash environment (call directly via Bash; if a tool is marked [not installed], provision it in a trusted image — runtime installation is disabled):\n" + strings.Join(shellHints, "\n")
 				for i, t := range out {
 					if t.Name() == "Bash" {
 						out[i] = agent.DecorateTool(t, t.Description()+note, t.InputSchema())

@@ -24,7 +24,7 @@ and documentation are reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
-| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, report/extract, update-smoke, ripgrep/npm and version/installation child paths; Windows `taskkill` and browser-fixture children are filtered too. Inert `-race` probes and a two-engagement native worker boundary fixture passed. Runtime tool install/update via the built-in API/agent/standalone helper now refuses before launching an unsandboxed installer; status remains available. Version probes and other unsandboxed same-UID processes can still read controller files: no complete filesystem isolation or all-platform parity. |
+| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, report/extract, update-smoke, ripgrep/npm and legacy installation child paths; Windows `taskkill` and browser-fixture children are filtered too. Runtime tool install/update refuses before starting an unsandboxed installer, and PATH-based status now refuses to run version probes; inert `-race` tests cover both boundaries. Other unsandboxed same-UID children still have controller filesystem access: no complete isolation or all-platform parity. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
@@ -97,10 +97,11 @@ and documentation are reviewed rather than blindly imported.
   environment. The ripgrep search child and both npm resolution/install
   children also filter inherited secrets. Child-process `-race` tests verify
   their actual environment with synthetic secrets and retained region/smoke
-  flags. Installation probes, post-install shell, git, pip and apt now use a
-  shared filtered child environment; `TestInstallerChildFiltersControllerCredentials`
-  exercises the actual version-probe path plus inert helper subprocesses with
-  `-race`, without installing or fetching any packages. The Windows `taskkill`
+  flags. Legacy post-install shell, git, pip and apt use a shared filtered
+  child environment behind the fail-closed installer gate;
+  `TestInstallerChildFiltersControllerCredentials` exercises inert helper
+  subprocesses with `-race`, without installing or fetching any packages.
+  The Windows `taskkill`
   child is filtered and cross-compiles, but has no Windows runtime test. Existing
   opt-in `check-worker-isolation.py --antifox-native --race` verifies that
   Bash, PTY, Python and stdio MCP children inside a Linux namespace cannot
@@ -118,10 +119,14 @@ and documentation are reviewed rather than blindly imported.
   helper without network access. **This changes runtime tool installation
   behavior intentionally:** provision via the trusted deployment image until a
   filesystem-isolated installer is implemented and independently qualified.
-  Installed-tool version probes and arbitrary unisolated same-UID commands
-  still have filesystem access, so this is a fail-closed installer mitigation,
-  not full credential-isolation parity. An older running binary or preexisting
-  helper script remains a rollout concern until replaced.
+  Installed-tool version probes requested through catalog status now return
+  PATH-based status and a non-secret "version probe unavailable" message
+  without running the executable. `TestToolVersionProbeRefusesUnisolatedFilesystemAccess`
+  checks the direct and public status entry paths against an inert, canary-reading
+  executable with `-race`. Other unisolated same-UID children retain filesystem
+  access: these fail-closed mitigations do **not** establish credential-isolation
+  parity. An older running binary or preexisting helper script remains a
+  rollout concern until replaced.
 - `go test ./... -count=1 -timeout 5m` passes using a disposable PostgreSQL
   database and disposable opt-out fixture. This does **not** verify live
   six-node behavior, filesystem credential isolation, or complete parity.
@@ -157,10 +162,10 @@ and documentation are reviewed rather than blindly imported.
   a subsequent explicit re-enable. A disposable-DB handler test covers status,
   replacement, and re-enable; the opt-in disposable browser test described
   below now exercises those controls through the current static export.
-- The harmless tool-version probe also filters inherited controller secrets;
-  `TestToolVersionProbeDoesNotInheritControllerCredentials` checks its real
-  child process with `-race`. The separate installer fixture above now checks
-  filtered environments, not installer filesystem isolation.
+- Catalog status no longer executes a version probe because a same-UID
+  executable could read controller files despite environment filtering.
+  `TestToolVersionProbeRefusesUnisolatedFilesystemAccess` checks refusal
+  against an inert file-access fixture with `-race`; see item 12 above.
 
 ### Feed credential groundwork (not an active intelligence hub)
 

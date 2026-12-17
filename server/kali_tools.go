@@ -1434,7 +1434,8 @@ func formatShellHint(row *db.Tool) string {
 	return fmt.Sprintf("- %s [not installed — provision in the trusted image]: %s", row.Key, row.Description)
 }
 
-// installerCommand is shared by version checks and every installer subprocess.
+// installerCommand is shared by legacy installation subprocesses behind the
+// fail-closed installer boundary. Version status no longer starts a child.
 // These commands run with the controller's OS privileges; filtering inherited
 // variables limits credential disclosure but does NOT isolate its filesystem.
 func installerCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
@@ -1443,9 +1444,10 @@ func installerCommand(ctx context.Context, name string, args ...string) *exec.Cm
 	return cmd
 }
 
-// CheckKaliToolStatus inspects whether a catalog tool is installed and optionally
-// probes its version string.
-func CheckKaliToolStatus(ctx context.Context, sp KaliToolSpec, probeVersion bool) KaliToolStatus {
+// CheckKaliToolStatus checks PATH without executing the installed binary.
+// A version command can read controller files even with a filtered environment;
+// until it has a filesystem boundary, version requests fail closed.
+func CheckKaliToolStatus(_ context.Context, sp KaliToolSpec, probeVersion bool) KaliToolStatus {
 	st := KaliToolStatus{
 		Key:           sp.Key,
 		Binary:        sp.Binary,
@@ -1462,18 +1464,7 @@ func CheckKaliToolStatus(ctx context.Context, sp KaliToolSpec, probeVersion bool
 	st.Installed = true
 	st.Path = p
 	if probeVersion && len(sp.VersionArgs) > 0 {
-		vctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-		defer cancel()
-		cmd := installerCommand(vctx, p, sp.VersionArgs...)
-		out, _ := cmd.CombinedOutput()
-		line := strings.TrimSpace(string(out))
-		if idx := strings.IndexByte(line, '\n'); idx >= 0 {
-			line = strings.TrimSpace(line[:idx])
-		}
-		if len(line) > 120 {
-			line = strings.ToValidUTF8(line[:120], "")
-		}
-		st.Version = line
+		st.Message = "version probe unavailable until executable filesystem isolation is qualified"
 	}
 	return st
 }
@@ -1919,7 +1910,7 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 		"Check status for a tool in the Kali & ProjectDiscovery CLI catalog ("+strings.Join(kaliToolKeys(), ", ")+"). Install/update are unavailable until a filesystem-isolated installer is qualified; provision binaries in the trusted image.",
 		objSchema(map[string]any{
 			"tool":   strParam("Tool name (e.g. `httpx`, `nuclei`, `subfinder`, `dnsx`, `naabu`, `katana`, `ffuf`, `sqlmap`, `dalfox`, `jwt_tool`, `testssl`, `arjun`), category (`recon`, `web_discovery`, `vuln_scan`, `exploitation`, `auth_crypto`, `networking`, `reverse_engineering`), or `all`."),
-			"action": strParam("`status` (check if installed; default). `install`/`update` currently fail closed; provision in the trusted image."),
+			"action": strParam("`status` (check if installed without executing a version probe; default). `install`/`update` currently fail closed; provision in the trusted image."),
 		}, "tool"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var req struct {
@@ -1981,7 +1972,8 @@ func (s *Server) toolEnsureKaliTool() actool.CoreTool {
 	)
 }
 
-// GET /api/tools/kali — returns the Kali & ProjectDiscovery catalog with live install status.
+// GET /api/tools/kali — returns PATH-based install status; version requests
+// never execute a binary while filesystem isolation is unavailable.
 func (s *Server) pgListKaliTools(w http.ResponseWriter, r *http.Request) {
 	ensureKaliBinDir(s.dataDir)
 	probeVer := r.URL.Query().Get("version") == "true"

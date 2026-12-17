@@ -40,8 +40,9 @@ printf "inert fixture version 1\n"
 		Key: "synthetic-environment-fixture", Binary: fixture,
 		VersionArgs: []string{"--version"},
 	}, true)
-	if !status.Installed || status.Version != "inert fixture version 1" {
-		t.Fatalf("actual version probe inherited credentials: %+v", status)
+	if !status.Installed || status.Version != "" ||
+		!strings.Contains(status.Message, "version probe unavailable") {
+		t.Fatalf("unisolated version probe was not refused: %+v", status)
 	}
 	for _, stage := range []string{"post-install", "git", "pip", "apt"} {
 		t.Run(stage, func(t *testing.T) {
