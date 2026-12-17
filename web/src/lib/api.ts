@@ -18,7 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
-  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate,
+  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
   SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun,
 } from "@/lib/types";
 
@@ -146,6 +146,8 @@ export const api = {
     get<{ bundles: SecurityPolicyBundle[] }>("/v1/security/policy-bundles").then((r) => arr(r.bundles)),
   securitySubmitPolicyBundle: (bundle: string, signature: string) =>
     post<SecurityPolicyBundle>("/v1/security/policy-bundles", { bundle, signature }),
+  securityPolicyKeys: () =>
+    get<{ keys: TrustedPolicyKey[] }>("/v1/security/policy-keys").then((r) => arr(r.keys)),
   securityTimeline: () =>
     get<{ segments: SecurityTimelineSegment[]; verified: boolean }>("/v1/security/timeline"),
   securitySealTimeline: () => post<SecurityTimelineSegment>("/v1/security/timeline/seal"),

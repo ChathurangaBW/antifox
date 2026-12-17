@@ -42,7 +42,7 @@ and documentation are reviewed rather than blindly imported.
 | 27 | CSV/JSONL/Syslog connectors and stop conditions | New bounded validation parser | Not started |
 | 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | **In progress:** latest-approved proposal can request release gate review; signed-bundle verification and advisory gate evaluation (current approved revision, two-person approval, handoff, unexpired signed bundle, verified audit timeline) are recorded and shown in the UI. Release issuance and policy activation remain blocked. |
 | 29 | Regression gate and signed version diff | Lab, validation and immutable release payloads | Not started |
-| 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | **In progress:** strict ECDSA/Ed25519 detached-signature verification over bounded bundles, with duplicate-key, unknown-field and expiry checks, recorded by a review-only API/UI. Key rotation, node-side trust distribution and policy activation are not implemented. |
+| 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | **In progress:** strict ECDSA/Ed25519 detached-signature verification over bounded bundles, with duplicate-key, unknown-field and expiry checks, recorded by a review-only API/UI. A bounded trusted-key set (`ANTIFOX_POLICY_PUBLIC_KEY(S)`) supports rotation windows and the UI lists key fingerprints. Node-side trust distribution and policy activation are not implemented. |
 
 ## Acceptance constraints
 
@@ -282,11 +282,14 @@ and documentation are reviewed rather than blindly imported.
   replaced, even if search is not selected. Provision writable per-instance
   private key storage in each deployment and test packaged startup on every
   supported platform; the local test does not establish platform coverage.
-- Signed policy bundle verification reads the **public** key from
-  `ANTIFOX_POLICY_PUBLIC_KEY` (PEM). Without it the submission endpoint fails
-  closed with 503. The matching private key must stay outside AntiFox. A
-  recorded bundle is review metadata only; deploying a policy still requires a
-  separate reviewed release path that is not implemented here.
+- Signed policy bundle verification reads **public** keys from
+  `ANTIFOX_POLICY_PUBLIC_KEYS` (one or more PEM blocks) or the legacy
+  `ANTIFOX_POLICY_PUBLIC_KEY`. During a rotation both the outgoing and incoming
+  keys are trusted; remove the old key only after confirming the listed
+  fingerprints. Without a key the submission endpoint fails closed with 503.
+  The matching private keys must stay outside AntiFox. A recorded bundle is
+  review metadata only; deploying a policy still requires a separate reviewed
+  release path that is not implemented here.
 - Feed scheduling is opt-in: set `ANTIFOX_FEED_SCHEDULER_INTERVAL` (for example
   `5m`; minimum `30s`) to start the bounded puller, and enable individual
   sources in the UI. Without it, use the manual due pass. Pulled indicators stay

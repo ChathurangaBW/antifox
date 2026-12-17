@@ -682,6 +682,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/security/intel/decisions/{id}/rollback", s.securityIntelRollback)
 	mux.HandleFunc("GET /api/v1/security/policy-bundles", s.securityListPolicyBundles)
 	mux.HandleFunc("POST /api/v1/security/policy-bundles", s.securitySubmitPolicyBundle)
+	mux.HandleFunc("GET /api/v1/security/policy-keys", s.securityPolicyKeys)
 	mux.HandleFunc("GET /api/v1/security/timeline", s.securityTimelineStatus)
 	mux.HandleFunc("POST /api/v1/security/timeline/seal", s.securitySealTimeline)
 	// Revision review records are inert until a separate signed release or

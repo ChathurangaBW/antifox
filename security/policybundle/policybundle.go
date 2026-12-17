@@ -27,6 +27,8 @@ const (
 	MaxPolicies = 1000
 	// Version is the only bundle schema accepted.
 	Version = 1
+	// MaxTrustedKeys bounds a rotation set.
+	MaxTrustedKeys = 5
 )
 
 // Bundle is the signed policy review document.
@@ -53,41 +55,97 @@ type Verified struct {
 	Signer string // SHA-256 fingerprint of the DER public key
 }
 
+// TrustedKey is one parsed verification key in a rotation set.
+type TrustedKey struct {
+	key         any
+	Fingerprint string `json:"fingerprint"`
+	Algorithm   string `json:"algorithm"`
+}
+
+// ParseTrustedKeys accepts one or more PKIX PUBLIC KEY PEM blocks. During a
+// rotation both the outgoing and incoming keys can be trusted at once; the
+// caller decides when to remove the old one.
+func ParseTrustedKeys(raw []byte) ([]TrustedKey, error) {
+	var keys []TrustedKey
+	seen := map[string]bool{}
+	rest := raw
+	for {
+		block, remainder := pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		rest = remainder
+		if block.Type != "PUBLIC KEY" {
+			return nil, errors.New("invalid public key encoding")
+		}
+		key, err := x509.ParsePKIXPublicKey(block.Bytes)
+		if err != nil {
+			return nil, errors.New("invalid public key")
+		}
+		algorithm := ""
+		switch key.(type) {
+		case *ecdsa.PublicKey:
+			algorithm = "ecdsa"
+		case ed25519.PublicKey:
+			algorithm = "ed25519"
+		default:
+			return nil, errors.New("unsupported public key type")
+		}
+		der, err := x509.MarshalPKIXPublicKey(key)
+		if err != nil {
+			return nil, err
+		}
+		fingerprint := sha256.Sum256(der)
+		fp := hex.EncodeToString(fingerprint[:])
+		if !seen[fp] {
+			seen[fp] = true
+			keys = append(keys, TrustedKey{key: key, Fingerprint: fp, Algorithm: algorithm})
+		}
+	}
+	if strings.TrimSpace(string(rest)) != "" {
+		return nil, errors.New("invalid public key material")
+	}
+	if len(keys) == 0 {
+		return nil, errors.New("no trusted public key configured")
+	}
+	if len(keys) > MaxTrustedKeys {
+		return nil, errors.New("too many trusted public keys")
+	}
+	return keys, nil
+}
+
 // Verify checks the detached signature first, then strictly parses and
 // validates the bundle. now is explicit so expiry is testable.
 func Verify(raw, signature, publicKeyPEM []byte, now time.Time) (*Verified, error) {
+	keys, err := ParseTrustedKeys(publicKeyPEM)
+	if err != nil {
+		return nil, err
+	}
+	return VerifyWithKeys(raw, signature, keys, now)
+}
+
+// VerifyWithKeys tries each trusted key, so a rotation window can accept
+// bundles signed by either the outgoing or incoming key.
+func VerifyWithKeys(raw, signature []byte, keys []TrustedKey, now time.Time) (*Verified, error) {
 	if len(raw) == 0 || len(raw) > MaxSize {
 		return nil, errors.New("bundle size out of range")
 	}
 	if len(signature) == 0 {
 		return nil, errors.New("missing signature")
 	}
-	block, _ := pem.Decode(publicKeyPEM)
-	if block == nil || block.Type != "PUBLIC KEY" {
-		return nil, errors.New("invalid public key encoding")
+	if len(keys) == 0 || len(keys) > MaxTrustedKeys {
+		return nil, errors.New("invalid trusted key set")
 	}
-	key, err := x509.ParsePKIXPublicKey(block.Bytes)
-	if err != nil {
-		return nil, errors.New("invalid public key")
-	}
-	switch pub := key.(type) {
-	case *ecdsa.PublicKey:
-		sum := sha256.Sum256(raw)
-		if !ecdsa.VerifyASN1(pub, sum[:], signature) {
-			return nil, errors.New("signature verification failed")
+	var matched *TrustedKey
+	for i := range keys {
+		if verifySignature(keys[i].key, raw, signature) {
+			matched = &keys[i]
+			break
 		}
-	case ed25519.PublicKey:
-		if !ed25519.Verify(pub, raw, signature) {
-			return nil, errors.New("signature verification failed")
-		}
-	default:
-		return nil, errors.New("unsupported public key type")
 	}
-	der, err := x509.MarshalPKIXPublicKey(key)
-	if err != nil {
-		return nil, err
+	if matched == nil {
+		return nil, errors.New("signature verification failed")
 	}
-	signer := sha256.Sum256(der)
 	if err := checkDuplicateKeys(raw); err != nil {
 		return nil, err
 	}
@@ -104,7 +162,18 @@ func Verify(raw, signature, publicKeyPEM []byte, now time.Time) (*Verified, erro
 		return nil, err
 	}
 	digest := sha256.Sum256(raw)
-	return &Verified{Bundle: bundle, Digest: hex.EncodeToString(digest[:]), Signer: hex.EncodeToString(signer[:])}, nil
+	return &Verified{Bundle: bundle, Digest: hex.EncodeToString(digest[:]), Signer: matched.Fingerprint}, nil
+}
+
+func verifySignature(key any, raw, signature []byte) bool {
+	switch pub := key.(type) {
+	case *ecdsa.PublicKey:
+		sum := sha256.Sum256(raw)
+		return ecdsa.VerifyASN1(pub, sum[:], signature)
+	case ed25519.PublicKey:
+		return ed25519.Verify(pub, raw, signature)
+	}
+	return false
 }
 
 func validate(b Bundle, now time.Time) error {

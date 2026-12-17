@@ -1312,7 +1312,10 @@
       "signature": "簽章（base64）",
       "submit": "驗證並記錄以供審查",
       "saved": "已記錄已簽章套件以供審查",
-      "summary": "{{count}} 條政策 · 簽署者 {{signer}}… · 到期 {{expires}}"
+      "summary": "{{count}} 條政策 · 簽署者 {{signer}}… · 到期 {{expires}}",
+      "trustedKeys": "受信任驗證金鑰",
+      "keysUnavailable": "尚未設定驗證金鑰。",
+      "key": "{{algorithm}} · {{fingerprint}}"
     },
     "timeline": {
       "title": "安全時間軸",

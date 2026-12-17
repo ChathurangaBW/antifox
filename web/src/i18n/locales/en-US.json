@@ -1312,7 +1312,10 @@
       "signature": "Signature (base64)",
       "submit": "Verify and record for review",
       "saved": "Signed bundle recorded for review",
-      "summary": "{{count}} policies · signer {{signer}}… · expires {{expires}}"
+      "summary": "{{count}} policies · signer {{signer}}… · expires {{expires}}",
+      "trustedKeys": "Trusted verification keys",
+      "keysUnavailable": "No verification key configured.",
+      "key": "{{algorithm}} · {{fingerprint}}"
     },
     "timeline": {
       "title": "Security timeline",

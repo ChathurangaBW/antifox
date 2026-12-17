@@ -93,6 +93,47 @@ func TestVerifyAcceptsEd25519(t *testing.T) {
 	}
 }
 
+func TestParseTrustedKeysAndRotation(t *testing.T) {
+	now := time.Now()
+	oldKey, oldPub := keyFixture(t)
+	newKey, newPub := keyFixture(t)
+	raw := bundleFixture(t, now, nil)
+	sigOld := signFixture(t, oldKey, raw)
+	sigNew := signFixture(t, newKey, raw)
+	both, err := ParseTrustedKeys(append(append([]byte{}, oldPub...), newPub...))
+	if err != nil || len(both) != 2 {
+		t.Fatalf("rotation set: %d %v", len(both), err)
+	}
+	// Both keys verify during the rotation window.
+	for i, sig := range [][]byte{sigOld, sigNew} {
+		got, err := VerifyWithKeys(raw, sig, both, now)
+		if err != nil || got.Signer != both[i].Fingerprint {
+			t.Fatalf("rotation key %d: %v", i, err)
+		}
+	}
+	// After removing the old key only the new signature verifies.
+	current, err := ParseTrustedKeys(newPub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := VerifyWithKeys(raw, sigOld, current, now); err == nil {
+		t.Fatal("retired key still verified")
+	}
+	if _, err := VerifyWithKeys(raw, sigNew, current, now); err != nil {
+		t.Fatal(err)
+	}
+	// Duplicate blocks collapse to one fingerprint.
+	duplicate, err := ParseTrustedKeys(append(append([]byte{}, newPub...), newPub...))
+	if err != nil || len(duplicate) != 1 {
+		t.Fatalf("duplicate keys: %d %v", len(duplicate), err)
+	}
+	for _, invalid := range [][]byte{nil, []byte("not a key"), append(append([]byte{}, newPub...), []byte("trailing")...)} {
+		if _, err := ParseTrustedKeys(invalid); err == nil {
+			t.Fatalf("invalid key material accepted: %q", invalid)
+		}
+	}
+}
+
 func TestVerifyRejectsInvalidBundles(t *testing.T) {
 	now := time.Now()
 	key, pub := keyFixture(t)

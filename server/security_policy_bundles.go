@@ -13,13 +13,29 @@ import (
 	"antifox/security/policybundle"
 )
 
-// PolicyBundlePublicKey returns the operator-configured verification key.
-// It is public material; the corresponding private key stays outside AntiFox.
-func (m *Manager) PolicyBundlePublicKey() ([]byte, error) {
-	if key := strings.TrimSpace(os.Getenv("ANTIFOX_POLICY_PUBLIC_KEY")); key != "" {
-		return []byte(key), nil
+// PolicyBundleTrustedKeys returns the operator-configured verification key
+// set. During rotation the environment can hold the outgoing and incoming
+// keys together. Only public material is read.
+func (m *Manager) PolicyBundleTrustedKeys() ([]policybundle.TrustedKey, error) {
+	raw := strings.TrimSpace(os.Getenv("ANTIFOX_POLICY_PUBLIC_KEYS"))
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv("ANTIFOX_POLICY_PUBLIC_KEY"))
 	}
-	return nil, errors.New("policy bundle public key is not configured")
+	if raw == "" {
+		return nil, errors.New("policy bundle public key is not configured")
+	}
+	return policybundle.ParseTrustedKeys([]byte(raw))
+}
+
+// securityPolicyKeys reports fingerprints of trusted public keys so an
+// operator can confirm a rotation. Private material is never accepted.
+func (s *Server) securityPolicyKeys(w http.ResponseWriter, _ *http.Request) {
+	keys, err := s.m.PolicyBundleTrustedKeys()
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "policy verification keys unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"keys": keys})
 }
 
 // securitySubmitPolicyBundle verifies a detached signature and records the
@@ -44,12 +60,12 @@ func (s *Server) securitySubmitPolicyBundle(w http.ResponseWriter, r *http.Reque
 		writeErr(w, http.StatusBadRequest, "invalid signature encoding")
 		return
 	}
-	key, err := s.m.PolicyBundlePublicKey()
+	key, err := s.m.PolicyBundleTrustedKeys()
 	if err != nil {
 		writeErr(w, http.StatusServiceUnavailable, "policy verification key unavailable")
 		return
 	}
-	verified, err := policybundle.Verify([]byte(in.Bundle), signature, key, time.Now())
+	verified, err := policybundle.VerifyWithKeys([]byte(in.Bundle), signature, key, time.Now())
 	if err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, "policy bundle rejected")
 		return

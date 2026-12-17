@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityPolicyBundle } from "@/lib/types";
+import type { SecurityPolicyBundle, TrustedPolicyKey } from "@/lib/types";
 
 // Signature-verified bundles are review records only. Submitting one never
 // installs a policy, so the UI deliberately exposes no "apply" action.
@@ -20,6 +20,7 @@ export function PolicyBundles() {
   const canRead = ready && has("security:read");
   const canWrite = ready && has("security:write");
   const [bundles, setBundles] = React.useState<SecurityPolicyBundle[]>([]);
+  const [keys, setKeys] = React.useState<TrustedPolicyKey[]>([]);
   const [bundle, setBundle] = React.useState("");
   const [signature, setSignature] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -27,6 +28,7 @@ export function PolicyBundles() {
   React.useEffect(() => {
     if (!canRead) return;
     void api.securityPolicyBundles().then(setBundles).catch((error: Error) => toast.error(error.message));
+    void api.securityPolicyKeys().then(setKeys).catch(() => setKeys([]));
   }, [canRead]);
 
   async function submit() {
@@ -53,6 +55,16 @@ export function PolicyBundles() {
         <CardDescription>{t("settings.policyBundles.hint")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium">{t("settings.policyBundles.trustedKeys")}</p>
+          {keys.length === 0
+            ? <p className="text-muted-foreground text-xs">{t("settings.policyBundles.keysUnavailable")}</p>
+            : keys.map((key) => (
+              <p key={key.fingerprint} className="text-muted-foreground break-all font-mono text-xs">
+                {t("settings.policyBundles.key", { algorithm: key.algorithm, fingerprint: key.fingerprint })}
+              </p>
+            ))}
+        </div>
         {canWrite && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="policy-bundle">{t("settings.policyBundles.bundle")}</Label>

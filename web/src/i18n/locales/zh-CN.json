@@ -1312,7 +1312,10 @@
       "signature": "签名（base64）",
       "submit": "验证并记录以供审查",
       "saved": "已记录已签名包以供审查",
-      "summary": "{{count}} 条政策 · 签署者 {{signer}}… · 到期 {{expires}}"
+      "summary": "{{count}} 条政策 · 签署者 {{signer}}… · 到期 {{expires}}",
+      "trustedKeys": "受信任验证密钥",
+      "keysUnavailable": "尚未配置验证密钥。",
+      "key": "{{algorithm}} · {{fingerprint}}"
     },
     "timeline": {
       "title": "安全时间线",

@@ -514,8 +514,12 @@ export interface SecurityTimelineSegment {  id: number;
   created_at: string;
 }
 
-export interface SecurityGateCheck {
-  name: string;
+export interface TrustedPolicyKey {
+  fingerprint: string;
+  algorithm: "ecdsa" | "ed25519";
+}
+
+export interface SecurityGateCheck {  name: string;
   passed: boolean;
   detail?: string;
 }
