@@ -1,6 +1,7 @@
 package intercept
 
 import (
+	"context"
 	"os"
 	"reflect"
 	"testing"
@@ -49,5 +50,36 @@ func TestSetEnabledToolsPersistsAndInvalidatesCache(t *testing.T) {
 	}
 	if i.IsToolEnabled("fixture_write") {
 		t.Fatal("removed tool still enabled from a stale cache")
+	}
+}
+
+func TestContextCarriesConversationAndTaskMetadata(t *testing.T) {
+	ctx := context.Background()
+	if got := ConvIDFromContext(ctx); got != 0 {
+		t.Fatalf("absent conversation id: %d", got)
+	}
+	if id, agent := taskInfoFromCtx(ctx); id != "" || agent != "" {
+		t.Fatalf("absent task info: %q %q", id, agent)
+	}
+	ctx = WithConvID(ctx, 42)
+	if got := ConvIDFromContext(ctx); got != 42 {
+		t.Fatalf("conversation id: %d", got)
+	}
+	var emitted db.Activity
+	ctx = WithTaskContext(ctx, "task-7", "worker", func(a db.Activity) { emitted = a })
+	if id, agent := taskInfoFromCtx(ctx); id != "task-7" || agent != "worker" {
+		t.Fatalf("task info: %q %q", id, agent)
+	}
+	if emit, ok := ctx.Value(taskEmitCtxKey).(func(db.Activity)); !ok || emit == nil {
+		t.Fatal("emit function missing")
+	}
+	ctx.Value(taskEmitCtxKey).(func(db.Activity))(db.Activity{Summary: "emitted"})
+	if emitted.Summary != "emitted" {
+		t.Fatalf("emitted activity: %+v", emitted)
+	}
+	// A nil emitter must not install a callable value.
+	noEmit := WithTaskContext(context.Background(), "t", "a", nil)
+	if v := noEmit.Value(taskEmitCtxKey); v != nil {
+		t.Fatalf("nil emitter installed: %v", v)
 	}
 }
