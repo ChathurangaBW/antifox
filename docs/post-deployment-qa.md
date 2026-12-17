@@ -165,9 +165,15 @@ results do not qualify the new code or prove complete live functionality.
 - `ce6e768`, `8d4f076`, `050e38f` resolved every nullish-coalescing finding with
   behavior-preserving rewrites and removed translator dependencies that were
   already covered by `t`'s identity.
-- Current strict lint: **15 hook-dependency errors and 120 warnings**, with
-  TypeScript passing. No claim of strict-lint completion, comprehensive
-  coverage, or live authenticated QA is made.
+- Later commits resolved every hook-dependency error (`0925482`, `e92ec04`),
+  removed redundant optional checks proven by component types (`ddc59ef`) and
+  fixed remaining optional-chaining/numeric checks (`c930182`). Current strict
+  lint: **0 errors and 108 warnings**, with TypeScript passing. Remaining
+  warnings are style/strictness findings (nested ternaries, array-index keys,
+  non-null assertions, explicit `any`, document cookies, three heuristic
+  unnecessary-condition reports, three `<img>` elements). No claim of
+  strict-lint completion, comprehensive coverage, or live authenticated QA is
+  made.
 - A harmless live namespace trace creates its isolated namespaces and mounts
   other filesystems successfully, but the private procfs mount returns EPERM.
   No procfs masking, container privileges or sandbox checks were relaxed.
@@ -190,3 +196,11 @@ results do not qualify the new code or prove complete live functionality.
   browser QA still requires the operator's portal credential.
 - Deployment record:
   `/home/sniffer/.antifox-release-backups/live-deploy-050e38f-20261217T185553Z.txt`.
+- Later remediation was redeployed at `ddc59ef` (binary SHA-256
+  `dd40e596600d6ce3a8239c00e9b599cedb09fb48745349df14a6bc39b5503ae4`) after
+  `/tmp/opencode/batchqa-verify.log` (`verify: OK`, browser E2E PASS) and
+  `/tmp/opencode/batchqa-race.jsonl` (587 passed, zero failures/skips; 38.8%
+  coverage). All six live nodes again pass the health, authentication-boundary,
+  UI-identity, search-connectivity, egress and no-panic checks.
+  Deployment record:
+  `/home/sniffer/.antifox-release-backups/live-deploy-ddc59ef-20261217T190753Z.txt`.
