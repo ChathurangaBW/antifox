@@ -227,10 +227,11 @@ func runGrep(ctx context.Context, input json.RawMessage, tc *ToolContext) (Resul
 		showLines = *in.LineNums
 	}
 
-	// Prefer the ripgrep binary when available; fall back to the Go walk below.
+	// Use ripgrep only behind a verified process boundary; otherwise the
+	// controller's Go walk avoids spawning another same-UID executable.
 	if files.root == nil {
 		if rg := RipgrepPath(); rg != "" {
-			if res, ok := runWithRipgrep(rg, ripgrepReq{
+			if res, ok := runWithRipgrep(ctx, rg, ripgrepReq{
 				pattern: in.Pattern, glob: in.Glob, typ: in.Type, mode: mode,
 				ignoreCase: in.IgnoreCase, multiline: in.Multiline, showLines: showLines,
 				before: before, after: after, root: root, headLimit: in.HeadLimit, offset: in.Offset,

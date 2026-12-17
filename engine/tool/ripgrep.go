@@ -1,12 +1,12 @@
 package tool
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,15 +18,13 @@ import (
 // (faster, .gitignore-aware, full ripgrep syntax) and falls back to the pure-Go
 // implementation otherwise. Resolution runs once:
 //
-//  1. an `rg` already on PATH is used as-is;
-//  2. otherwise a best-effort `npm install -g @vscode/ripgrep` runs (npm is
-//     assumed present) and the installed binary is located;
-//  3. on any failure — no npm, install error, binary not found — the pure-Go
-//     grep is used, so search always works.
+//  1. an existing `rg` on PATH may be used inside a verified process boundary;
+//  2. otherwise the pure-Go implementation is used. Never launch npm from the
+//     controller just to enable an optional search accelerator.
 //
 // Env controls:
 //   - NORMA_DISABLE_RIPGREP=1     force the pure-Go implementation (also used by tests)
-//   - NORMA_RIPGREP_NO_INSTALL=1  use an existing rg but never auto-install
+//   - NORMA_RIPGREP_NO_INSTALL=1  legacy no-op (auto-install is always disabled)
 
 var (
 	rgOnce     sync.Once
@@ -34,8 +32,7 @@ var (
 )
 
 // RipgrepPath returns the resolved ripgrep binary path, or "" when the pure-Go
-// grep should be used. The heavy resolution (detect + optional npm install) runs
-// at most once per process.
+// grep should be used. Resolution only checks PATH, and runs once per process.
 func RipgrepPath() string {
 	if os.Getenv("NORMA_DISABLE_RIPGREP") != "" {
 		return ""
@@ -44,51 +41,11 @@ func RipgrepPath() string {
 	return rgResolved
 }
 
-// EnsureRipgrep warms ripgrep resolution so the cost (including a possible npm
-// install) is paid at startup rather than on the first Grep call. Hosts may call
-// it once at boot. Returns the resolved path ("" = Go fallback).
+// EnsureRipgrep warms the PATH-only lookup; it never launches npm.
 func EnsureRipgrep() string { return RipgrepPath() }
 
 func resolveRipgrep() string {
 	if p, err := exec.LookPath("rg"); err == nil {
-		return p
-	}
-	if os.Getenv("NORMA_RIPGREP_NO_INSTALL") != "" {
-		return ""
-	}
-	return installRipgrepViaNpm()
-}
-
-func installRipgrepViaNpm() string {
-	if _, err := exec.LookPath("npm"); err != nil {
-		return "" // no npm → Go fallback
-	}
-	cmd := exec.Command("npm", "install", "-g", "@vscode/ripgrep")
-	cmd.Env = processenv.Inherited(os.Environ())
-	if err := cmd.Run(); err != nil {
-		return ""
-	}
-	if p, err := exec.LookPath("rg"); err == nil {
-		return p
-	}
-	return npmGlobalRipgrep()
-}
-
-// npmGlobalRipgrep locates the rg binary vendored by @vscode/ripgrep in the npm
-// global root (it exposes no `rg` command, so we resolve the path directly).
-func npmGlobalRipgrep() string {
-	cmd := exec.Command("npm", "root", "-g")
-	cmd.Env = processenv.Inherited(os.Environ())
-	out, err := cmd.Output()
-	if err != nil {
-		return ""
-	}
-	name := "rg"
-	if runtime.GOOS == "windows" {
-		name = "rg.exe"
-	}
-	p := filepath.Join(strings.TrimSpace(string(out)), "@vscode", "ripgrep", "bin", name)
-	if st, err := os.Stat(p); err == nil && !st.IsDir() {
 		return p
 	}
 	return ""
@@ -107,7 +64,13 @@ type ripgrepReq struct {
 // runWithRipgrep runs the query through the rg binary and formats the result.
 // Returns ok=false when rg failed for a real reason (not "no matches"), so the
 // caller falls back to the Go implementation.
-func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
+func runWithRipgrep(ctx context.Context, rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
+	// The Go fallback is mandatory when no engagement filesystem boundary
+	// exists. A filtered environment alone cannot protect controller files.
+	isolation := ProcessIsolationFrom(ctx)
+	if isolation == nil {
+		return Result{}, false
+	}
 	args := []string{"--color", "never"}
 	if r.ignoreCase {
 		args = append(args, "-i")
@@ -153,6 +116,9 @@ func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
 	cmd := exec.Command(rg, args...)
 	cmd.Dir = dir
 	cmd.Env = processenv.Inherited(os.Environ())
+	if err := isolation.PrepareProcess(cmd); err != nil {
+		return Result{}, false
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		var ee *exec.ExitError

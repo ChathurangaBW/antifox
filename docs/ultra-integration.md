@@ -24,7 +24,7 @@ and documentation are reviewed rather than blindly imported.
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
-| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, report/extract, update-smoke, ripgrep/npm and legacy installation child paths; Windows `taskkill` and browser-fixture children are filtered too. Runtime tool install/update refuses before starting an unsandboxed installer, and PATH-based status now refuses to run version probes; inert `-race` tests cover both boundaries. Other unsandboxed same-UID children still have controller filesystem access: no complete isolation or all-platform parity. |
+| 12 | Credential isolation | Startup configuration and every child-process path | **In progress:** inherited controller credentials are filtered from shell/background/PTY, custom Python, stdio MCP, report/extract, update-smoke and legacy installation child paths; Windows `taskkill` and browser-fixture children are filtered too. Runtime tool install/update and catalog version probes fail closed. Grep no longer auto-installs `rg` via npm; an existing `rg` only runs behind an opt-in verified engagement boundary, otherwise the Go fallback runs. Inert `-race` tests exercise the refusals. Other unsandboxed same-UID children still have controller filesystem access: no complete isolation or all-platform parity. |
 | 13 | Read-only first contact/fail-closed | Guard, task context and UI policy | Not started |
 | 14 | Per-asset problem-domain coverage | `db/assets.go`, `agent/tools_insert.go`, `server/assets.go` | Not started |
 | 15 | Time-boxed exceptions | `db/intercept.go`, `intercept/intercept.go` | Not started |
@@ -94,10 +94,13 @@ and documentation are reviewed rather than blindly imported.
   and Google project settings remain available; secret credential variables
   are filtered. Document extraction probes/execution, DOCX report
   probes/renderer, and the update smoke-test child now filter the controller
-  environment. The ripgrep search child and both npm resolution/install
-  children also filter inherited secrets. Child-process `-race` tests verify
-  their actual environment with synthetic secrets and retained region/smoke
-  flags. Legacy post-install shell, git, pip and apt use a shared filtered
+  environment. Grep no longer launches npm to find/install ripgrep, and
+  does not run `rg` without the opt-in process boundary; the existing Go
+  fallback remains available. `TestUnisolatedGrepUsesGoFallbackWithoutStartingRGOrNpm`
+  and `TestRipgrepResolverNeverRunsNpmWhenMissing` use inert file-access
+  canaries with `-race`. This trades the unsandboxed `rg` fast path for the
+  safe Go fallback, whose matching semantics may differ; no full Grep parity
+  claim is made. Legacy post-install shell, git, pip and apt use a shared filtered
   child environment behind the fail-closed installer gate;
   `TestInstallerChildFiltersControllerCredentials` exercises inert helper
   subprocesses with `-race`, without installing or fetching any packages.
