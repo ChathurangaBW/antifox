@@ -45,8 +45,15 @@ const THINK_MODES: { value: ThinkMode; labelKey: string }[] = [
   { value: "off", labelKey: "llm.thinkMode.off" },
   { value: "on", labelKey: "llm.thinkMode.on" },
 ];
-const toStore = (mode: ThinkMode, effort: string) => (mode === "on" ? effort : mode === "off" ? "off" : "");
-const modeFromStore = (v?: string): ThinkMode => (!v ? "none" : v === "off" ? "off" : "on");
+function toStore(mode: ThinkMode, effort: string): string {
+  if (mode === "on") return effort;
+  if (mode === "off") return "off";
+  return "";
+}
+function modeFromStore(v?: string): ThinkMode {
+  if (!v) return "none";
+  return v === "off" ? "off" : "on";
+}
 const effortFromStore = (v?: string) => (v && v !== "off" ? v : "high");
 
 function NewProfileDialog({ onCreated }: { onCreated: (id: string) => void }) {

@@ -123,7 +123,9 @@ function viewKind(n: TaskNode): ExploreKind {
 }
 
 function prioTone(p: number): Tone {
-  return p >= 8 ? "red" : p >= 5 ? "amber" : "slate";
+  if (p >= 8) return "red";
+  if (p >= 5) return "amber";
+  return "slate";
 }
 
 // Fields displayed on cards by type nodes:payload It's usually a period. JSON String,

@@ -97,12 +97,11 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
   return out;
 }
 
-const kindLabel = (k: string, t: TFunction) =>
-  k === "thinking"
-    ? t("transcript.kind.reasoning")
-    : k === "result"
-      ? t("transcript.kind.summary")
-      : t("transcript.kind.explanation");
+const kindLabel = (k: string, t: TFunction) => {
+  if (k === "thinking") return t("transcript.kind.reasoning");
+  if (k === "result") return t("transcript.kind.summary");
+  return t("transcript.kind.explanation");
+};
 
 // toolInputText renders a tool_use input for display. For Bash it pulls the shell
 // command out of the raw input JSON ({"command":…,"description":…}) so the UI shows
@@ -125,9 +124,8 @@ function toolInputText(tool: string, raw: string): string {
       return JSON.parse('"' + m[1] + '"');
     } catch {
       // truncated mid-escape — unescape the common sequences best-effort.
-      return m[1].replace(/\\(["\\/nrt])/g, (_s, c) =>
-        c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c,
-      );
+      const escapes: Record<string, string> = { n: "\n", r: "\r", t: "\t" };
+      return m[1].replace(/\\(["\\/nrt])/g, (_s, c: string) => escapes[c] ?? c);
     }
   }
   return raw;
@@ -296,7 +294,9 @@ function ToolBlock({
     use?.summary.startsWith(toolName) ? use.summary.slice(toolName.length).trimStart() : (use?.summary ?? "");
   const cmd = toolInputText(toolName, rawCmd);
   // status only — the full result lives behind the expand (【Output), not previewed inline
-  const statusText = running ? t("transcript.tool.executing") : ok ? "✓" : "✕ " + t("transcript.tool.failed");
+  let statusText = "✕ " + t("transcript.tool.failed");
+  if (running) statusText = t("transcript.tool.executing");
+  else if (ok) statusText = "✓";
 
   // key over the seqs we'd load; changes when the result (or command) arrives.
   const detailKey = `${use?.seq ?? ""}:${result?.seq ?? ""}`;
