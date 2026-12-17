@@ -145,7 +145,7 @@ export default function ReportsPage() {
     setTplOpen(true);
   }
   function openEditTemplate(tpl: ReportTemplate) {
-    setTplForm({ ...tpl, personnel: tpl.personnel ?? [] });
+    setTplForm({ ...tpl, personnel: tpl.personnel });
     setTplOpen(true);
   }
   function saveTemplate() {

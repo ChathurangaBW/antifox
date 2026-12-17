@@ -181,7 +181,7 @@ export function HttpPacket({ raw, className }: { raw: string; className?: string
   const [wrap, setWrap] = React.useState(true);
   const [copied, setCopied] = React.useState(false);
   const [query, setQuery] = React.useState("");
-  const value = raw?.trim() ? raw : t("traffic.emptyPacket");
+  const value = raw.trim() ? raw : t("traffic.emptyPacket");
   const lines = value.replaceAll("\r\n", "\n").split("\n");
   const sep = lines.indexOf("");
   const body = sep >= 0 ? lines.slice(sep + 1).join("\n") : "";

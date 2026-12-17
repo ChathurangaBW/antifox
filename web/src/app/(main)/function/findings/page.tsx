@@ -66,7 +66,7 @@ function fmtTime(ts: string) {
 // authoritative. Prefers a URL host, then a real-TLD domain, then an IP.
 const TLD = "org|com|net|io|gov|edu|cn|hk|tw|co|info|biz|app|dev|xyz|me|jp|kr|uk|us|de|fr|ru|sg|au";
 function extractTarget(f: Finding): string {
-  const text = `${f.summary ?? ""} ${f.evidence ?? ""}`;
+  const text = `${f.summary} ${f.evidence}`;
   const url = text.match(/https?:\/\/[^\s"'))\]]+/i);
   if (url) {
     try {
