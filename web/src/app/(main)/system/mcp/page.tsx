@@ -426,13 +426,14 @@ export default function MCPPage() {
         {servers.map((s) => (
           <Card
             key={s.id}
-            onClick={() => openEdit(s)}
-            className="hover:border-primary/60 cursor-pointer gap-3 transition hover:shadow-sm"
+            className="hover:border-primary/60 gap-3 transition hover:shadow-sm"
           >
             <CardHeader>
               <div className="flex items-center gap-2">
                 <ServerIcon className="text-muted-foreground size-4 shrink-0" />
-                <CardTitle className="truncate text-base">{s.name}</CardTitle>
+                <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => openEdit(s)}>
+                  <CardTitle className="truncate text-base">{s.name}</CardTitle>
+                </button>
                 <Badge variant="outline" className="uppercase">
                   {s.transport}
                 </Badge>
@@ -445,7 +446,7 @@ export default function MCPPage() {
                     {s.status === "ok" ? "✓" : "✗"}
                   </Badge>
                 )}
-                <div className="ml-auto flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                <div className="ml-auto flex items-center gap-1">
                   <Switch
                     checked={s.enabled}
                     onCheckedChange={() => toggleEnabled(s)}
@@ -477,7 +478,7 @@ export default function MCPPage() {
               <p className="text-muted-foreground text-sm">
                 {s.tools && s.tools.length > 0 ? tr("mcp.toolCount", { count: s.tools.length }) : tr("mcp.noTools")}
               </p>
-              <div className="grid gap-2" onClick={(e) => e.stopPropagation()}>
+              <div className="grid gap-2">
                 <span className="text-muted-foreground text-xs">{tr("mcp.visibility")}</span>
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
                   {agents.map((a) => (

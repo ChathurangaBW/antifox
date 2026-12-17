@@ -1037,10 +1037,12 @@ function TabSearchBox({
         {open && suggestions.length > 0 && (
           <div className="absolute top-full left-0 z-50 mt-1 w-max min-w-full max-w-sm rounded-md border bg-popover py-1 shadow-md">
             {suggestions.map((s, i) => (
-              <div
+              <button
+                type="button"
                 key={i}
+                tabIndex={-1}
                 className={cn(
-                  "flex cursor-pointer items-center gap-3 px-3 py-1.5",
+                  "flex w-full cursor-pointer items-center gap-3 px-3 py-1.5 text-left",
                   i === selIdx ? "bg-accent" : "hover:bg-accent/50",
                 )}
                 onMouseEnter={() => setSelIdx(i)}
@@ -1050,7 +1052,7 @@ function TabSearchBox({
                   {s.label}
                 </span>
                 <span className="text-xs text-muted-foreground">{t(s.desc)}</span>
-              </div>
+              </button>
             ))}
           </div>
         )}
