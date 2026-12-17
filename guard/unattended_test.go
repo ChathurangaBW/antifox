@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"antifox/db"
+	"antifox/engine/hook"
 	"antifox/intercept"
 )
 
@@ -65,4 +66,53 @@ func TestUnattendedHooksAskBlocks(t *testing.T) {
 	if !strings.Contains(msg, "worker") {
 		t.Fatalf("block message should point the agent at a worker, got %q", msg)
 	}
+}
+
+// TestApplyInterceptDecisions drives the user rule layer through the real
+// database: deny blocks, allow passes, and a disabled rule is ignored.
+func TestApplyInterceptDecisions(t *testing.T) {
+	dsn := os.Getenv("ANTIFOX_PG_DSN")
+	if dsn == "" {
+		t.Skip("postgres unavailable — skipping")
+	}
+	d, err := db.Open(dsn)
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+	probe := fmt.Sprintf("guard-intercept-probe-%d", time.Now().UnixNano())
+	ic := intercept.New(d)
+	g := NewWithInterceptor(ic)
+	ctx := context.Background()
+	input := bashInput("echo " + probe)
+
+	deny, err := d.CreateInterceptRule("deny "+probe, "tool_input", "string", probe, "deny", "denied-by-fixture", 100000, true, false, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteInterceptRule(deny.ID) })
+	if res := g.check(ctx, hook.Event{ToolName: "Bash", Input: input}, false); res.Decision != "block" || res.Message != "denied-by-fixture" {
+		t.Fatalf("deny rule: %+v", res)
+	}
+	if err := d.DeleteInterceptRule(deny.ID); err != nil {
+		t.Fatal(err)
+	}
+	ic.Invalidate()
+
+	allow, err := d.CreateInterceptRule("allow "+probe, "tool_input", "string", probe, "allow", "", 100000, true, false, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteInterceptRule(allow.ID) })
+	if res := g.check(ctx, hook.Event{ToolName: "Bash", Input: input}, false); res.Decision == "block" {
+		t.Fatalf("allow rule blocked: %+v", res)
+	}
+	if err := d.ToggleInterceptRule(allow.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	ic.Invalidate()
+	if res := g.check(ctx, hook.Event{ToolName: "Bash", Input: input}, false); res.Decision == "block" {
+		t.Fatalf("disabled rule still blocked: %+v", res)
+	}
+	_ = d.DeleteInterceptRule(allow.ID)
 }
