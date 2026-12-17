@@ -50,6 +50,7 @@ export function TablePagination({
 }: TablePaginationProps) {
   const { t } = useTranslation();
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  let gaps = 0;
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
 
@@ -96,13 +97,14 @@ export function TablePagination({
                 <ChevronLeftIcon className="size-4" />
               </Button>
             </PaginationItem>
-            {pageWindows(page, totalPages).map((p, i) =>
-              p === "..." ? (
-                <PaginationItem key={`el-${i}`}>
+            {pageWindows(page, totalPages).map((p) => {
+              const key = p === "..." ? `gap-${gaps++}` : `page-${p}`;
+              return p === "..." ? (
+                <PaginationItem key={key}>
                   <PaginationEllipsis />
                 </PaginationItem>
               ) : (
-                <PaginationItem key={p}>
+                <PaginationItem key={key}>
                   <Button
                     variant={p === page ? "outline" : "ghost"}
                     size="icon-sm"
@@ -112,8 +114,8 @@ export function TablePagination({
                     {p}
                   </Button>
                 </PaginationItem>
-              ),
-            )}
+              );
+            })}
             <PaginationItem>
               <Button
                 variant="ghost"

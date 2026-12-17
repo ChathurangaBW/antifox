@@ -692,12 +692,19 @@ function computeDiff(oldText: string, newText: string): DiffLine[] {
 }
 
 function DiffView({ oldText, newText }: { oldText: string; newText: string }) {
-  const lines = React.useMemo(() => computeDiff(oldText, newText), [oldText, newText]);
+  const lines = React.useMemo(() => {
+    let offset = 0;
+    return computeDiff(oldText, newText).map((line) => {
+      const entry = { ...line, key: offset };
+      offset += line.text.length + 1;
+      return entry;
+    });
+  }, [oldText, newText]);
   return (
     <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-2 font-mono text-xs leading-5">
-      {lines.map((l, idx) => (
+      {lines.map((l) => (
         <div
-          key={idx}
+          key={l.key}
           className={cn(
             "whitespace-pre-wrap px-1",
             l.type === "del" && "bg-red-500/15 text-red-700 dark:text-red-400",

@@ -187,6 +187,15 @@ export function HttpPacket({ raw, className }: { raw: string; className?: string
   const body = sep >= 0 ? lines.slice(sep + 1).join("\n") : "";
   const fmt = detectBodyFormat(body);
   const matches = React.useMemo(() => countMatches(value, query), [value, query]);
+  // Stable per-line keys from the cumulative text offset; identical lines stay distinct.
+  const numberedLines = React.useMemo(() => {
+    let offset = 0;
+    return lines.map((line, index) => {
+      const entry = { line, index, key: offset };
+      offset += line.length + 1;
+      return entry;
+    });
+  }, [lines]);
 
   React.useEffect(() => {
     if (!copied) return;
@@ -237,14 +246,14 @@ export function HttpPacket({ raw, className }: { raw: string; className?: string
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-background py-2 font-mono text-xs leading-relaxed">
         <HlCtx.Provider value={query}>
-          {lines.map((line, i) => (
+          {numberedLines.map(({ line, index, key }) => (
             <div
-              key={`${i}-${line}`}
-              data-line={i + 1}
+              key={key}
+              data-line={index + 1}
               className="grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)] before:sticky before:left-0 before:self-stretch before:border-r before:bg-muted/20 before:px-1 before:text-right before:text-[11px] before:text-muted-foreground/50 before:content-[attr(data-line)]"
             >
               <code className={cn("min-h-[1lh] min-w-0 pr-14 pl-2 [tab-size:4]", wrap ? "break-words whitespace-pre-wrap" : "whitespace-pre")}>
-                {renderLine(line, i)}
+                {renderLine(line, index)}
               </code>
             </div>
           ))}
