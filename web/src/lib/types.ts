@@ -624,6 +624,12 @@ export interface RuleQuarantineRecord {
   created_at: string;
 }
 
+export interface HoneypotAssessment {
+  score: number;
+  level: "low" | "medium" | "high";
+  signals: string[];
+}
+
 export interface SecurityReviewHandoff {  id: number;
   revision_id: number;
   subject_kind: "proposal" | "validation_plan";

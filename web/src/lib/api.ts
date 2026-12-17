@@ -19,7 +19,7 @@ import type {
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
   SecuritySource, SecurityIntelDecision, SecurityPolicyBundle, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
-  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, ConnectorResult, RuleParseResult, RuleQuarantineRecord,
+  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, ConnectorResult, RuleParseResult, RuleQuarantineRecord, HoneypotAssessment,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -192,6 +192,8 @@ export const api = {
     post<RuleQuarantineRecord>("/v1/security/rules/quarantine", { content }),
   securityRuleQuarantine: () =>
     get<{ rules: RuleQuarantineRecord[] }>("/v1/security/rules/quarantine").then((r) => arr(r.rules)),
+  securityAssessHoneypot: (evidence: unknown) =>
+    post<HoneypotAssessment>("/v1/security/honeypot/assessment", evidence),
   securityAudit: () =>
     get<{ logs: AuditLog[]; total: number }>("/v1/security/audit").then((r) => ({ logs: arr(r.logs), total: r.total ?? 0 })),
   securityAuditExport: () =>

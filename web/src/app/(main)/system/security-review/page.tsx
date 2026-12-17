@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { AuditLog, ConnectorResult, RuleParseResult, RuleQuarantineRecord, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -51,6 +51,8 @@ export default function SecurityReviewPage() {
   const [parsedText, setParsedText] = React.useState("");
   const [parsedRules, setParsedRules] = React.useState<RuleParseResult | null>(null);
   const [ruleQuarantine, setRuleQuarantine] = React.useState<RuleQuarantineRecord[]>([]);
+  const [honeypotText, setHoneypotText] = React.useState('{"products":["Cowrie SSH Honeypot"]}');
+  const [honeypotResult, setHoneypotResult] = React.useState<HoneypotAssessment | null>(null);
 
   React.useEffect(() => {
     if (!canRead) return;
@@ -224,6 +226,25 @@ export default function SecurityReviewPage() {
       await api.securityQuarantineRules(ruleText);
       setRuleQuarantine(await api.securityRuleQuarantine());
       toast.success(t("securityReview.ruleQuarantined"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function assessHoneypot() {
+    if (busy || !canWrite || !honeypotText.trim()) return;
+    let evidence: unknown;
+    try {
+      evidence = JSON.parse(honeypotText);
+    } catch {
+      toast.error(t("securityReview.honeypotInvalid"));
+      return;
+    }
+    setBusy(true);
+    try {
+      setHoneypotResult(await api.securityAssessHoneypot(evidence));
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -417,6 +438,32 @@ export default function SecurityReviewPage() {
                 </p>
               ))}
             </div>
+          </CardContent>
+        </Card>
+      )}
+      {canWrite && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.honeypotTitle")}</CardTitle>
+            <CardDescription>{t("securityReview.honeypotHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <textarea className="min-h-20 rounded-md border bg-background p-2 font-mono text-xs" data-testid="honeypot-input"
+              value={honeypotText} onChange={(e) => setHoneypotText(e.target.value)} disabled={busy} />
+            <Button type="button" variant="outline" data-testid="assess-honeypot"
+              disabled={busy || !honeypotText.trim()} onClick={() => void assessHoneypot()}>
+              {t("securityReview.assessHoneypot")}
+            </Button>
+            {honeypotResult && (
+              <div className="flex flex-col gap-1 text-xs" data-testid="honeypot-result" data-level={honeypotResult.level}>
+                <p className="text-muted-foreground">
+                  {t("securityReview.honeypotSummary", { score: honeypotResult.score, level: honeypotResult.level })}
+                </p>
+                {honeypotResult.signals.map((signal) => (
+                  <p key={signal} className="text-muted-foreground">{signal}</p>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

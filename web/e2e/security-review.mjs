@@ -78,6 +78,12 @@ try {
   await page.click('[data-testid="quarantine-rule"]');
   await page.locator('[data-testid="rule-quarantine-list"]').getByText(/Browser rule/).waitFor({ timeout: 15000 });
 
+  await page.click('[data-testid="assess-honeypot"]');
+  const honeypotResult = page.locator('[data-testid="honeypot-result"]');
+  await honeypotResult.waitFor({ timeout: 15000 });
+  check((await honeypotResult.getAttribute("data-level")) === "medium", "honeypot level was not medium");
+  check((await honeypotResult.innerText()).includes("35"), `missing honeypot score in: ${await honeypotResult.innerText()}`);
+
   // --- Two-approver proposal, release gate and emergency stop ---
   const title = `Browser proposal ${now}`;
   await page.fill('[data-testid="review-title"]', title);
