@@ -36,7 +36,7 @@ and documentation are reviewed rather than blindly imported.
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | **In progress:** sealed segments chain digests of security audit rows; verification detects edited or deleted rows and broken segments; a review UI lists segments and chain status. Details are never copied into the chain, and sealing never changes or replays policy. Automatic sealing and agent-behaviour events are not implemented. |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
-| 24 | Local-model gateway presets | `server/llmpool.go`, LLM settings UI | Not started |
+| 24 | Local-model gateway presets | `server/llmpool.go`, LLM settings UI | **In progress:** a read-only preset catalog for Ollama, vLLM, LM Studio and llama.cpp fills the OpenAI-compatible profile form with loopback endpoints. Selecting a preset contacts nothing; the operator still saves and tests the profile. |
 | 25 | Adversarial safety lab | New harmless fixtures against the real guard | Not started |
 | 26 | Approved detection validation | New plans and measured results | **Groundwork only:** in-window offline evidence record with audited close/cancel; no actual execution or measured results |
 | 27 | CSV/JSONL/Syslog connectors and stop conditions | New bounded validation parser | Not started |

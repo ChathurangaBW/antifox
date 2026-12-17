@@ -1059,6 +1059,15 @@
     "profileNamePlaceholder": "Profile name",
     "format": "Format",
     "selectFormat": "Select format",
+    "preset": "Local gateway preset",
+    "presetPlaceholder": "Fill from a local gateway",
+    "presetDesc": "Presets only fill the form with a loopback OpenAI-compatible endpoint. Nothing is contacted until you save and test.",
+    "presets": {
+      "ollama": "Ollama",
+      "vllm": "vLLM",
+      "lmstudio": "LM Studio",
+      "llamacpp": "llama.cpp"
+    },
     "model": "Model",
     "baseUrlLabel": "Base URL (optional)",
     "proxyLabel": "Proxy (optional)",

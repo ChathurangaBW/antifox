@@ -9,7 +9,7 @@ import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
 import type {
   Task, Stats, Asset, AssetNode, Edge, Company, TaskNode, TaskGoalOutcome, Finding, Activity,
-  Audit, TrafficResp, TrafficDetail, TrafficExchange, Settings, LLMProfile, LLMPoolStatus, Agent, AgentDetail, PromptVar,
+  Audit, TrafficResp, TrafficDetail, TrafficExchange, Settings, LLMProfile, LocalGatewayPreset, LLMPoolStatus, Agent, AgentDetail, PromptVar,
   PromptVersion, MCPServer, MCPStat, MCPStatsResp, MCPTool, SkillItem, SkillStatsResp, TokenUsage, TokenTotal, DailyTokenBucket,
   Tool, Conversation, AgentTrigger, ToolUsage,
   InterceptRule, InterceptPending, InterceptApprovalRow,
@@ -491,6 +491,7 @@ export const api = {
       profile_id,
     }),
   llmProfiles: () => get<{ profiles: LLMProfile[] }>("/llm/profiles").then((r) => arr(r.profiles)),
+  llmPresets: () => get<{ presets: LocalGatewayPreset[] }>("/llm/presets").then((r) => arr(r.presets)),
   saveLLMProfile: (p: {
     id?: number; // omit/0 = create; set = update that profile
     name: string;

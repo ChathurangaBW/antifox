@@ -1059,6 +1059,15 @@
     "profileNamePlaceholder": "Profile name",
     "format": "Format",
     "selectFormat": "Select format",
+    "preset": "本地网关预设",
+    "presetPlaceholder": "从本地网关填入",
+    "presetDesc": "预设只会填入回环地址的 OpenAI 兼容端点。保存并测试前不会连接。",
+    "presets": {
+      "ollama": "Ollama",
+      "vllm": "vLLM",
+      "lmstudio": "LM Studio",
+      "llamacpp": "llama.cpp"
+    },
     "model": "Model",
     "baseUrlLabel": "Base URL (optional)",
     "proxyLabel": "Proxy (optional)",

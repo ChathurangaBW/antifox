@@ -626,8 +626,7 @@ export interface UpdateProgress {
 }
 
 // ---- LLM config ----
-export interface LLMProfile {
-  id: string;
+export interface LLMProfile {  id: string;
   name: string;
   format: "openai" | "anthropic";
   base_url?: string;
@@ -643,6 +642,14 @@ export interface LLMProfile {
   priority?: number; // LLM Rotation chain order weights(The bigger you get, the closer you get.;Activate Configuration Always First)
   pool_exclude?: boolean; // It's not going to be a malfunction.
   session_header_key?: string; // Non-empty=This is the head of each request, the header is the current session session id(opencode Wait for the gateway.)
+}
+
+// Local gateway preset for the OpenAI-compatible profile form.
+export interface LocalGatewayPreset {
+  id: string;
+  format: "openai" | "anthropic";
+  base_url: string;
+  model_hint: string;
 }
 
 // LLM Rotation(Fragmentation)A member of the chain. + Melting state.

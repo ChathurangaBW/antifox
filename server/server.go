@@ -628,6 +628,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/active", s.setActive)
 
 	mux.HandleFunc("GET /api/llm", s.getLLM)
+	mux.HandleFunc("GET /api/llm/presets", s.llmPresets)
 	mux.HandleFunc("POST /api/llm", s.setLLM)
 	mux.HandleFunc("POST /api/llm/test", s.testLLM)
 

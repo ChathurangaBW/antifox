@@ -25,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
-import type { LLMProfile, LLMPoolStatus } from "@/lib/types";
+import type { LLMProfile, LLMPoolStatus, LocalGatewayPreset } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Think strength slot (only effective when switches are open).
@@ -56,6 +56,8 @@ function NewProfileDialog({ onCreated }: { onCreated: (id: string) => void }) {
   const [format, setFormat] = React.useState<"anthropic" | "openai">("anthropic");
   const [model, setModel] = React.useState("");
   const [baseUrl, setBaseUrl] = React.useState("");
+  const [preset, setPreset] = React.useState("");
+  const [presets, setPresets] = React.useState<LocalGatewayPreset[]>([]);
   const [proxy, setProxy] = React.useState("");
   const [sessionHeaderKey, setSessionHeaderKey] = React.useState("");
   const [apiKey, setApiKey] = React.useState("");
@@ -65,11 +67,25 @@ function NewProfileDialog({ onCreated }: { onCreated: (id: string) => void }) {
   const [thinkMode, setThinkMode] = React.useState<ThinkMode>("none");
   const [effort, setEffort] = React.useState("high");
 
+  React.useEffect(() => {
+    if (!open) return;
+    void api.llmPresets().then(setPresets).catch(() => setPresets([]));
+  }, [open]);
+
+  function applyPreset(id: string) {
+    const selected = presets.find((p) => p.id === id);
+    if (!selected) return;
+    setFormat(selected.format);
+    setBaseUrl(selected.base_url);
+    if (!model.trim()) setModel(selected.model_hint);
+  }
+
   function reset() {
     setName("");
     setFormat("anthropic");
     setModel("");
     setBaseUrl("");
+    setPreset("");
     setProxy("");
     setSessionHeaderKey("");
     setApiKey("");
@@ -127,6 +143,20 @@ function NewProfileDialog({ onCreated }: { onCreated: (id: string) => void }) {
           <DialogDescription>{t("llm.newProfileDesc")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-2">
+          <div className="grid gap-2">
+            <Label>{t("llm.preset")}</Label>
+            <Select value={preset} onValueChange={(v) => { setPreset(v); applyPreset(v); }}>
+              <SelectTrigger>
+                <SelectValue placeholder={t("llm.presetPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {presets.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{t(`llm.presets.${p.id}`)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-muted-foreground text-xs">{t("llm.presetDesc")}</p>
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="np-name">{t("common.name")}</Label>
             <Input

@@ -1059,6 +1059,15 @@
     "profileNamePlaceholder": "Profile name",
     "format": "Format",
     "selectFormat": "Select format",
+    "preset": "本機閘道預設",
+    "presetPlaceholder": "從本機閘道填入",
+    "presetDesc": "預設只會填入迴路位址的 OpenAI 相容端點。儲存並測試前不會連線。",
+    "presets": {
+      "ollama": "Ollama",
+      "vllm": "vLLM",
+      "lmstudio": "LM Studio",
+      "llamacpp": "llama.cpp"
+    },
     "model": "Model",
     "baseUrlLabel": "Base URL (optional)",
     "proxyLabel": "Proxy (optional)",
