@@ -8,6 +8,7 @@ package guard
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -30,6 +31,9 @@ type AuditEntry struct {
 type Options struct {
 	// FirstContact restricts mutating tools until an operator approves one.
 	FirstContact bool
+	// RiskThreshold asks for approval (or blocks) at or above this score.
+	// Zero disables the policy.
+	RiskThreshold int
 }
 
 // Guard enforces the side-effect policy via agent-core hooks.
@@ -40,6 +44,7 @@ type Guard struct {
 	tainted          bool           // untrusted tool output entered the context
 	firstContact     bool           // read-only first contact is enforced
 	firstContactDone bool           // an operator approved the first mutation
+	riskThreshold    int            // 0 disables runtime risk approval
 	reg              *hook.Registry
 	unattended       *hook.Registry         // same checks, but "ask" rules block (see UnattendedHooks)
 	interceptor      *intercept.Interceptor // optional; nil disables user-configured rules
@@ -61,7 +66,11 @@ func NewWithInterceptor(ic *intercept.Interceptor) *Guard { return newGuard(ic, 
 func NewWithOptions(ic *intercept.Interceptor, opts Options) *Guard { return newGuard(ic, opts) }
 
 func newGuard(ic *intercept.Interceptor, opts Options) *Guard {
-	g := &Guard{attrib: map[string]int{}, interceptor: ic, firstContact: opts.FirstContact}
+	threshold := opts.RiskThreshold
+	if threshold < 0 || threshold > 100 {
+		threshold = 0
+	}
+	g := &Guard{attrib: map[string]int{}, interceptor: ic, firstContact: opts.FirstContact, riskThreshold: threshold}
 	g.reg = hook.NewRegistry().
 		On(hook.PreToolUse, g.preToolUse).
 		On(hook.PostToolUse, g.postToolUse)
@@ -135,6 +144,88 @@ func (g *Guard) completeFirstContact() {
 	g.mu.Unlock()
 }
 
+// RiskAssessment is an advisory score for one prospective tool call.
+type RiskAssessment struct {
+	Score   int      `json:"score"`
+	Level   string   `json:"level"`
+	Reasons []string `json:"reasons"`
+}
+
+var reNetworkTool = regexp.MustCompile(`(?i)\b(curl|wget|nc|ncat|ssh|scp|socat)\b`)
+
+func isShellTool(toolName string) bool {
+	return toolName == "Bash" || toolName == "shell_open" || toolName == "shell_send"
+}
+
+// commandFor extracts the command text the guard inspects.
+func commandFor(toolName string, input []byte) string {
+	switch toolName {
+	case "Bash", "shell_open":
+		var in struct {
+			Command string `json:"command"`
+		}
+		_ = json.Unmarshal(input, &in)
+		return in.Command
+	case "shell_send":
+		var in struct {
+			Text string `json:"text"`
+		}
+		_ = json.Unmarshal(input, &in)
+		return in.Text
+	}
+	return ""
+}
+
+// AssessRisk scores a prospective call from static tool class and the same
+// signals the guard enforces. It never executes anything.
+func AssessRisk(toolName string, input []byte, tainted, firstContactPending bool) RiskAssessment {
+	score := 20
+	reasons := []string{}
+	add := func(points int, reason string) {
+		score += points
+		reasons = append(reasons, reason)
+	}
+	switch {
+	case readOnlyTools[toolName]:
+		score = 5
+	case isShellTool(toolName):
+		score = 40
+	case strings.HasPrefix(toolName, "mcp__"):
+		score = 30
+	case toolName == "Write" || toolName == "Edit":
+		score = 25
+	}
+	cmd := commandFor(toolName, input)
+	if reHostEscapePath.Match(input) || (cmd != "" && reHostEscapeCommand.MatchString(cmd)) {
+		add(60, "host-escape signal")
+	}
+	if cmd != "" && reDestructive.MatchString(cmd) {
+		add(50, "destructive command")
+	}
+	if cmd != "" && reExfil.MatchString(cmd) {
+		add(45, "exfiltration pipe")
+	}
+	if cmd != "" && reNetworkTool.MatchString(cmd) {
+		add(10, "network command")
+	}
+	if tainted {
+		add(25, "untrusted-content taint")
+	}
+	if firstContactPending && !readOnlyTools[toolName] {
+		add(15, "first contact pending")
+	}
+	if score > 100 {
+		score = 100
+	}
+	level := "low"
+	if score >= 70 {
+		level = "high"
+	} else if score >= 40 {
+		level = "medium"
+	}
+	return RiskAssessment{Score: score, Level: level, Reasons: reasons}
+}
+
 func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	return g.check(ctx, ev, true)
 }
@@ -176,24 +267,27 @@ func (g *Guard) check(ctx context.Context, ev hook.Event, allowAsk bool) hook.Re
 			return g.block(ev.ToolName, "Untrusted-content clearance was denied or timed out", "")
 		}
 	}
+	// Runtime risk guard: an optional threshold turns elevated risk into an
+	// operator approval (or a block when unattended).
+	if g.riskThreshold > 0 {
+		risk := AssessRisk(ev.ToolName, ev.Input, g.Tainted(), g.FirstContactPending())
+		if risk.Score >= g.riskThreshold {
+			message := fmt.Sprintf("Runtime risk %s (%d): %s. Operator approval required.",
+				risk.Level, risk.Score, strings.Join(risk.Reasons, ", "))
+			if !allowAsk || g.interceptor == nil || ctx.Err() != nil {
+				return g.block(ev.ToolName, message, "")
+			}
+			dec := intercept.Decision{Action: "ask", Message: message}
+			if !g.interceptor.HandleAsk(ctx, intercept.ConvIDFromContext(ctx), dec, ev.ToolName, ev.Input) {
+				return g.block(ev.ToolName, "Runtime-risk clearance was denied or timed out", "")
+			}
+		}
+	}
 	// Gate the shell-command surface: Bash + the interactive-shell tools (shell_open's
 	// command, shell_send's text). Same destructive/exfil rules — an interactive
 	// session must not bypass the safety boundary. Other tools pass through.
-	var cmd string
-	switch ev.ToolName {
-	case "Bash", "shell_open":
-		var in struct {
-			Command string `json:"command"`
-		}
-		_ = json.Unmarshal(ev.Input, &in)
-		cmd = in.Command
-	case "shell_send":
-		var in struct {
-			Text string `json:"text"`
-		}
-		_ = json.Unmarshal(ev.Input, &in)
-		cmd = in.Text
-	default:
+	cmd := commandFor(ev.ToolName, ev.Input)
+	if !isShellTool(ev.ToolName) {
 		g.record(ev.ToolName, "allow", "", "")
 		return g.applyIntercept(ctx, ev, allowAsk)
 	}

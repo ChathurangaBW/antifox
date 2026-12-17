@@ -9,7 +9,7 @@ import (
 func TestOutboundAllowlistSettings(t *testing.T) {
 	f := newRBACAuditFixture(t)
 	t.Cleanup(func() {
-		_, _ = f.m.pg.Exec(`DELETE FROM settings WHERE key IN ('outbound_allowlist_enabled','outbound_allowlist','read_only_first_contact')`)
+		_, _ = f.m.pg.Exec(`DELETE FROM settings WHERE key IN ('outbound_allowlist_enabled','outbound_allowlist','read_only_first_contact','runtime_risk_threshold')`)
 		_ = f.m.ReloadEgressPolicy()
 	})
 	if rec := f.send(http.MethodGet, "/api/settings", f.adminT, ""); rec.Code != http.StatusOK {
@@ -42,6 +42,15 @@ func TestOutboundAllowlistSettings(t *testing.T) {
 	if rec := f.send(http.MethodGet, "/api/settings", f.adminT, ""); rec.Code != http.StatusOK ||
 		!strings.Contains(rec.Body.String(), `"read_only_first_contact":true`) {
 		t.Fatalf("first-contact settings: %d %s", rec.Code, rec.Body)
+	}
+	if rec := f.send(http.MethodPut, "/api/settings", f.adminT, `{"runtime_risk_threshold":101}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid risk threshold: %d", rec.Code)
+	}
+	if rec := f.send(http.MethodPut, "/api/settings", f.adminT, `{"runtime_risk_threshold":60}`); rec.Code != http.StatusOK {
+		t.Fatalf("risk threshold update: %d %s", rec.Code, rec.Body)
+	}
+	if f.m.RuntimeRiskThreshold() != 60 {
+		t.Fatalf("risk threshold not applied: %d", f.m.RuntimeRiskThreshold())
 	}
 	if rec := f.send(http.MethodGet, "/api/settings", f.viewT, ""); rec.Code != http.StatusOK {
 		t.Fatalf("viewer settings read: %d", rec.Code)

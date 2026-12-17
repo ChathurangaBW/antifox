@@ -1382,6 +1382,14 @@
       "hint": "适用于新创建的防护；批准使用现有的拦截批准页面。",
       "saved": "已保存首次接触政策"
     },
+    "risk": {
+      "title": "运行时风险阈值",
+      "desc": "当工具调用风险分数达到阈值时请求批准（或阻止无人代理）。",
+      "threshold": "阈值（0 为停用）",
+      "hint": "风险综合工具类别、破坏/外泄/主机逃逸信号、不可信内容污染与待完成的首次接触。",
+      "invalid": "阈值必须是 0 到 100 的整数",
+      "saved": "已保存运行时风险阈值"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

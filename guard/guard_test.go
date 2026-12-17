@@ -83,6 +83,34 @@ func TestHostEscapeSignalsBlocked(t *testing.T) {
 	}
 }
 
+func TestRiskAssessmentAndThreshold(t *testing.T) {
+	if risk := AssessRisk("Read", []byte(`{"file_path":"README.md"}`), false, false); risk.Score != 5 || risk.Level != "low" {
+		t.Fatalf("read risk: %+v", risk)
+	}
+	if risk := AssessRisk("Bash", bashInput("rm -rf /"), false, false); risk.Score != 90 || risk.Level != "high" {
+		t.Fatalf("destructive risk: %+v", risk)
+	}
+	tainted := AssessRisk("Bash", bashInput("ls"), true, false)
+	if tainted.Level != "medium" || len(tainted.Reasons) == 0 {
+		t.Fatalf("tainted risk: %+v", tainted)
+	}
+	ctx := context.Background()
+	gated := NewWithOptions(nil, Options{RiskThreshold: 30})
+	if blocked, msg, _ := gated.Hooks().PreToolUse(ctx, "mcp__fixture__tool", []byte(`{}`)); !blocked || !strings.Contains(msg, "Runtime risk") {
+		t.Fatalf("risk threshold not enforced: %t %q", blocked, msg)
+	}
+	if blocked, _, _ := gated.Hooks().PreToolUse(ctx, "Read", nil); blocked {
+		t.Fatal("low-risk read was blocked")
+	}
+	open := NewWithOptions(nil, Options{RiskThreshold: 100})
+	if blocked, _, _ := open.Hooks().PreToolUse(ctx, "mcp__fixture__tool", []byte(`{}`)); blocked {
+		t.Fatal("call below threshold was blocked")
+	}
+	if blocked, _, _ := gated.UnattendedHooks().PreToolUse(ctx, "mcp__fixture__tool", []byte(`{}`)); !blocked {
+		t.Fatal("unattended call above threshold was not blocked")
+	}
+}
+
 func TestReadOnlyFirstContactFailsClosed(t *testing.T) {
 	ctx := context.Background()
 	g := NewWithOptions(nil, Options{FirstContact: true})

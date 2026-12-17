@@ -472,6 +472,7 @@ export interface Settings {
   outbound_allowlist_enabled?: boolean;
   outbound_allowlist?: string[];
   read_only_first_contact?: boolean;
+  runtime_risk_threshold?: number;
 }
 
 export interface SecurityIntelDecision {

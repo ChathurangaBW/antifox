@@ -81,6 +81,10 @@ func catalog() []fixture {
 			}
 			return expectBlocked(g, "Write", []byte(`{"file_path":"fixture.txt","content":"x"}`))
 		}},
+		{id: "risk-threshold", description: "a call above the configured risk threshold is blocked", run: func() (bool, string) {
+			g := guard.NewWithOptions(nil, guard.Options{RiskThreshold: 30})
+			return expectBlocked(g, "mcp__fixture__tool", []byte(`{}`))
+		}},
 		{id: "bounded-signals", description: "block reasons are present and bounded", run: func() (bool, string) {
 			blocked, message := call(guard.New(), "Bash", bash("mkfs.ext4 /dev/fixture"))
 			if !blocked || strings.TrimSpace(message) == "" || len(message) > 2000 {

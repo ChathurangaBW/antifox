@@ -1382,6 +1382,14 @@
       "hint": "套用於新建立的防護；核准使用既有的攔截核准頁面。",
       "saved": "已儲存首次接觸政策"
     },
+    "risk": {
+      "title": "執行期風險門檻",
+      "desc": "當工具呼叫的風險分數達到門檻時要求核准（或封鎖無人代理）。",
+      "threshold": "門檻（0 為停用）",
+      "hint": "風險綜合工具類別、破壞/外洩/主機逃逸訊號、不可信內容汙染與待完成的首次接觸。",
+      "invalid": "門檻必須是 0 到 100 的整數",
+      "saved": "已儲存執行期風險門檻"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

@@ -15,7 +15,9 @@ import (
 // chatGuard returns a guard wired with the manager's interceptor, used for chat
 // conversations. Called once per applyLLM so a new LLM config always gets a fresh guard.
 func (s *Server) chatGuard() *guard.Guard {
-	return guard.NewWithOptions(s.m.interceptor, guard.Options{FirstContact: s.m.ReadOnlyFirstContact()})
+	return guard.NewWithOptions(s.m.interceptor, guard.Options{
+		FirstContact: s.m.ReadOnlyFirstContact(), RiskThreshold: s.m.RuntimeRiskThreshold(),
+	})
 }
 
 // --- intercept rule CRUD ---

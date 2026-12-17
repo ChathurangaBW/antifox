@@ -85,6 +85,21 @@ try {
     page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
     page.click('[data-testid="save-first-contact"]'),
   ]);
+  await page.fill('[data-testid="risk-threshold-input"]', "55");
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
+    page.click('[data-testid="save-risk-threshold"]'),
+  ]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('[data-testid="risk-threshold"]').waitFor({ timeout: 30000 });
+  await page.waitForFunction(() =>
+    document.querySelector('[data-testid="risk-threshold-input"]')?.value === "55",
+    { timeout: 15000 });
+  await page.fill('[data-testid="risk-threshold-input"]', "0");
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
+    page.click('[data-testid="save-risk-threshold"]'),
+  ]);
 
   // --- Review page: evidence parser and rule intake ---
   await page.goto(`${base}/system/security-review`, { waitUntil: "domcontentloaded" });

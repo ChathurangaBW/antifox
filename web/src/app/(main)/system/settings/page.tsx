@@ -50,6 +50,8 @@ export default function SystemSettingsPage() {
   const [savingEgress, setSavingEgress] = React.useState(false);
   const [firstContact, setFirstContact] = React.useState(false);
   const [savingFirstContact, setSavingFirstContact] = React.useState(false);
+  const [riskThreshold, setRiskThreshold] = React.useState("0");
+  const [savingRisk, setSavingRisk] = React.useState(false);
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
@@ -67,6 +69,7 @@ export default function SystemSettingsPage() {
     setEgressEnabled(!!s.outbound_allowlist_enabled);
     setEgressPatterns((s.outbound_allowlist ?? []).join("\n"));
     setFirstContact(!!s.read_only_first_contact);
+    setRiskThreshold(String(s.runtime_risk_threshold ?? 0));
   }, []);
 
   const saveGlobalProxy = () => {
@@ -106,6 +109,23 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => toast.error((e as Error).message))
       .finally(() => setSavingFirstContact(false));
+  };
+
+  const saveRisk = () => {
+    const value = Number(riskThreshold);
+    if (!Number.isInteger(value) || value < 0 || value > 100) {
+      toast.error(t("settings.risk.invalid"));
+      return;
+    }
+    setSavingRisk(true);
+    api
+      .setSettings({ runtime_risk_threshold: value })
+      .then((s) => {
+        apply(s);
+        toast.success(t("settings.risk.saved"));
+      })
+      .catch((e) => toast.error((e as Error).message))
+      .finally(() => setSavingRisk(false));
   };
 
   const testGlobalProxy = () => {
@@ -308,6 +328,21 @@ export default function SystemSettingsPage() {
           <p className="text-muted-foreground text-xs">{t("settings.firstContact.hint")}</p>
           <Button type="button" data-testid="save-first-contact" disabled={savingFirstContact} onClick={saveFirstContact}>
             {savingFirstContact ? t("common.saving") : t("common.save")}
+          </Button>
+        </CardContent>
+      </Card>
+      <Card className="max-w-2xl lg:max-w-none" data-testid="risk-threshold">
+        <CardHeader>
+          <CardTitle className="text-base">{t("settings.risk.title")}</CardTitle>
+          <CardDescription>{t("settings.risk.desc")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <Label htmlFor="risk-threshold">{t("settings.risk.threshold")}</Label>
+          <Input id="risk-threshold" data-testid="risk-threshold-input" type="number" min={0} max={100}
+            value={riskThreshold} onChange={(e) => setRiskThreshold(e.target.value)} />
+          <p className="text-muted-foreground text-xs">{t("settings.risk.hint")}</p>
+          <Button type="button" data-testid="save-risk-threshold" disabled={savingRisk} onClick={saveRisk}>
+            {savingRisk ? t("common.saving") : t("common.save")}
           </Button>
         </CardContent>
       </Card>

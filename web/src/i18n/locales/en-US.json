@@ -1382,6 +1382,14 @@
       "hint": "Applies to newly created guards. Approval uses the existing intercept approval page.",
       "saved": "First-contact policy saved"
     },
+    "risk": {
+      "title": "Runtime risk threshold",
+      "desc": "Ask for approval (or block unattended agents) when a tool call's risk score reaches this threshold.",
+      "threshold": "Threshold (0 disables)",
+      "hint": "Risk combines the tool class, destructive/exfiltration/host-escape signals, untrusted-content taint and pending first contact.",
+      "invalid": "Threshold must be an integer from 0 to 100",
+      "saved": "Runtime risk threshold saved"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

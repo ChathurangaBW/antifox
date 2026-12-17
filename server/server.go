@@ -2000,6 +2000,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"outbound_allowlist_enabled": s.m.EgressRules().Enabled,
 		"outbound_allowlist":         s.m.EgressRules().Patterns,
 		"read_only_first_contact":    s.m.ReadOnlyFirstContact(),
+		"runtime_risk_threshold":     s.m.RuntimeRiskThreshold(),
 	}
 }
 
@@ -2039,6 +2040,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		OutboundAllowlistEnabled *bool     `json:"outbound_allowlist_enabled"`
 		OutboundAllowlist        *[]string `json:"outbound_allowlist"`
 		ReadOnlyFirstContact     *bool     `json:"read_only_first_contact"`
+		RuntimeRiskThreshold     *int      `json:"runtime_risk_threshold"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -2125,6 +2127,16 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.ReadOnlyFirstContact != nil {
 		if err := s.m.pg.SetBool(settingFirstContact, *req.ReadOnlyFirstContact); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.RuntimeRiskThreshold != nil {
+		if *req.RuntimeRiskThreshold < 0 || *req.RuntimeRiskThreshold > 100 {
+			writeErr(w, 400, "runtime risk threshold must be between 0 and 100")
+			return
+		}
+		if err := s.m.pg.SetSetting(settingRiskThreshold, strconv.Itoa(*req.RuntimeRiskThreshold)); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

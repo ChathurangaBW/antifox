@@ -102,6 +102,7 @@ const (
 	settingEgressEnabled    = "outbound_allowlist_enabled"
 	settingEgressAllowlist  = "outbound_allowlist"
 	settingFirstContact     = "read_only_first_contact"
+	settingRiskThreshold    = "runtime_risk_threshold"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// defaultWorkers is the concurrent work-agent count when the setting is unset.
@@ -134,6 +135,15 @@ func (m *Manager) SetWorkers(n int) error {
 // operator approval until first contact is complete.
 func (m *Manager) ReadOnlyFirstContact() bool {
 	return m.pg.GetBool(settingFirstContact, false)
+}
+
+// RuntimeRiskThreshold returns the 0-100 approval threshold; 0 disables it.
+func (m *Manager) RuntimeRiskThreshold() int {
+	n := m.pg.GetInt(settingRiskThreshold, 0)
+	if n < 0 || n > 100 {
+		return 0
+	}
+	return n
 }
 
 // EgressRules returns the current outbound allowlist snapshot.
@@ -682,7 +692,9 @@ func (m *Manager) taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *in
 		LLMProfileID:   pt.LLMProfileID,
 		TimeoutSeconds: pt.TimeoutSeconds, FirstRunAt: unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
 		Egress: pt.Egress,
-		Store:  store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
+		Store:  store, Guard: guard.NewWithOptions(ic, guard.Options{
+			FirstContact: m.ReadOnlyFirstContact(), RiskThreshold: m.RuntimeRiskThreshold(),
+		}), notify: make(chan struct{}, 1),
 	}
 }
 
