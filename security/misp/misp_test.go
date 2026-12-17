@@ -111,3 +111,28 @@ func TestSearchRejectsUnsafeResponses(t *testing.T) {
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestNewClientIsBoundedAndDoesNotFollowRedirects(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		http.Redirect(w, r, "http://127.0.0.1:1/elsewhere", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	client := NewClient()
+	if client.HTTP.Timeout != 15*time.Second {
+		t.Fatalf("timeout = %v, want 15s", client.HTTP.Timeout)
+	}
+	resp, err := client.HTTP.Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("redirect was followed: status %d", resp.StatusCode)
+	}
+	if got := hits.Load(); got != 1 {
+		t.Fatalf("followed redirect (%d requests); CheckRedirect must stop it", got)
+	}
+}

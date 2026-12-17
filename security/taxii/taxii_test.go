@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -126,5 +127,32 @@ func TestPaginationPageLimit(t *testing.T) {
 	// The next token resolves to the same URL, so pagination never ends.
 	if _, err := FetchObjects(context.Background(), Client(), srv.URL, "c", ""); err == nil {
 		t.Fatal("unbounded pagination accepted")
+	}
+}
+
+func TestObjectsURLSinceValidatesCursor(t *testing.T) {
+	base, err := ObjectsURL("https://taxii.example/api/", "collection-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ObjectsURLSince("https://taxii.example/api/", "collection-1", ""); err != nil || got != base {
+		t.Fatalf("empty cursor: %q %v", got, err)
+	}
+	since := "2026-12-17T10:00:00Z"
+	got, err := ObjectsURLSince("https://taxii.example/api/", "collection-1", since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := base + "?added_after=" + url.QueryEscape(since); got != want {
+		t.Fatalf("cursor URL: %q != %q", got, want)
+	}
+	if _, err := ObjectsURLSince("https://taxii.example/api/", "collection-1", "yesterday"); err == nil {
+		t.Fatal("malformed cursor accepted")
+	}
+	if _, err := ObjectsURLSince("https://taxii.example/api/", "bad/id", since); err == nil {
+		t.Fatal("invalid collection id accepted")
+	}
+	if _, err := ObjectsURLSince("http://user:pass@taxii.example/", "collection-1", since); err == nil {
+		t.Fatal("userinfo in API root accepted")
 	}
 }

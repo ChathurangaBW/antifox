@@ -111,3 +111,31 @@ func TestParseRejectsUnboundedOrEmptyFeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCollectJSONArrayAndRejectsScalars(t *testing.T) {
+	indicators, err := collectJSON([]any{
+		"198.51.100.9",
+		map[string]any{"type": "domain", "value": "array.example"},
+		map[string]any{"pattern": "[url:value = 'https://array.example/path']"},
+		map[string]any{"type": "ignored-without-value"},
+		42, // non-string, non-object entries are skipped
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]bool{}
+	for _, indicator := range indicators {
+		values[indicator.Value] = true
+	}
+	for _, want := range []string{"198.51.100.9", "array.example", "https://array.example/path"} {
+		if !values[want] {
+			t.Errorf("missing %q in %+v", want, indicators)
+		}
+	}
+	if _, err := collectJSON(42); err == nil {
+		t.Fatal("a scalar document was accepted")
+	}
+	if _, err := collectJSON("text"); err == nil {
+		t.Fatal("a string document was accepted")
+	}
+}
