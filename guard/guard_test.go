@@ -55,6 +55,35 @@ func TestPostToolUseAttribution(t *testing.T) {
 
 var _ = hook.PreToolUse
 
+func TestReadOnlyFirstContactFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	g := NewWithOptions(nil, Options{FirstContact: true})
+	if !g.FirstContactPending() {
+		t.Fatal("first contact was not pending")
+	}
+	if blocked, _, _ := g.Hooks().PreToolUse(ctx, "Read", nil); blocked {
+		t.Fatal("read-only call was blocked during first contact")
+	}
+	blocked, msg, _ := g.Hooks().PreToolUse(ctx, "Bash", bashInput("ls"))
+	if !blocked || !strings.Contains(msg, "first contact") {
+		t.Fatalf("mutation was not gated: %t %q", blocked, msg)
+	}
+	if blocked, _, _ := g.UnattendedHooks().PreToolUse(ctx, "Write", []byte(`{}`)); !blocked {
+		t.Fatal("unattended mutation was not blocked")
+	}
+	if !g.FirstContactPending() {
+		t.Fatal("a denied call completed first contact")
+	}
+	g.completeFirstContact()
+	if blocked, _, _ := g.Hooks().PreToolUse(ctx, "Bash", bashInput("ls")); blocked {
+		t.Fatal("approved guard still blocked a mutation")
+	}
+	open := NewWithOptions(nil, Options{})
+	if blocked, _, _ := open.Hooks().PreToolUse(ctx, "Bash", bashInput("ls")); blocked {
+		t.Fatal("policy-disabled guard blocked a mutation")
+	}
+}
+
 func TestUntrustedContentTaintsMutatingCalls(t *testing.T) {
 	ctx := context.Background()
 	g := New()

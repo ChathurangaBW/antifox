@@ -68,6 +68,23 @@ try {
     { timeout: 15000 });
   check((await page.locator('[data-testid="egress-patterns"]').inputValue()).includes("api.example.com"),
     "outbound allowlist did not persist");
+  await page.locator('[data-testid="first-contact"]').waitFor({ timeout: 15000 });
+  await page.click("#first-contact-enabled");
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
+    page.click('[data-testid="save-first-contact"]'),
+  ]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('[data-testid="first-contact"]').waitFor({ timeout: 30000 });
+  await page.waitForFunction(() =>
+    document.querySelector("#first-contact-enabled")?.getAttribute("data-state") === "checked",
+    { timeout: 15000 });
+  // Restore the default before the review flow.
+  await page.click("#first-contact-enabled");
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT"),
+    page.click('[data-testid="save-first-contact"]'),
+  ]);
 
   // --- Review page: evidence parser and rule intake ---
   await page.goto(`${base}/system/security-review`, { waitUntil: "domcontentloaded" });

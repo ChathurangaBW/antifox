@@ -2,13 +2,14 @@ package server
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
 func TestOutboundAllowlistSettings(t *testing.T) {
 	f := newRBACAuditFixture(t)
 	t.Cleanup(func() {
-		_, _ = f.m.pg.Exec(`DELETE FROM settings WHERE key IN ('outbound_allowlist_enabled','outbound_allowlist')`)
+		_, _ = f.m.pg.Exec(`DELETE FROM settings WHERE key IN ('outbound_allowlist_enabled','outbound_allowlist','read_only_first_contact')`)
 		_ = f.m.ReloadEgressPolicy()
 	})
 	if rec := f.send(http.MethodGet, "/api/settings", f.adminT, ""); rec.Code != http.StatusOK {
@@ -31,6 +32,16 @@ func TestOutboundAllowlistSettings(t *testing.T) {
 	if rec := f.send(http.MethodPut, "/api/settings", f.adminT,
 		`{"outbound_allowlist":["https://bad.example"]}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid allowlist: %d", rec.Code)
+	}
+	if rec := f.send(http.MethodPut, "/api/settings", f.adminT, `{"read_only_first_contact":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("first-contact update: %d %s", rec.Code, rec.Body)
+	}
+	if !f.m.ReadOnlyFirstContact() {
+		t.Fatal("first-contact policy not applied")
+	}
+	if rec := f.send(http.MethodGet, "/api/settings", f.adminT, ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"read_only_first_contact":true`) {
+		t.Fatalf("first-contact settings: %d %s", rec.Code, rec.Body)
 	}
 	if rec := f.send(http.MethodGet, "/api/settings", f.viewT, ""); rec.Code != http.StatusOK {
 		t.Fatalf("viewer settings read: %d", rec.Code)

@@ -1371,6 +1371,13 @@
       "hint": "One host per line: exact (api.example.com), wildcard (*.example.com), or * for all. Empty while enforced denies every host.",
       "saved": "Outbound allowlist saved"
     },
+    "firstContact": {
+      "title": "Read-only first contact",
+      "desc": "Keep new agent sessions to reconnaissance tools until an operator approves the first mutation.",
+      "enabled": "Require approval for the first mutation",
+      "hint": "Applies to newly created guards. Approval uses the existing intercept approval page.",
+      "saved": "First-contact policy saved"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

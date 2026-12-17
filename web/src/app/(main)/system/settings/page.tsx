@@ -48,6 +48,8 @@ export default function SystemSettingsPage() {
   const [egressEnabled, setEgressEnabled] = React.useState(false);
   const [egressPatterns, setEgressPatterns] = React.useState("");
   const [savingEgress, setSavingEgress] = React.useState(false);
+  const [firstContact, setFirstContact] = React.useState(false);
+  const [savingFirstContact, setSavingFirstContact] = React.useState(false);
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
@@ -64,6 +66,7 @@ export default function SystemSettingsPage() {
     setWorkers(String(s.workers ?? 3));
     setEgressEnabled(!!s.outbound_allowlist_enabled);
     setEgressPatterns((s.outbound_allowlist ?? []).join("\n"));
+    setFirstContact(!!s.read_only_first_contact);
   }, []);
 
   const saveGlobalProxy = () => {
@@ -91,6 +94,18 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => toast.error((e as Error).message))
       .finally(() => setSavingEgress(false));
+  };
+
+  const saveFirstContact = () => {
+    setSavingFirstContact(true);
+    api
+      .setSettings({ read_only_first_contact: firstContact })
+      .then((s) => {
+        apply(s);
+        toast.success(t("settings.firstContact.saved"));
+      })
+      .catch((e) => toast.error((e as Error).message))
+      .finally(() => setSavingFirstContact(false));
   };
 
   const testGlobalProxy = () => {
@@ -277,6 +292,22 @@ export default function SystemSettingsPage() {
           <p className="text-muted-foreground text-xs">{t("settings.egress.hint")}</p>
           <Button type="button" data-testid="save-egress" disabled={savingEgress} onClick={saveEgress}>
             {savingEgress ? t("common.saving") : t("common.save")}
+          </Button>
+        </CardContent>
+      </Card>
+      <Card className="max-w-2xl lg:max-w-none" data-testid="first-contact">
+        <CardHeader>
+          <CardTitle className="text-base">{t("settings.firstContact.title")}</CardTitle>
+          <CardDescription>{t("settings.firstContact.desc")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <Switch id="first-contact-enabled" checked={firstContact} onCheckedChange={setFirstContact} />
+            <Label htmlFor="first-contact-enabled" className="cursor-pointer">{t("settings.firstContact.enabled")}</Label>
+          </div>
+          <p className="text-muted-foreground text-xs">{t("settings.firstContact.hint")}</p>
+          <Button type="button" data-testid="save-first-contact" disabled={savingFirstContact} onClick={saveFirstContact}>
+            {savingFirstContact ? t("common.saving") : t("common.save")}
           </Button>
         </CardContent>
       </Card>

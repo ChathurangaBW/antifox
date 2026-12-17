@@ -1371,6 +1371,13 @@
       "hint": "每行一個主機：精確（api.example.com）、萬用字元（*.example.com）或 * 代表全部。啟用但清單為空時會拒絕所有主機。",
       "saved": "已儲存對外允許清單"
     },
+    "firstContact": {
+      "title": "唯讀首次接觸",
+      "desc": "在操作者核准第一次變更前，新的代理工作階段只能使用偵察工具。",
+      "enabled": "首次變更需要核准",
+      "hint": "套用於新建立的防護；核准使用既有的攔截核准頁面。",
+      "saved": "已儲存首次接觸政策"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

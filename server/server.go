@@ -1998,6 +1998,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"workers":                    s.m.Workers(),               // Co-work. agent Number(Default3);Entry into force for subsequent missions
 		"outbound_allowlist_enabled": s.m.EgressRules().Enabled,
 		"outbound_allowlist":         s.m.EgressRules().Patterns,
+		"read_only_first_contact":    s.m.ReadOnlyFirstContact(),
 	}
 }
 
@@ -2036,6 +2037,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// list denies every host (fail closed).
 		OutboundAllowlistEnabled *bool     `json:"outbound_allowlist_enabled"`
 		OutboundAllowlist        *[]string `json:"outbound_allowlist"`
+		ReadOnlyFirstContact     *bool     `json:"read_only_first_contact"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -2116,6 +2118,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.OutboundAllowlistEnabled != nil || req.OutboundAllowlist != nil {
 		if err := s.m.ReloadEgressPolicy(); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.ReadOnlyFirstContact != nil {
+		if err := s.m.pg.SetBool(settingFirstContact, *req.ReadOnlyFirstContact); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

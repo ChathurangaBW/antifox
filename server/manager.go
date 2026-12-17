@@ -101,6 +101,7 @@ const (
 	settingGlobalProxy      = "global_proxy"     // Global Export Agent(http/https/socks5):agent Target traffic. MITM Upper netting; empty=Straight Company
 	settingEgressEnabled    = "outbound_allowlist_enabled"
 	settingEgressAllowlist  = "outbound_allowlist"
+	settingFirstContact     = "read_only_first_contact"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// defaultWorkers is the concurrent work-agent count when the setting is unset.
@@ -127,6 +128,12 @@ func (m *Manager) SetWorkers(n int) error {
 		return fmt.Errorf("workers must be greater than 0")
 	}
 	return m.pg.SetSetting(settingWorkers, strconv.Itoa(n))
+}
+
+// ReadOnlyFirstContact reports whether new guards keep mutating tools behind
+// operator approval until first contact is complete.
+func (m *Manager) ReadOnlyFirstContact() bool {
+	return m.pg.GetBool(settingFirstContact, false)
 }
 
 // EgressRules returns the current outbound allowlist snapshot.
@@ -666,7 +673,7 @@ func unixOrZero(t *time.Time) int64 {
 	return t.Unix()
 }
 
-func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor) *Task {
+func (m *Manager) taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor) *Task {
 	return &Task{
 		ID: strconv.FormatInt(pt.ID, 10), ExpID: pt.ExplorationID,
 		Name:        pt.Name,
@@ -686,7 +693,7 @@ func (m *Manager) CreateTask(name, description, goal, egress string, llmProfileI
 	if err != nil {
 		return nil, err
 	}
-	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+	t := m.taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
 	m.mu.Lock()
 	m.tasks[t.ID] = t
 	m.active = t.ID
@@ -729,7 +736,7 @@ func (m *Manager) LoadExisting() []*Task {
 		if _, ok := m.tasks[id]; ok {
 			continue
 		}
-		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		t := m.taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
 		m.tasks[id] = t
 		loaded = append(loaded, t)
 	}

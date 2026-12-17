@@ -471,6 +471,7 @@ export interface Settings {
   // Recording-proxy outbound allowlist. Enabling with an empty list denies all.
   outbound_allowlist_enabled?: boolean;
   outbound_allowlist?: string[];
+  read_only_first_contact?: boolean;
 }
 
 export interface SecurityIntelDecision {

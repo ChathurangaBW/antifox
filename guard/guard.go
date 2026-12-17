@@ -26,15 +26,23 @@ type AuditEntry struct {
 	Command string `json:"command,omitempty"`
 }
 
+// Options configure optional guard policies.
+type Options struct {
+	// FirstContact restricts mutating tools until an operator approves one.
+	FirstContact bool
+}
+
 // Guard enforces the side-effect policy via agent-core hooks.
 type Guard struct {
-	mu          sync.Mutex
-	audit       []AuditEntry
-	attrib      map[string]int // failure attribution counts (Observer / G5)
-	tainted     bool           // untrusted tool output entered the context
-	reg         *hook.Registry
-	unattended  *hook.Registry         // same checks, but "ask" rules block (see UnattendedHooks)
-	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
+	mu               sync.Mutex
+	audit            []AuditEntry
+	attrib           map[string]int // failure attribution counts (Observer / G5)
+	tainted          bool           // untrusted tool output entered the context
+	firstContact     bool           // read-only first contact is enforced
+	firstContactDone bool           // an operator approved the first mutation
+	reg              *hook.Registry
+	unattended       *hook.Registry         // same checks, but "ask" rules block (see UnattendedHooks)
+	interceptor      *intercept.Interceptor // optional; nil disables user-configured rules
 }
 
 // unattendedAskMessage tells an agent that cannot wait for a human why a call
@@ -44,13 +52,16 @@ const unattendedAskMessage = "An intercept rule requires operator approval for t
 
 // New creates a Guard without user-configured intercept rules (used for pentest
 // tasks where the Interceptor is not yet available).
-func New() *Guard { return newGuard(nil) }
+func New() *Guard { return newGuard(nil, Options{}) }
 
 // NewWithInterceptor creates a Guard with user-configured intercept rules.
-func NewWithInterceptor(ic *intercept.Interceptor) *Guard { return newGuard(ic) }
+func NewWithInterceptor(ic *intercept.Interceptor) *Guard { return newGuard(ic, Options{}) }
 
-func newGuard(ic *intercept.Interceptor) *Guard {
-	g := &Guard{attrib: map[string]int{}, interceptor: ic}
+// NewWithOptions creates a Guard with an intercept channel and optional policies.
+func NewWithOptions(ic *intercept.Interceptor, opts Options) *Guard { return newGuard(ic, opts) }
+
+func newGuard(ic *intercept.Interceptor, opts Options) *Guard {
+	g := &Guard{attrib: map[string]int{}, interceptor: ic, firstContact: opts.FirstContact}
 	g.reg = hook.NewRegistry().
 		On(hook.PreToolUse, g.preToolUse).
 		On(hook.PostToolUse, g.postToolUse)
@@ -106,6 +117,19 @@ func (g *Guard) markTainted() {
 	g.mu.Unlock()
 }
 
+// FirstContactPending reports whether a mutating call still needs approval.
+func (g *Guard) FirstContactPending() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.firstContact && !g.firstContactDone
+}
+
+func (g *Guard) completeFirstContact() {
+	g.mu.Lock()
+	g.firstContactDone = true
+	g.mu.Unlock()
+}
+
 func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	return g.check(ctx, ev, true)
 }
@@ -113,9 +137,24 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 // check runs the built-in shell rules, then the user intercept rules. allowAsk
 // selects what an "ask" rule does: wait for the operator, or block at once.
 func (g *Guard) check(ctx context.Context, ev hook.Event, allowAsk bool) hook.Result {
+	// Read-only first contact: until a mutation is approved, keep the agent to
+	// reconnaissance tools. The approval is the existing intercept channel.
+	firstContactApproved := false
+	if g.FirstContactPending() && !readOnlyTools[ev.ToolName] {
+		const message = "Read-only first contact: a mutating call requires operator approval."
+		if !allowAsk || g.interceptor == nil || ctx.Err() != nil {
+			return g.block(ev.ToolName, message, "")
+		}
+		dec := intercept.Decision{Action: "ask", Message: message}
+		if !g.interceptor.HandleAsk(ctx, intercept.ConvIDFromContext(ctx), dec, ev.ToolName, ev.Input) {
+			return g.block(ev.ToolName, "First-contact clearance was denied or timed out", "")
+		}
+		g.completeFirstContact()
+		firstContactApproved = true
+	}
 	// Untrusted-content taint: after external content enters the context, a
 	// mutating call needs operator clearance (or is blocked when unattended).
-	if g.Tainted() && !readOnlyTools[ev.ToolName] {
+	if !firstContactApproved && g.Tainted() && !readOnlyTools[ev.ToolName] {
 		if !allowAsk || g.interceptor == nil {
 			return g.block(ev.ToolName, taintMessage, "")
 		}
