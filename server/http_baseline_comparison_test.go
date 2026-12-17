@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"antifox/db"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Run unchanged against dc8acd3 and the current tree, each with a separate
@@ -316,6 +317,53 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 	if rec := call("PUT", "/api/settings", `{bad json`, true); rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid settings body: %d", rec.Code)
 	}
+	// --- mutation contracts with isolated fixtures ---
+	mutation := fmt.Sprint(time.Now().UnixNano())
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM llm_profiles WHERE name LIKE 'http-mutation-profile-%'`)
+		_, _ = m.pg.Exec(`DELETE FROM rbac_users WHERE username LIKE 'http-mutation-%' OR username LIKE 'http-auth-%'`)
+		_, _ = m.pg.Exec(`DELETE FROM rbac_roles WHERE name LIKE 'http-mutation-role-%'`)
+	})
+	createdMutationUser := object(call("POST", "/api/rbac/users",
+		fmt.Sprintf(`{"username":"http-mutation-%s","password":"Fixture-Password-2026!","enabled":true,"role_ids":[]}`, mutation), true))
+	mutationUserID := createdMutationUser["user"].(map[string]any)["id"].(string)
+	object(call("PUT", "/api/rbac/users/"+mutationUserID,
+		`{"display_name":"Mutation Fixture","enabled":false,"role_ids":[]}`, true))
+	roleName := "http-mutation-role-" + mutation
+	createdMutationRole := object(call("POST", "/api/rbac/roles",
+		fmt.Sprintf(`{"name":%q,"description":"fixture","scope":"assigned","permissions":["intercept:read"]}`, roleName), true))
+	mutationRoleID := createdMutationRole["role"].(map[string]any)["id"].(string)
+	object(call("PUT", "/api/rbac/roles/"+mutationRoleID,
+		fmt.Sprintf(`{"name":%q,"description":"updated","scope":"assigned","permissions":["intercept:read","intercept:write"]}`, roleName), true))
+	profileName := "http-mutation-profile-" + mutation
+	createdProfile := object(call("POST", "/api/llm/profiles",
+		fmt.Sprintf(`{"name":%q,"format":"openai","model":"fixture-model","base_url":"http://127.0.0.1:1/v1","api_key":"fixture-key"}`, profileName), true))
+	mutationProfileID := fmt.Sprint(createdProfile["id"].(float64))
+	// Real login and password change with a known bcrypt hash.
+	authHash, err := bcrypt.GenerateFromPassword([]byte("Fixture-Password-2026!"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authUsername := "http-auth-" + mutation
+	authUser, err := m.pg.CreateRBACUser(authUsername, "", string(authHash), true, []string{db.RBACRoleViewer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminToken := token
+	token = ""
+	login := object(call("POST", "/api/auth/login",
+		fmt.Sprintf(`{"username":%q,"password":"Fixture-Password-2026!"}`, authUsername), false))
+	issued, _ := login["token"].(string)
+	if issued == "" {
+		t.Fatal("login did not issue a token")
+	}
+	token = issued
+	if changed := call("POST", "/api/auth/change-password",
+		`{"old_password":"Fixture-Password-2026!","new_password":"Fixture-Password-2026-Changed!"}`, true); changed.Code != http.StatusOK {
+		t.Fatalf("change password: %d %s", changed.Code, changed.Body)
+	}
+	token = adminToken
+
 	// Role sweep across baseline routes that exist in both trees. Statuses and
 	// shapes are recorded in the signed snapshot for the version-diff gate.
 	sweep := []string{
@@ -351,6 +399,10 @@ func TestHTTPBaselineSettingsAndSearch(t *testing.T) {
 		}
 	}
 	snapshotRole = ""
+	object(call("DELETE", "/api/rbac/users/"+mutationUserID, "", true))
+	object(call("DELETE", "/api/rbac/roles/"+mutationRoleID, "", true))
+	object(call("DELETE", "/api/llm/profiles/"+mutationProfileID, "", true))
+	object(call("DELETE", "/api/rbac/users/"+authUser.ID, "", true))
 	restoreToolConfig()
 	writeContractSnapshot(t, observed)
 }
@@ -380,7 +432,16 @@ func normalizeContractPath(path string) string {
 				break
 			}
 		}
-		if numeric {
+		hexID := len(part) == 32
+		if hexID {
+			for _, r := range part {
+				if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+					hexID = false
+					break
+				}
+			}
+		}
+		if numeric || hexID {
 			parts[i] = "{id}"
 		}
 	}
