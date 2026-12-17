@@ -41,7 +41,7 @@ const levelDot: Record<LogLine["level"], string> = {
 
 function fmtTime(ts: string) {
   const d = new Date(ts);
-  if (isNaN(d.getTime())) return "";
+  if (Number.isNaN(d.getTime())) return "";
   // Show Full Date+Time (entry logs, etc. need to be differentiated by date and only time is misleading).
   return d.toLocaleString("zh-CN", {
     year: "numeric",

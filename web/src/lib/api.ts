@@ -386,7 +386,7 @@ export const api = {
     if (opts?.client) qs.set("client", opts.client);
     if (opts?.title) qs.set("title", opts.title);
     if (opts?.locale) qs.set("locale", opts.locale);
-    if (opts?.findingIds && opts.findingIds.length) qs.set("finding_ids", opts.findingIds.join(","));
+    if (opts?.findingIds?.length) qs.set("finding_ids", opts.findingIds.join(","));
     if (opts?.templateId) qs.set("template_id", String(opts.templateId));
     if (opts?.format) qs.set("format", opts.format);
     return post<ReportJob>(`/report/generate?${qs.toString()}`, {});
