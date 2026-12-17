@@ -55,7 +55,7 @@ const NAV_PERM: Record<string, string> = {
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const currentUser = useCurrentUser();
   const { ready, has } = usePermissions();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.sidebarVariant,
@@ -68,7 +68,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
 
   // Filter with Permission nav + Translator id Cha. nav.* / navGroup.*,In Chinese, in the original language.
-  // Shows all rights before they are ready (avoiding blinking) and hides no rights after they are ready.i18n.language Dependence, toggle instant recalculation.
+  // Shows all rights before they are ready (avoiding blinking) and hides no rights after they are ready.
+  // `t` changes identity with the active language, so labels recalculate on a language toggle.
   const navItems = useMemo(() => {
     const tr = <T extends { id: string; title: string }>(it: T): T => ({
       ...it,
@@ -83,8 +84,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           .map((it) => ("subItems" in it && it.subItems ? { ...tr(it), subItems: it.subItems.map(tr) } : tr(it))),
       }))
       .filter((g) => g.items.length > 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, has, t, i18n.language]);
+  }, [ready, has, t]);
 
   return (
     <Sidebar {...props} variant={variant} collapsible={collapsible}>

@@ -14,7 +14,6 @@ export function FindingReviews({ nodeId }: { nodeId: string }) {
   const [verdict, setVerdict] = React.useState<FindingReviewVerdict>("confirmed");
   const [note, setNote] = React.useState("");
   const [saving, setSaving] = React.useState(false);
-  const [reload, setReload] = React.useState(0);
   const [error, setError] = React.useState("");
 
   React.useEffect(() => {
@@ -24,12 +23,12 @@ export function FindingReviews({ nodeId }: { nodeId: string }) {
       (reason: Error) => { if (!request.signal.aborted) setError(reason.message); },
     );
     return () => request.abort();
-  }, [nodeId, reload]);
+  }, [nodeId]);
 
   function refresh() {
     setError("");
     setHistory(undefined);
-    setReload((value) => value + 1);
+    api.findingReviews(nodeId).then(setHistory, (reason: Error) => setError(reason.message));
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
