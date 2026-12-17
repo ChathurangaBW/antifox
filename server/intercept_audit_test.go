@@ -220,6 +220,19 @@ func TestInterceptAuditFailureRollsBackMutation(t *testing.T) {
 	}
 }
 
+func TestInterceptPendingWithoutRuleID(t *testing.T) {
+	f := newInterceptAuditFixture(t)
+	id, err := f.m.pg.CreateInterceptPending(0, 0, "", "fixture", "taint-fixture", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.m.pg.Exec(`DELETE FROM intercept_pending WHERE id=$1`, id)
+	var ruleID *int64
+	if err := f.m.pg.QueryRow(`SELECT rule_id FROM intercept_pending WHERE id=$1`, id).Scan(&ruleID); err != nil || ruleID != nil {
+		t.Fatalf("rule_id: %v %v", ruleID, err)
+	}
+}
+
 func TestInterceptTimeoutIsAudited(t *testing.T) {
 	f := newInterceptAuditFixture(t)
 	toolName := fmt.Sprintf("intercept-audit-timeout-%d", time.Now().UnixNano())

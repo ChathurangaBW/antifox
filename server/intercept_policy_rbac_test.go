@@ -23,6 +23,18 @@ func TestInterceptPolicyAndDecisionAuthorization(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	s := New(context.Background(), m, t.TempDir(), t.TempDir())
+	originalTools, hadTools, err := m.pg.GetSetting("intercept_enabled_tools")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if hadTools {
+			_ = m.pg.SetSetting("intercept_enabled_tools", originalTools)
+		} else {
+			_, _ = m.pg.Exec(`DELETE FROM settings WHERE key='intercept_enabled_tools'`)
+		}
+		m.interceptor.Invalidate()
+	})
 	if err := m.pg.SetBool("rbac.enforce", false); err != nil {
 		t.Fatal(err)
 	}

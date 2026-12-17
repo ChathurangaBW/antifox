@@ -11,7 +11,9 @@ echo "== go vet =="
 go vet ./...
 
 echo "== go test =="
-go test -count=1 ./...
+# Database-backed tests across packages share one PostgreSQL instance, so
+# packages must not run concurrently and race on global settings.
+go test -p 1 -count=1 ./...
 
 echo "== doc links =="
 python3 scripts/check-doc-links.py

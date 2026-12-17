@@ -116,6 +116,12 @@ func (d *DB) CreateInterceptPending(ruleID, convID int64, taskID, agentName, too
 	if convID != 0 {
 		convIDPtr = &convID
 	}
+	// A zero rule id means the request was raised by the taint gate rather than
+	// a configured rule; the column is nullable and has a foreign key.
+	var ruleIDPtr *int64
+	if ruleID != 0 {
+		ruleIDPtr = &ruleID
+	}
 	var taskIDPtr *string
 	if taskID != "" {
 		taskIDPtr = &taskID
@@ -124,7 +130,7 @@ func (d *DB) CreateInterceptPending(ruleID, convID int64, taskID, agentName, too
 	err := d.QueryRow(`
 INSERT INTO intercept_pending(rule_id, conversation_id, task_id, agent_name, tool_name, tool_input)
 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		ruleID, convIDPtr, taskIDPtr, agentName, toolName, raw).Scan(&id)
+		ruleIDPtr, convIDPtr, taskIDPtr, agentName, toolName, raw).Scan(&id)
 	return id, err
 }
 
