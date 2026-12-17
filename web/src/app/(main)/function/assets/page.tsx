@@ -387,11 +387,8 @@ export default function AssetsPage() {
   // would otherwise mis-associate).
   const userDsl = query.trim();
   const taskClause = taskFilter !== "all" ? `task_id==${taskFilter}` : "";
-  const effectiveDsl = taskClause
-    ? userDsl
-      ? `(${userDsl}) AND ${taskClause}`
-      : taskClause
-    : userDsl;
+  let effectiveDsl = userDsl;
+  if (taskClause) effectiveDsl = userDsl ? `(${userDsl}) AND ${taskClause}` : taskClause;
 
   // Server-side paginated page loader for the active data tab (company tab excluded).
   const pageTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1080,15 +1077,17 @@ function TabSearchBox({
       </div>
       {query.trim() && !open && (
         <p className="pl-1 text-[11px] text-muted-foreground">
-          {loading
-            ? t("assets.search.searching")
-            : error
-            ? <span className="text-destructive">{error}</span>
-            : t("assets.search.found", { count: count ?? 0 })}
+          {searchStatusText(loading, error, count, t)}
         </p>
       )}
     </div>
   );
+}
+
+function searchStatusText(loading: boolean, error: string, count: number | undefined, t: (key: string, options?: Record<string, unknown>) => React.ReactNode): React.ReactNode {
+  if (loading) return t("assets.search.searching");
+  if (error) return <span className="text-destructive">{error}</span>;
+  return t("assets.search.found", { count: count ?? 0 });
 }
 
 function AssetCard({
@@ -1126,6 +1125,9 @@ function AssetCard({
   for (const row of dataRows ?? []) pageIds.push(row.id);
   const allSelected = pageIds.length > 0 && selected != null && pageIds.every((id) => selected.has(id));
   const someSelected = selected != null && pageIds.some((id) => selected.has(id));
+  let checkboxState: boolean | "indeterminate" = false;
+  if (allSelected) checkboxState = true;
+  else if (someSelected) checkboxState = "indeterminate";
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
@@ -1137,7 +1139,7 @@ function AssetCard({
                 c === "" && i === 0 && onToggleAll ? (
                   <TableHead key={i} className="w-8 pr-0">
                     <Checkbox
-                      checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                      checked={checkboxState}
                       onCheckedChange={() => onToggleAll(pageIds)}
                     />
                   </TableHead>

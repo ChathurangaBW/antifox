@@ -12,6 +12,11 @@ import type { SecurityTimelineSegment } from "@/lib/types";
 
 // Sealing only appends a hash-chain record over security audit rows. It never
 // changes a policy, so the UI exposes no apply or replay action.
+function timelineStatus(segments: number, verified: boolean, t: (key: string) => string): string {
+  if (segments === 0) return t("settings.timeline.empty");
+  return verified ? t("settings.timeline.verified") : t("settings.timeline.broken");
+}
+
 export function SecurityTimeline() {
   const { t } = useTranslation();
   const { ready, has } = usePermissions();
@@ -55,9 +60,7 @@ export function SecurityTimeline() {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className={verified ? "text-xs text-emerald-500" : "text-xs text-amber-500"} data-testid="timeline-status">
-          {segments.length === 0
-            ? t("settings.timeline.empty")
-            : verified ? t("settings.timeline.verified") : t("settings.timeline.broken")}
+          {timelineStatus(segments.length, verified, t)}
         </p>
         {canWrite && (
           <Button type="button" variant="outline" data-testid="seal-timeline" disabled={busy} onClick={() => void seal()}>

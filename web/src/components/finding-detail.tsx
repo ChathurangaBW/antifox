@@ -53,6 +53,9 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
   const [analyzing, setAnalyzing] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", target: "", severity: "", status: "open" });
+  const descriptionParagraphs: string[] = [];
+  if (enr?.description?.length) descriptionParagraphs.push(...enr.description);
+  else if (finding.summary) descriptionParagraphs.push(finding.summary);
   let analyzeLabel = t("findings.aiAnalyze");
   if (analyzing) analyzeLabel = t("findings.analyzing");
   else if (enr) analyzeLabel = t("findings.reanalyze");
@@ -305,9 +308,9 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {!enr && !analyzing && !editing && <p className="text-muted-foreground text-xs">{t("findings.analyzeHint")}</p>}
 
       {/* ── description (enriched) or raw summary ── */}
-      {(enr?.description?.length ? enr.description : finding.summary ? [finding.summary] : []).length > 0 && (
+      {descriptionParagraphs.length > 0 && (
         <Section label={t("findings.descLabel")}>
-          {(enr?.description?.length ? enr.description : [finding.summary]).map((p, i) => (
+          {descriptionParagraphs.map((p, i) => (
             <p key={i} className="text-sm leading-relaxed break-words">
               {p}
             </p>

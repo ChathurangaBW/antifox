@@ -210,7 +210,9 @@ function TaskPicker({
   const [open, setOpen] = React.useState(false);
   const current = selected == null ? null : tasks.find((x) => Number(x.id) === selected);
   const taskLabel = (x: Task) => `#${x.id} · ${[x.name, x.description, x.goal].find(Boolean) ?? ""}`;
-  const label = current ? taskLabel(current) : selected == null ? t("chat.task.none") : `#${selected}`;
+  let label = t("chat.task.none");
+  if (current) label = taskLabel(current);
+  else if (selected != null) label = `#${selected}`;
 
   return (
     <span className="flex min-w-0 items-center gap-1">
