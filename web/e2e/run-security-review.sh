@@ -68,7 +68,10 @@ fi
 if [[ ${ANTIFOX_E2E_FRESH_WEB:-0} == 1 ]]; then
   rm -rf "$web/.next"
 fi
-(cd "$web" && exec env AUTOPENTEST_API="http://127.0.0.1:$api_port" npm run dev -- --port "$web_port" >"$web_log" 2>&1) &
+# Use Next's supported Webpack development bundler: Turbopack intermittently
+# emits malformed next/font/google import queries and returns /login as 500.
+# This keeps the actual app, fonts and browser assertions unchanged.
+(cd "$web" && exec env AUTOPENTEST_API="http://127.0.0.1:$api_port" npm run dev -- --webpack --port "$web_port" >"$web_log" 2>&1) &
 web_pid=$!
 if ! wait_for "http://127.0.0.1:$web_port/login"; then
   cat "$web_log"
