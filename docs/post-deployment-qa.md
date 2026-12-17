@@ -226,3 +226,28 @@ results do not qualify the new code or prove complete live functionality.
   UI-identity, search-connectivity, egress and no-panic checks.
   Deployment record:
   `/home/sniffer/.antifox-release-backups/live-deploy-ddc59ef-20261217T190753Z.txt`.
+- The zero-lint build was redeployed at `8f41503` (binary SHA-256
+  `afbaa2f78bb9350c0f814c54237f5158e1691b97d1f1ea32eea9f3d98450156b`) after
+  `/tmp/opencode/cleanqa-verify.log` and a 587-test race run. Live health,
+  authentication boundary, UI identity, search, egress and log checks pass.
+  Deployment record:
+  `/home/sniffer/.antifox-release-backups/live-deploy-8f41503-20261217T193740Z.txt`.
+  Commits after it change only documentation and tests, so the deployed runtime
+  is current.
+
+### Coverage measurement and closure
+
+- Each test binary measures only its own package by default, which made the
+  earlier 38.8% aggregate understate integration coverage. Re-running with
+  `-coverpkg=./...` measures the whole module: **48.1%** before new tests and
+  **48.7%** after, with 587 then 597 race-enabled tests passing. Evidence:
+  `/tmp/opencode/coverpkg-coverage.out`,
+  `/tmp/opencode/coverqa-race.jsonl`,
+  `/tmp/opencode/coverqa-cov.out`.
+- `5583174` adds real traffic-store tests for paging, host/text/advanced
+  filters, task-host scoping, status classes, metadata lookup, exchange
+  retrieval and upstream validation. `293a86c` adds raw intercept-rule CRUD
+  and enabled-tool cache invalidation.
+- Aggregate coverage is not a substitute for reviewing every critical path;
+  remaining low-coverage areas include agent orchestration, the engine, and
+  self-update. No 100% coverage claim is made.
