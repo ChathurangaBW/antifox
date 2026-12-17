@@ -35,6 +35,8 @@ func TestUnisolatedStdioClientFailsClosedBeforeChild(t *testing.T) {
 }
 
 func TestIsolatedStdioMCPCanaryPreservesHandshake(t *testing.T) {
+	t.Setenv("MCP_AMBIENT_TOKEN", "ambient-secret-must-not-pass")
+	t.Setenv("ANTIFOX_PG_DSN", "controller-secret-must-not-pass")
 	if _, err := os.Stat("/usr/bin/python3"); err != nil {
 		t.Skip("python3 unavailable")
 	}
@@ -51,7 +53,11 @@ func TestIsolatedStdioMCPCanaryPreservesHandshake(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := filepath.Join(workspace, "server.py")
-	if err := os.WriteFile(script, []byte(`import json, sys
+	if err := os.WriteFile(script, []byte(`import json, os, sys
+assert os.environ.get("MCP_FIXTURE_TOKEN") == "explicit-token"
+assert "MCP_AMBIENT_TOKEN" not in os.environ
+assert "ANTIFOX_PG_DSN" not in os.environ
+assert "PGPASSWORD" not in os.environ
 secret = sys.argv[1]
 try:
     open(secret).read()
@@ -77,7 +83,11 @@ for line in sys.stdin:
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	client, err := NewStdioClient(tool.WithProcessIsolation(ctx, isolation), "canary", "/usr/bin/python3", nil, script, secret)
+	client, err := NewStdioClient(tool.WithProcessIsolation(ctx, isolation), "canary", "/usr/bin/python3", map[string]string{
+		"MCP_FIXTURE_TOKEN": "explicit-token",
+		"ANTIFOX_PG_DSN":    "explicit-controller-secret-must-not-pass",
+		"PGPASSWORD":        "explicit-database-secret-must-not-pass",
+	}, script, secret)
 	if err != nil {
 		t.Fatalf("isolated MCP handshake failed: %v", err)
 	}

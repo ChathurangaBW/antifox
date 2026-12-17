@@ -37,12 +37,15 @@ func (s *stdioCloser) Close() error {
 func NewStdioClient(ctx context.Context, server, command string, env map[string]string, args ...string) (*Client, error) {
 	cmd := exec.Command(command, args...)
 	cmd.Env = processenv.Inherited(os.Environ())
+	var explicitEnv []string
 	for k, v := range env {
 		if k != "" && !processenv.ControllerSecret(k) && !strings.ContainsAny(k, "=\x00") && !strings.ContainsRune(v, 0) {
-			cmd.Env = append(cmd.Env, k+"="+v)
+			entry := k + "=" + v
+			explicitEnv = append(explicitEnv, entry)
+			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	if err := tool.ProcessIsolationFrom(ctx).PrepareProcess(cmd); err != nil {
+	if err := tool.ProcessIsolationFrom(ctx).PrepareProcess(cmd, explicitEnv...); err != nil {
 		return nil, err
 	}
 	stdin, err := cmd.StdinPipe()
