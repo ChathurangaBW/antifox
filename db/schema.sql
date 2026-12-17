@@ -849,6 +849,28 @@ CREATE TABLE IF NOT EXISTS security_trust_manifests (
 );
 CREATE INDEX IF NOT EXISTS idx_security_trust_manifests_created
     ON security_trust_manifests(created_at DESC);
+
+-- Restrict-only activated policy from a signature-verified bundle. Activation
+-- can only add deny/ask checks: allow entries are discarded before storage.
+CREATE TABLE IF NOT EXISTS security_policy_activations (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    bundle_id BIGINT NOT NULL REFERENCES security_policy_bundles(id),
+    digest TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','revoked')),
+    policies JSONB NOT NULL,
+    policy_count INTEGER NOT NULL CHECK (policy_count > 0),
+    activated_by TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_by TEXT NOT NULL DEFAULT '',
+    revoke_reason TEXT NOT NULL DEFAULT '',
+    revoked_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_security_policy_activations_active
+    ON security_policy_activations(tenant_id) WHERE status='active';
+CREATE INDEX IF NOT EXISTS idx_security_policy_activations_created
+    ON security_policy_activations(created_at DESC);
 CREATE OR REPLACE FUNCTION keep_security_change_content_immutable() RETURNS trigger AS $$
 BEGIN
     IF OLD.subject_kind IS DISTINCT FROM NEW.subject_kind OR

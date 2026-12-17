@@ -154,6 +154,26 @@ func (m *Manager) RequireArtifactApproval() bool {
 	return m.pg.GetBool(settingArtifactApproval, true)
 }
 
+// ActivatedPolicies returns restrict-only policies from the active signed
+// bundle. An unreadable active snapshot fails closed by matching every call.
+func (m *Manager) ActivatedPolicies() []guard.ActivatedPolicy {
+	activation, err := m.pg.ActiveSecurityPolicyActivation()
+	if err != nil || activation == nil {
+		return nil
+	}
+	var stored []guard.ActivatedPolicy
+	if err := json.Unmarshal(activation.Policies, &stored); err != nil {
+		return []guard.ActivatedPolicy{{Action: "deny", Match: "", Message: "Activated policy is unreadable; all tool calls are denied."}}
+	}
+	out := []guard.ActivatedPolicy{}
+	for _, policy := range stored {
+		if policy.Action == "deny" || policy.Action == "ask" {
+			out = append(out, policy)
+		}
+	}
+	return out
+}
+
 // TaskSandboxEnabled reports whether workers run inside per-task directories.
 func (m *Manager) TaskSandboxEnabled() bool {
 	return m.pg.GetBool(settingTaskSandbox, false)
@@ -728,7 +748,7 @@ func (m *Manager) taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *in
 		Egress: pt.Egress,
 		Store:  store, Guard: guard.NewWithOptions(ic, guard.Options{
 			FirstContact: m.ReadOnlyFirstContact(), RiskThreshold: m.RuntimeRiskThreshold(),
-			ArtifactApproval: m.RequireArtifactApproval(),
+			ArtifactApproval: m.RequireArtifactApproval(), ActivatedPolicies: m.ActivatedPolicies(),
 		}), notify: make(chan struct{}, 1),
 	}
 }

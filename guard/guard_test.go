@@ -55,6 +55,24 @@ func TestPostToolUseAttribution(t *testing.T) {
 
 var _ = hook.PreToolUse
 
+func TestActivatedRestrictOnlyPolicy(t *testing.T) {
+	ctx := context.Background()
+	g := NewWithOptions(nil, Options{ActivatedPolicies: []ActivatedPolicy{
+		{Action: "allow", Match: "fixture"},
+		{Action: "deny", Match: "blocked-fixture", Message: "policy fixture"},
+	}})
+	if blocked, msg, _ := g.Hooks().PreToolUse(ctx, "Bash", bashInput("echo blocked-fixture")); !blocked || !strings.Contains(msg, "policy fixture") {
+		t.Fatalf("activated deny not enforced: %t %q", blocked, msg)
+	}
+	if blocked, _, _ := g.Hooks().PreToolUse(ctx, "Bash", bashInput("echo allowed-fixture")); blocked {
+		t.Fatal("non-matching call blocked")
+	}
+	ask := NewWithOptions(nil, Options{ActivatedPolicies: []ActivatedPolicy{{Action: "ask", Match: "ask-fixture"}}})
+	if blocked, _, _ := ask.Hooks().PreToolUse(ctx, "Bash", bashInput("echo ask-fixture")); !blocked {
+		t.Fatal("activated ask without an approval channel was allowed")
+	}
+}
+
 func TestHostEscapeSignalsBlocked(t *testing.T) {
 	g := New()
 	call := func(tool string, input []byte) (bool, string) {

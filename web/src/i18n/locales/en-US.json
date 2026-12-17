@@ -1372,7 +1372,13 @@
       "key": "{{algorithm}} · {{fingerprint}}",
       "trustManifests": "Distributed trust manifests",
       "submitManifest": "Verify and record manifest",
-      "manifestSaved": "Trust manifest recorded for review"
+      "manifestSaved": "Trust manifest recorded for review",
+      "activations": "Restrict-only policy activations",
+      "activationReason": "Reason (required to activate or revoke)",
+      "activate": "Activate (restrict-only)",
+      "revoke": "Revoke activation",
+      "activated": "Restrict-only policy activated",
+      "revoked": "Policy activation revoked"
     },
     "timeline": {
       "title": "Security timeline",

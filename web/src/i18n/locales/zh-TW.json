@@ -1372,7 +1372,13 @@
       "key": "{{algorithm}} · {{fingerprint}}",
       "trustManifests": "已分散的信任清單",
       "submitManifest": "驗證並記錄清單",
-      "manifestSaved": "已記錄信任清單以供審查"
+      "manifestSaved": "已記錄信任清單以供審查",
+      "activations": "僅限縮減的政策啟用",
+      "activationReason": "原因（啟用或撤銷必填）",
+      "activate": "啟用（僅限縮減）",
+      "revoke": "撤銷啟用",
+      "activated": "已啟用僅限縮減政策",
+      "revoked": "已撤銷政策啟用"
     },
     "timeline": {
       "title": "安全時間軸",

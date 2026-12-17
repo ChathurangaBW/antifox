@@ -77,6 +77,11 @@ try {
   await page.fill('[data-testid="trust-manifest-signature"]', manifestSignature);
   await page.click('[data-testid="submit-trust-manifest"]');
   await page.locator('[data-testid="trust-manifest-row"][data-verified="true"]').first().waitFor({ timeout: 15000 });
+  await page.fill('[data-testid="activation-reason"]', "browser activation drill");
+  await page.click('[data-testid="policy-activate"]');
+  await page.locator('[data-testid="activation-row"][data-status="active"]').first().waitFor({ timeout: 15000 });
+  await page.click('[data-testid="revoke-activation"]');
+  await page.locator('[data-testid="activation-row"][data-status="revoked"]').first().waitFor({ timeout: 15000 });
   await page.click('[data-testid="seal-timeline"]');
   await page.locator('[data-testid="timeline-segment"]').first().waitFor({ timeout: 15000 });
   await page.locator('[data-testid="egress-allowlist"]').waitFor({ timeout: 15000 });

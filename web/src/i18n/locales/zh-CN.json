@@ -1372,7 +1372,13 @@
       "key": "{{algorithm}} · {{fingerprint}}",
       "trustManifests": "已分发的信任清单",
       "submitManifest": "验证并记录清单",
-      "manifestSaved": "已记录信任清单以供审查"
+      "manifestSaved": "已记录信任清单以供审查",
+      "activations": "仅限收紧的政策启用",
+      "activationReason": "原因（启用或撤销必填）",
+      "activate": "启用（仅限收紧）",
+      "revoke": "撤销启用",
+      "activated": "已启用仅限收紧政策",
+      "revoked": "已撤销政策启用"
     },
     "timeline": {
       "title": "安全时间线",

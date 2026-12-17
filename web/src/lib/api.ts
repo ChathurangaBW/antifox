@@ -18,7 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
-  SecuritySource, SecurityIntelDecision, SecurityIntelIndicator, SecurityPolicyBundle, SecurityPolicyTrust, SecurityTrustManifest, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
+  SecuritySource, SecurityIntelDecision, SecurityIntelIndicator, SecurityPolicyBundle, SecurityPolicyTrust, SecurityTrustManifest, SecurityPolicyActivation, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
   SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, ConnectorResult, RuleParseResult, RuleQuarantineRecord, HoneypotAssessment, SafetyLabReport,
 } from "@/lib/types";
 
@@ -157,6 +157,12 @@ export const api = {
     get<{ manifests: SecurityTrustManifest[] }>("/v1/security/policy-trust/manifests").then((r) => arr(r.manifests)),
   securitySubmitTrustManifest: (manifest: string, signature: string) =>
     post<SecurityTrustManifest>("/v1/security/policy-trust/manifests", { manifest, signature }),
+  securityPolicyActivations: () =>
+    get<{ activations: SecurityPolicyActivation[] }>("/v1/security/policy-activations").then((r) => arr(r.activations)),
+  securityActivatePolicyBundle: (id: number, reason: string) =>
+    post<SecurityPolicyActivation>(`/v1/security/policy-bundles/${id}/activate`, { reason }),
+  securityRevokePolicyActivation: (id: number, reason: string) =>
+    post<SecurityPolicyActivation>(`/v1/security/policy-activations/${id}/revoke`, { reason }),
   securityTimeline: () =>
     get<{ segments: SecurityTimelineSegment[]; verified: boolean }>("/v1/security/timeline"),
   securitySealTimeline: () => post<SecurityTimelineSegment>("/v1/security/timeline/seal"),

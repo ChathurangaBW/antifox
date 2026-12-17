@@ -579,6 +579,21 @@ export interface SecurityTrustManifest {
   verified: boolean;
 }
 
+export interface SecurityPolicyActivation {
+  id: number;
+  bundle_id: number;
+  digest: string;
+  status: "active" | "revoked";
+  policies: { id?: string; action: string; match: string; message?: string }[];
+  policy_count: number;
+  activated_by: string;
+  reason: string;
+  created_at: string;
+  revoked_by?: string;
+  revoke_reason?: string;
+  revoked_at?: string;
+}
+
 export interface SecurityIntelIndicator {
   id: number;
   source_id: number;

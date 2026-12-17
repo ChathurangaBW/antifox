@@ -36,6 +36,16 @@ type Options struct {
 	RiskThreshold int
 	// ArtifactApproval asks for approval before running workspace artifacts.
 	ArtifactApproval bool
+	// ActivatedPolicies are restrict-only checks loaded from a verified bundle.
+	ActivatedPolicies []ActivatedPolicy
+}
+
+// ActivatedPolicy is a restrict-only runtime check. Action is "deny" or "ask";
+// Match is a literal substring over the tool name and input.
+type ActivatedPolicy struct {
+	Action  string `json:"action"`
+	Match   string `json:"match"`
+	Message string `json:"message,omitempty"`
 }
 
 // Guard enforces the side-effect policy via agent-core hooks.
@@ -48,6 +58,7 @@ type Guard struct {
 	firstContactDone bool           // an operator approved the first mutation
 	riskThreshold    int            // 0 disables runtime risk approval
 	artifactApproval bool           // running workspace artifacts requires approval
+	activated        []ActivatedPolicy
 	reg              *hook.Registry
 	unattended       *hook.Registry         // same checks, but "ask" rules block (see UnattendedHooks)
 	interceptor      *intercept.Interceptor // optional; nil disables user-configured rules
@@ -75,6 +86,12 @@ func newGuard(ic *intercept.Interceptor, opts Options) *Guard {
 	}
 	g := &Guard{attrib: map[string]int{}, interceptor: ic, firstContact: opts.FirstContact,
 		riskThreshold: threshold, artifactApproval: opts.ArtifactApproval}
+	for _, policy := range opts.ActivatedPolicies {
+		policy.Action = strings.ToLower(strings.TrimSpace(policy.Action))
+		if policy.Action == "deny" || policy.Action == "ask" {
+			g.activated = append(g.activated, policy)
+		}
+	}
 	g.reg = hook.NewRegistry().
 		On(hook.PreToolUse, g.preToolUse).
 		On(hook.PostToolUse, g.postToolUse)
@@ -297,6 +314,10 @@ func (g *Guard) check(ctx context.Context, ev hook.Event, allowAsk bool) hook.Re
 			}
 		}
 	}
+	// Restrict-only activated policy from a verified signed bundle.
+	if result, done := g.applyActivated(ctx, ev, allowAsk); done {
+		return result
+	}
 	// Gate the shell-command surface: Bash + the interactive-shell tools (shell_open's
 	// command, shell_send's text). Same destructive/exfil rules — an interactive
 	// session must not bypass the safety boundary. Other tools pass through.
@@ -373,6 +394,37 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, allowAsk bool
 		return hook.Result{}
 	}
 	return hook.Result{}
+}
+
+// applyActivated evaluates restrict-only policies loaded from a verified
+// bundle. It can only deny or ask; it never grants a call.
+func (g *Guard) applyActivated(ctx context.Context, ev hook.Event, allowAsk bool) (hook.Result, bool) {
+	if len(g.activated) == 0 {
+		return hook.Result{}, false
+	}
+	subject := ev.ToolName + " " + string(ev.Input)
+	for _, policy := range g.activated {
+		if !strings.Contains(subject, policy.Match) {
+			continue
+		}
+		message := policy.Message
+		if message == "" {
+			message = "An activated security policy restricts this call."
+		}
+		switch policy.Action {
+		case "deny":
+			return g.block(ev.ToolName, message, ""), true
+		case "ask":
+			if !allowAsk || g.interceptor == nil || ctx.Err() != nil {
+				return g.block(ev.ToolName, message, ""), true
+			}
+			dec := intercept.Decision{Action: "ask", Message: message}
+			if !g.interceptor.HandleAsk(ctx, intercept.ConvIDFromContext(ctx), dec, ev.ToolName, ev.Input) {
+				return g.block(ev.ToolName, "Activated-policy clearance was denied or timed out", ""), true
+			}
+		}
+	}
+	return hook.Result{}, false
 }
 
 var reBlocked = regexp.MustCompile(`(?i)(\bhttp[/0-9.]*\s+(?:403|429)\b|\bstatus[:\s=]+(?:403|429)\b|\b(?:forbidden|waf|rate.?limit|captcha|access\s+denied|request\s+blocked)\b)`)
