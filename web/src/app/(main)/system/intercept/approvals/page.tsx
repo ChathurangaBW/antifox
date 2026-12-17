@@ -79,7 +79,7 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = React.useState(true);
   const [deciding, setDeciding] = React.useState<number | null>(null);
 
-  async function load() {
+  const load = React.useCallback(async () => {
     try {
       const items = await api.interceptHistory();
       setRows(items);
@@ -88,13 +88,13 @@ export default function ApprovalsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   React.useEffect(() => {
     void load();
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
-  }, []);
+  }, [load]);
 
   async function decide(id: number, decision: "allowed" | "denied") {
     if (deciding !== null) return;

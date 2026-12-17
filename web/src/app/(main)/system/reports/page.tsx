@@ -61,6 +61,9 @@ function fmtTime(ts: string) {
   return new Date(ts).toLocaleString("zh-CN");
 }
 
+const fKey = (f: Finding) => f.node_id ?? f.id;
+const isConfirmed = (f: Finding) => f.status === "confirmed";
+
 export default function ReportsPage() {
   const { t } = useTranslation();
   const [s, setS] = React.useState<ReportSettings>({
@@ -196,8 +199,6 @@ export default function ReportsPage() {
     setDialogOpen(true);
   }
 
-  const fKey = (f: Finding) => f.node_id ?? f.id;
-  const isConfirmed = (f: Finding) => f.status === "confirmed";
   // What the picker shows: confirmed-only by default, everything when toggled on.
   const visibleFindings = React.useMemo(
     () => (showAllFindings ? taskFindings : taskFindings.filter(isConfirmed)),

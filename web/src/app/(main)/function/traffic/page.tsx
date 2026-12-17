@@ -216,7 +216,7 @@ export default function TrafficPage() {
     return () => {
       alive = false;
     };
-  }, [selected]);
+  }, [selected, t]);
 
   const exchanges = React.useMemo(() => traffic?.exchanges ?? [], [traffic]);
   const total = traffic?.total ?? exchanges.length;

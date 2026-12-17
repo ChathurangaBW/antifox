@@ -103,7 +103,7 @@ type Creating = {
 
 // ── Page ──────────────────────────────────────────────────────────────────
 export default function SkillsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [skills, setSkills] = React.useState<SkillItem[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [selected, setSelected] = React.useState<Selected | null>(null);
@@ -216,9 +216,9 @@ export default function SkillsPage() {
     setFileLoading(true);
     api.readSkillFile(selected.skill, selected.path)
       .then((c) => { setFileContent(c); setDirty(false); })
-      .catch(() => toast.error(t("skills.toast.readFailed")))
+      .catch(() => toast.error(i18n.t("skills.toast.readFailed")))
       .finally(() => setFileLoading(false));
-  }, [selected]);
+  }, [selected, i18n]);
 
   // ── Expand helpers ────────────────────────────────────────────────────────
   function toggleExpanded(key: string) {

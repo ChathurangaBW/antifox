@@ -55,7 +55,7 @@ export default function AssetSyncPage() {
 }
 
 function ScopeSentryPanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [status, setStatus] = React.useState<SSStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = React.useState(true);
 
@@ -64,9 +64,9 @@ function ScopeSentryPanel() {
     api
       .ssStatus()
       .then(setStatus)
-      .catch((e) => toast.error(t("sync.statusLoadFailed", { msg: e.message })))
+      .catch((e) => toast.error(i18n.t("sync.statusLoadFailed", { msg: e.message })))
       .finally(() => setLoadingStatus(false));
-  }, []);
+  }, [i18n]);
 
   React.useEffect(() => {
     loadStatus();
@@ -221,7 +221,7 @@ function StatusBadge({ status, loading }: { status: SSStatus | null; loading: bo
 // ── Sync Working Area (Projects) / Task dimension)────────────────────────────────────────────────
 
 function SyncWorkbench() {
-  const { t: tr } = useTranslation();
+  const { t: tr, i18n } = useTranslation();
   const [dimension, setDimension] = React.useState<Dimension>("project");
   const [assetTypes, setAssetTypes] = React.useState<Record<string, boolean>>({
     subdomain: true,
@@ -247,8 +247,8 @@ function SyncWorkbench() {
       dimension === "project"
         ? api.ssProjects(page, 50, search).then((r) => setProjects(r.projects))
         : api.ssTasks(page, 50, search).then(setTasks);
-    fn.catch((e) => toast.error(tr("sync.listLoadFailed", { msg: e.message }))).finally(() => setLoading(false));
-  }, [dimension, page, search]);
+    fn.catch((e) => toast.error(i18n.t("sync.listLoadFailed", { msg: e.message }))).finally(() => setLoading(false));
+  }, [dimension, page, search, i18n]);
 
   React.useEffect(() => {
     load();
