@@ -240,7 +240,9 @@ function computeLayout(
 
   // Gravity sorting: only count connections between adjacent layers
   const colIndexOf = new Map<string, number>();
-  columns.forEach((ids, c) => ids.forEach((id) => colIndexOf.set(id, c)));
+  columns.forEach((ids, c) => {
+    for (const id of ids) colIndexOf.set(id, c);
+  });
   const neighbors = new Map<string, string[]>();
   for (const e of valid) {
     const cs = colIndexOf.get(e.src);
@@ -277,7 +279,9 @@ function computeLayout(
   const pos = new Map<string, { x: number; y: number }>();
   columns.forEach((ids, c) => {
     const startY = midline - ((ids.length - 1) * ROW_H) / 2;
-    ids.forEach((id, i) => pos.set(id, { x: c * COL_W, y: startY + i * ROW_H }));
+    ids.forEach((id, i) => {
+      pos.set(id, { x: c * COL_W, y: startY + i * ROW_H });
+    });
   });
   return pos;
 }

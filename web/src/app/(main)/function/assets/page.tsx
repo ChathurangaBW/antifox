@@ -293,8 +293,10 @@ export default function AssetsPage() {
     setSelected((prev) => {
       const allSelected = ids.every((id) => prev.has(id));
       const next = new Set(prev);
-      if (allSelected) ids.forEach((id) => next.delete(id));
-      else ids.forEach((id) => next.add(id));
+      for (const id of ids) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
       return next;
     });
   };
