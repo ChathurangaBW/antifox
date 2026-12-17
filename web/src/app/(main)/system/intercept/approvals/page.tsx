@@ -115,7 +115,6 @@ export default function ApprovalsPage() {
   }
 
   const pending = rows.filter((r) => r.status === "pending");
-  const decided = rows.filter((r) => r.status !== "pending");
 
   return (
     <TooltipProvider delayDuration={300}>
