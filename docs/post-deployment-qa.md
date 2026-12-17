@@ -289,3 +289,13 @@ results do not qualify the new code or prove complete live functionality.
   Strict lint reports **0 errors, 0 warnings, 0 infos**.
 - Aggregate coverage remains a measurement, not proof of every path. Agent
   orchestration, the engine loop and self-update retain lower coverage.
+
+### Administrator provisioning (2026-12-18)
+
+- The portal has a second administrator `golive-admin` (role `admin`); the
+  original `admin` account is untouched.
+- The five worker instances were initialized through the supported
+  `/api/auth/init` setup flow, each with its own generated password.
+- Real logins were verified against all six nodes (HTTP 200 with a token).
+- Credentials live only in `~/.config/antifox/node-credentials.env` (mode 600);
+  they are intentionally not recorded in this document or in git.
