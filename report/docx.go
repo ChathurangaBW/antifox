@@ -51,7 +51,7 @@ func GenerateDocx(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID 
 		return "", fmt.Errorf("create renderer workspace: %w", err)
 	}
 	defer os.RemoveAll(workspace)
-	isolation, err := tool.NewProcessIsolation(workspace)
+	isolation, err := tool.NewFilesystemIsolation(workspace)
 	if err != nil {
 		return "", fmt.Errorf("%w: %v", ErrRendererIsolationUnavailable, err)
 	}
@@ -236,8 +236,8 @@ func rendererPython() (string, error) {
 	if runtime.GOOS != "linux" {
 		return "", ErrRendererIsolationUnavailable
 	}
-	if _, err := os.Stat("/usr/bin/bwrap"); err != nil {
-		return "", fmt.Errorf("%w: %v", ErrRendererIsolationUnavailable, err)
+	if !tool.BubblewrapUsable() && !tool.LandlockAvailable() {
+		return "", fmt.Errorf("%w: no filesystem boundary is available", ErrRendererIsolationUnavailable)
 	}
 	py, err := filepath.EvalSymlinks(findPython())
 	if err != nil || !strings.HasPrefix(py, "/usr/") {
@@ -258,7 +258,10 @@ func PythonAvailable() bool {
 		return false
 	}
 	defer os.RemoveAll(workspace)
-	isolation, err := tool.NewProcessIsolation(workspace)
+	if err := os.Chmod(workspace, 0o700); err != nil {
+		return false
+	}
+	isolation, err := tool.NewFilesystemIsolation(workspace)
 	if err != nil {
 		return false
 	}

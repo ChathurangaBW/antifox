@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -154,11 +156,28 @@ func (s *Server) discoverEmptyMCPsOnStartup() {
 		log.Printf("[mcp] Start Autodiscovery: Reading list failed: %v", err)
 		return
 	}
+	// stdio servers are child processes and must run inside a filesystem
+	// boundary. Use a dedicated private directory under the data root.
+	workspace := filepath.Join(s.dataDir, "mcp-sandbox")
+	if err := os.MkdirAll(workspace, 0o700); err != nil {
+		log.Printf("[mcp] Start Autodiscovery skipped: workspace: %v", err)
+		return
+	}
+	if err := os.Chmod(workspace, 0o700); err != nil {
+		log.Printf("[mcp] Start Autodiscovery skipped: workspace: %v", err)
+		return
+	}
+	isolation, err := actool.NewFilesystemIsolation(workspace)
+	if err != nil {
+		log.Printf("[mcp] Start Autodiscovery skipped: no filesystem isolation boundary: %v", err)
+		return
+	}
+	base := actool.WithProcessIsolation(s.ctx, isolation)
 	for _, m := range servers {
 		if !m.Enabled || len(m.Tools) > 0 {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(s.ctx, 90*time.Second)
+		ctx, cancel := context.WithTimeout(base, 90*time.Second)
 		if err := s.discoverAndCacheMCP(ctx, m); err != nil {
 			log.Printf("[mcp] Start Autodiscovery %s Failed: %v", m.Name, err)
 		}

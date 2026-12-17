@@ -133,3 +133,23 @@ func TestLandlockIsolationRefusesUnsafeLaunch(t *testing.T) {
 		t.Fatalf("uninitialized boundary: %v", err)
 	}
 }
+
+func TestNewFilesystemIsolationRunsChild(t *testing.T) {
+	workspace := landlockWorkspace(t)
+	isolation, err := NewFilesystemIsolation(workspace)
+	if err != nil {
+		t.Skipf("no filesystem boundary on this host: %v", err)
+	}
+	cmd := exec.Command("/usr/bin/bash", "-c", "printf ok > child.txt && cat child.txt")
+	if err := isolation.PrepareProcess(cmd); err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil || strings.TrimSpace(string(out)) != "ok" {
+		t.Fatalf("child under the selected boundary: %v %q", err, out)
+	}
+	if data, err := os.ReadFile(filepath.Join(workspace, "child.txt")); err != nil || string(data) != "ok" {
+		t.Fatalf("workspace write: %q %v", data, err)
+	}
+	t.Logf("selected boundary: bwrap=%v landlock=%v", BubblewrapUsable(), isolation.landlock)
+}

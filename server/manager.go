@@ -197,7 +197,7 @@ func (m *Manager) TaskIsolation(taskID string) (*actool.ProcessIsolation, error)
 	if err := os.Chmod(root, 0o700); err != nil {
 		return nil, err
 	}
-	return actool.NewProcessIsolation(root)
+	return actool.NewFilesystemIsolation(root)
 }
 
 // EgressRules returns the current outbound allowlist snapshot.
