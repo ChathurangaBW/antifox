@@ -1369,7 +1369,10 @@
       "trustCheck": "信任預檢",
       "trusted": "簽署者受信任且簽章有效",
       "untrusted": "不受信任",
-      "key": "{{algorithm}} · {{fingerprint}}"
+      "key": "{{algorithm}} · {{fingerprint}}",
+      "trustManifests": "已分散的信任清單",
+      "submitManifest": "驗證並記錄清單",
+      "manifestSaved": "已記錄信任清單以供審查"
     },
     "timeline": {
       "title": "安全時間軸",

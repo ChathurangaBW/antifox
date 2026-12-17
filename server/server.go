@@ -690,6 +690,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/security/policy-bundles", s.securitySubmitPolicyBundle)
 	mux.HandleFunc("GET /api/v1/security/policy-bundles/{id}/trust", s.securityPolicyTrust)
 	mux.HandleFunc("GET /api/v1/security/policy-keys", s.securityPolicyKeys)
+	mux.HandleFunc("POST /api/v1/security/policy-trust/manifests", s.securitySubmitTrustManifest)
+	mux.HandleFunc("GET /api/v1/security/policy-trust/manifests", s.securityListTrustManifests)
 	mux.HandleFunc("GET /api/v1/security/timeline", s.securityTimelineStatus)
 	mux.HandleFunc("POST /api/v1/security/timeline/seal", s.securitySealTimeline)
 	mux.HandleFunc("POST /api/v1/security/runtime/emergency-stop", s.securityEmergencyStop)

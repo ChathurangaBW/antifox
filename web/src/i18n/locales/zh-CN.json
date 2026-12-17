@@ -1369,7 +1369,10 @@
       "trustCheck": "信任预检",
       "trusted": "签署者受信任且签名有效",
       "untrusted": "不受信任",
-      "key": "{{algorithm}} · {{fingerprint}}"
+      "key": "{{algorithm}} · {{fingerprint}}",
+      "trustManifests": "已分发的信任清单",
+      "submitManifest": "验证并记录清单",
+      "manifestSaved": "已记录信任清单以供审查"
     },
     "timeline": {
       "title": "安全时间线",

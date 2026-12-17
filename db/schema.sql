@@ -831,6 +831,24 @@ CREATE TABLE IF NOT EXISTS security_rule_quarantine (
 );
 CREATE INDEX IF NOT EXISTS idx_security_rule_quarantine_created
     ON security_rule_quarantine(created_at DESC);
+
+-- Signed trust-distribution manifests recorded for review. Recording never
+-- installs a key or activates a policy.
+CREATE TABLE IF NOT EXISTS security_trust_manifests (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    digest TEXT NOT NULL,
+    key_count INTEGER NOT NULL CHECK (key_count > 0),
+    bundle_count INTEGER NOT NULL CHECK (bundle_count >= 0),
+    manifest JSONB NOT NULL,
+    raw_manifest TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    submitted_by TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, digest)
+);
+CREATE INDEX IF NOT EXISTS idx_security_trust_manifests_created
+    ON security_trust_manifests(created_at DESC);
 CREATE OR REPLACE FUNCTION keep_security_change_content_immutable() RETURNS trigger AS $$
 BEGIN
     IF OLD.subject_kind IS DISTINCT FROM NEW.subject_kind OR

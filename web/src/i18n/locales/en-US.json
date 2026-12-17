@@ -1369,7 +1369,10 @@
       "trustCheck": "Trust preflight",
       "trusted": "Trusted signer and valid signature",
       "untrusted": "Not trusted",
-      "key": "{{algorithm}} · {{fingerprint}}"
+      "key": "{{algorithm}} · {{fingerprint}}",
+      "trustManifests": "Distributed trust manifests",
+      "submitManifest": "Verify and record manifest",
+      "manifestSaved": "Trust manifest recorded for review"
     },
     "timeline": {
       "title": "Security timeline",

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityPolicyBundle, SecurityPolicyTrust, TrustedPolicyKey } from "@/lib/types";
+import type { SecurityPolicyBundle, SecurityPolicyTrust, SecurityTrustManifest, TrustedPolicyKey } from "@/lib/types";
 
 // Signature-verified bundles are review records only. Submitting one never
 // installs a policy, so the UI deliberately exposes no "apply" action.
@@ -22,6 +22,9 @@ export function PolicyBundles() {
   const [bundles, setBundles] = React.useState<SecurityPolicyBundle[]>([]);
   const [keys, setKeys] = React.useState<TrustedPolicyKey[]>([]);
   const [trust, setTrust] = React.useState<Record<number, SecurityPolicyTrust>>({});
+  const [manifestText, setManifestText] = React.useState("");
+  const [manifestSignature, setManifestSignature] = React.useState("");
+  const [manifests, setManifests] = React.useState<SecurityTrustManifest[]>([]);
   const [bundle, setBundle] = React.useState("");
   const [signature, setSignature] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -30,6 +33,7 @@ export function PolicyBundles() {
     if (!canRead) return;
     void api.securityPolicyBundles().then(setBundles).catch((error: Error) => toast.error(error.message));
     void api.securityPolicyKeys().then(setKeys).catch(() => setKeys([]));
+    void api.securityTrustManifests().then(setManifests).catch(() => setManifests([]));
   }, [canRead]);
 
   async function submit() {
@@ -54,6 +58,22 @@ export function PolicyBundles() {
     try {
       const report = await api.securityPolicyTrust(row.id);
       setTrust((prev) => ({ ...prev, [row.id]: report }));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitManifest() {
+    if (busy || !manifestText.trim() || !manifestSignature.trim()) return;
+    setBusy(true);
+    try {
+      await api.securitySubmitTrustManifest(manifestText.trim(), manifestSignature.trim());
+      setManifests(await api.securityTrustManifests());
+      setManifestText("");
+      setManifestSignature("");
+      toast.success(t("settings.policyBundles.manifestSaved"));
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -92,6 +112,28 @@ export function PolicyBundles() {
             </Button>
           </div>
         )}
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <p className="text-sm font-medium">{t("settings.policyBundles.trustManifests")}</p>
+          {manifests.map((row) => (
+            <p key={row.id} data-testid="trust-manifest-row" data-verified={row.verified}
+              className={row.verified ? "text-xs text-emerald-500" : "text-xs text-amber-500"}>
+              {row.digest.slice(0, 16)}… · {row.key_count}/{row.bundle_count} · {row.verified ? t("settings.policyBundles.trusted") : t("settings.policyBundles.untrusted")}
+            </p>
+          ))}
+          {canWrite && (
+            <>
+              <Textarea data-testid="trust-manifest-input" className="min-h-20 font-mono text-xs"
+                value={manifestText} onChange={(e) => setManifestText(e.target.value)} disabled={busy} />
+              <Textarea data-testid="trust-manifest-signature" className="min-h-10 font-mono text-xs"
+                value={manifestSignature} onChange={(e) => setManifestSignature(e.target.value)} disabled={busy} />
+              <Button type="button" data-testid="submit-trust-manifest"
+                disabled={busy || !manifestText.trim() || !manifestSignature.trim()}
+                onClick={() => void submitManifest()}>
+                {t("settings.policyBundles.submitManifest")}
+              </Button>
+            </>
+          )}
+        </div>
         {bundles.map((row) => (
           <div key={row.id} className="flex flex-col gap-1 border-t pt-3" data-testid="policy-bundle-row">
             <p className="text-sm font-medium">{row.policy_id} · v{row.version} · {row.status}</p>

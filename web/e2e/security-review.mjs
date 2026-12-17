@@ -55,6 +55,26 @@ try {
   await page.locator('[data-testid="policy-bundle-row"]').filter({ hasText: policyID }).waitFor({ timeout: 15000 });
   await page.click('[data-testid="policy-trust"]');
   await page.locator('[data-testid="policy-trust-result"][data-trusted="true"]').waitFor({ timeout: 15000 });
+
+  // Distribute a signed trust manifest carrying the policy key and bundle digest.
+  const policyPublicKey = process.env.ANTIFOX_E2E_POLICY_PUBLIC_KEY;
+  const manifestKey = process.env.ANTIFOX_E2E_TRUST_MANIFEST_PRIVATE_KEY;
+  if (!policyPublicKey || !manifestKey) throw new Error("manifest key material missing");
+  const policyFingerprint = crypto.createHash("sha256")
+    .update(crypto.createPublicKey(policyPublicKey).export({ type: "spki", format: "der" }))
+    .digest("hex");
+  const bundleDigest = crypto.createHash("sha256").update(Buffer.from(bundle)).digest("hex");
+  const manifest = JSON.stringify({
+    version: 1,
+    generated_at: new Date().toISOString(),
+    keys: [{ fingerprint: policyFingerprint, algorithm: "ecdsa", public_key_pem: policyPublicKey }],
+    bundles: [{ digest: bundleDigest, policy_id: policyID, expires_at: new Date(now + 3600_000).toISOString() }],
+  });
+  const manifestSignature = crypto.sign("sha256", Buffer.from(manifest), manifestKey).toString("base64");
+  await page.fill('[data-testid="trust-manifest-input"]', manifest);
+  await page.fill('[data-testid="trust-manifest-signature"]', manifestSignature);
+  await page.click('[data-testid="submit-trust-manifest"]');
+  await page.locator('[data-testid="trust-manifest-row"][data-verified="true"]').first().waitFor({ timeout: 15000 });
   await page.click('[data-testid="seal-timeline"]');
   await page.locator('[data-testid="timeline-segment"]').first().waitFor({ timeout: 15000 });
   await page.locator('[data-testid="egress-allowlist"]').waitFor({ timeout: 15000 });

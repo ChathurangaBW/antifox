@@ -569,6 +569,16 @@ export interface SecurityPolicyTrust {
   allow_policies?: number;
 }
 
+export interface SecurityTrustManifest {
+  id: number;
+  digest: string;
+  key_count: number;
+  bundle_count: number;
+  submitted_by: string;
+  created_at: string;
+  verified: boolean;
+}
+
 export interface SecurityIntelIndicator {
   id: number;
   source_id: number;
