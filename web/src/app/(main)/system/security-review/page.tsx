@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
+import { auth } from "@/lib/auth";
 import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SafetyLabReport, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
@@ -272,8 +273,10 @@ export default function SecurityReviewPage() {
       const result = await api.securityEmergencyStop(stopReason.trim());
       setStopReason("");
       toast.success(t("securityReview.emergencyStopped", { revoked: result.revoked }));
-      // This call revokes the caller's token too; reload into the login flow.
-      window.setTimeout(() => window.location.reload(), 1200);
+      // This call revokes the caller's token too. Clear both token stores and
+      // navigate once, instead of racing a reload against the next 401 handler.
+      auth.clearToken();
+      window.location.assign("/login");
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
