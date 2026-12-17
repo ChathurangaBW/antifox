@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 import { useResetOnChange } from "@/hooks/use-reset-on-change";
+import { stableEntries } from "@/lib/stable-keys";
 
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -803,11 +804,11 @@ export default function AssetsPage() {
                     {(a.auth ?? []).length === 0 ? (
                       <span className="text-xs text-muted-foreground">—</span>
                     ) : (
-                      (a.auth ?? []).map((authItem, i) => {
+                      stableEntries(a.auth ?? [], (authItem) => JSON.stringify(authItem)).map(({ item: authItem, key }) => {
                         const item = authItem as Record<string, string>;
                         const label = item.type || item.username || tr("assets.cols.auth");
                         return (
-                          <span key={i} className="inline-flex items-center gap-1 text-[11px]">
+                          <span key={key} className="inline-flex items-center gap-1 text-[11px]">
                             <KeyRoundIcon className="size-3 text-muted-foreground" />
                             <span className="font-mono">{label}</span>
                           </span>
@@ -1123,6 +1124,14 @@ function AssetCard({
 
   const pageIds: number[] = [];
   for (const row of dataRows ?? []) pageIds.push(row.id);
+  const columns = React.useMemo(() => {
+    const seen = new Map<string, number>();
+    return cols.map((column, position) => {
+      const occurrence = seen.get(column) ?? 0;
+      seen.set(column, occurrence + 1);
+      return { column, first: position === 0, key: `${column}#${occurrence}` };
+    });
+  }, [cols]);
   const allSelected = pageIds.length > 0 && selected != null && pageIds.every((id) => selected.has(id));
   const someSelected = selected != null && pageIds.some((id) => selected.has(id));
   let checkboxState: boolean | "indeterminate" = false;
@@ -1135,16 +1144,16 @@ function AssetCard({
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
-              {cols.map((c, i) =>
-                c === "" && i === 0 && onToggleAll ? (
-                  <TableHead key={i} className="w-8 pr-0">
+              {columns.map(({ column: c, first, key }) =>
+                c === "" && first && onToggleAll ? (
+                  <TableHead key={key} className="w-8 pr-0">
                     <Checkbox
                       checked={checkboxState}
                       onCheckedChange={() => onToggleAll(pageIds)}
                     />
                   </TableHead>
                 ) : (
-                  <TableHead key={c + i}>{c}</TableHead>
+                  <TableHead key={key}>{c}</TableHead>
                 )
               )}
             </TableRow>

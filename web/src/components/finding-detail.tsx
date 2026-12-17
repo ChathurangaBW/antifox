@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import type { Enrichment, Finding, FindingEvidenceItem, FindingStatus, Reproduction, TrafficExchange } from "@/lib/types";
+import { stableEntries } from "@/lib/stable-keys";
 import { cn } from "@/lib/utils";
 
 const STATUSES: FindingStatus[] = ["open", "confirmed", "fixed", "false_positive", "ignored"];
@@ -310,8 +311,8 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {/* ── description (enriched) or raw summary ── */}
       {descriptionParagraphs.length > 0 && (
         <Section label={t("findings.descLabel")}>
-          {descriptionParagraphs.map((p, i) => (
-            <p key={i} className="text-sm leading-relaxed break-words">
+          {stableEntries(descriptionParagraphs, (p) => p).map(({ item: p, key }) => (
+            <p key={key} className="text-sm leading-relaxed break-words">
               {p}
             </p>
           ))}
@@ -324,8 +325,8 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {enr?.risk_analysis?.length ? (
         <Section label={t("findings.riskAnalysis")}>
           <ol className="ml-4 list-decimal space-y-1 text-sm break-words">
-            {enr.risk_analysis.map((r, i) => (
-              <li key={i}>{r}</li>
+            {stableEntries(enr.risk_analysis, (r) => r).map(({ item: r, key }) => (
+              <li key={key}>{r}</li>
             ))}
           </ol>
         </Section>
@@ -335,8 +336,8 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       {enr?.remediation?.length ? (
         <Section label={t("findings.remediation")}>
           <ol className="ml-4 list-decimal space-y-1 text-sm break-words">
-            {enr.remediation.map((r, i) => (
-              <li key={i}>{r}</li>
+            {stableEntries(enr.remediation, (r) => r).map(({ item: r, key }) => (
+              <li key={key}>{r}</li>
             ))}
           </ol>
         </Section>
@@ -519,8 +520,8 @@ function ReproductionSection({
                   <div className="mt-1">
                     <span className="text-muted-foreground">{t("findings.reproPrereq")}:</span>
                     <ul className="ml-4 list-disc break-words">
-                      {prerequisites.map((p, i) => (
-                        <li key={i}>{p}</li>
+                      {stableEntries(prerequisites, (p) => p).map(({ item: p, key }) => (
+                        <li key={key}>{p}</li>
                       ))}
                     </ul>
                   </div>
@@ -595,13 +596,13 @@ function ReproductionSection({
             {/* Extremism: flatting test_process */}
             {blocks.length > 0 && (
               <div className="min-w-0 space-y-1.5">
-                {blocks.map((b, i) =>
+                {stableEntries(blocks, (b) => `${b.type}:${b.content}`).map(({ item: b, key }) =>
                   b.type === "code" ? (
-                    <pre key={i} className="max-w-full min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
+                    <pre key={key} className="max-w-full min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
                       {b.content}
                     </pre>
                   ) : (
-                    <p key={i} className="text-sm leading-relaxed break-words">
+                    <p key={key} className="text-sm leading-relaxed break-words">
                       {b.content}
                     </p>
                   ),

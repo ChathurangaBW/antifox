@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useResetOnChange } from "@/hooks/use-reset-on-change";
+import { stableEntries } from "@/lib/stable-keys";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,8 +78,8 @@ function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
   if (clean.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
   return (
     <div className="flex flex-wrap gap-1">
-      {clean.map((s, i) => (
-        <Badge key={i} variant="outline" className={cn("text-[10px]", mono && "font-mono")}>{s}</Badge>
+      {stableEntries(clean, (s) => s).map(({ item: s, key }) => (
+        <Badge key={key} variant="outline" className={cn("text-[10px]", mono && "font-mono")}>{s}</Badge>
       ))}
     </div>
   );
@@ -317,10 +318,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                     {(a.auth ?? []).length === 0 ? (
                       <span className="text-xs text-muted-foreground">—</span>
                     ) : (
-                      (a.auth ?? []).map((authItem, i) => {
+                      stableEntries(a.auth ?? [], (authItem) => JSON.stringify(authItem)).map(({ item: authItem, key }) => {
                         const item = authItem as Record<string, string>;
                         return (
-                          <span key={i} className="inline-flex items-center gap-1 text-[11px]">
+                          <span key={key} className="inline-flex items-center gap-1 text-[11px]">
                             <KeyRoundIcon className="size-3 text-muted-foreground" />
                             <span className="font-mono">{item.type || item.username || tr("taskDetail.assets.col.auth")}</span>
                           </span>
