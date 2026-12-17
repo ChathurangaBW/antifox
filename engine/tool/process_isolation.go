@@ -175,7 +175,7 @@ func (isolation *ProcessIsolation) PrepareProcess(cmd *exec.Cmd, parameters ...s
 		cmd.Path = self
 		cmd.Args = append([]string{self, "__landlock_child", isolation.workspace, "--", executable}, cmd.Args[1:]...)
 		cmd.Dir = isolation.workspace
-		cmd.Env = append([]string{"PATH=/usr/bin:/bin", "HOME=" + isolation.workspace, "TMPDIR=" + tmp}, parameters...)
+		cmd.Env = append([]string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + isolation.workspace, "TMPDIR=" + tmp}, parameters...)
 		return nil
 	}
 	args := []string{isolation.launcher, "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session",
@@ -188,6 +188,6 @@ func (isolation *ProcessIsolation) PrepareProcess(cmd *exec.Cmd, parameters ...s
 	cmd.Path = isolation.launcher
 	cmd.Args = append(args, cmd.Args[1:]...)
 	cmd.Dir = isolation.workspace
-	cmd.Env = append([]string{"PATH=/usr/bin:/bin", "HOME=" + isolation.workspace, "TMPDIR=/tmp"}, parameters...)
+	cmd.Env = append([]string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + isolation.workspace, "TMPDIR=/tmp"}, parameters...)
 	return nil
 }

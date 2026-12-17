@@ -99,7 +99,7 @@ func TestLandlockIsolationRewritesChildAndValidatesWorkspace(t *testing.T) {
 	var hasTmp, hasPath bool
 	for _, entry := range cmd.Env {
 		hasTmp = hasTmp || entry == "TMPDIR="+filepath.Join(workspace, "tmp")
-		hasPath = hasPath || strings.HasPrefix(entry, "PATH=")
+		hasPath = hasPath || entry == "PATH=/usr/local/bin:/usr/bin:/bin"
 	}
 	if !hasTmp || !hasPath {
 		t.Fatalf("child environment is incomplete: %v", cmd.Env)
