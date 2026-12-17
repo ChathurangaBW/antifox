@@ -1285,6 +1285,15 @@
       "promote": "Promote",
       "rollback": "Roll back verdict"
     },
+    "policyBundles": {
+      "title": "Signed policy bundles",
+      "hint": "A detached signature is verified before the bundle is recorded for review. Recording never installs a policy or enables a tool.",
+      "bundle": "Bundle JSON (exact signed bytes)",
+      "signature": "Signature (base64)",
+      "submit": "Verify and record for review",
+      "saved": "Signed bundle recorded for review",
+      "summary": "{{count}} policies · signer {{signer}}… · expires {{expires}}"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

@@ -1285,6 +1285,15 @@
       "promote": "晋升",
       "rollback": "回滚判定"
     },
+    "policyBundles": {
+      "title": "已签名政策包",
+      "hint": "记录前会先验证分离签名。记录不会安装政策，也不会启用工具。",
+      "bundle": "包 JSON（实际签名字节）",
+      "signature": "签名（base64）",
+      "submit": "验证并记录以供审查",
+      "saved": "已记录已签名包以供审查",
+      "summary": "{{count}} 条政策 · 签署者 {{signer}}… · 到期 {{expires}}"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

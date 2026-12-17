@@ -40,9 +40,9 @@ and documentation are reviewed rather than blindly imported.
 | 25 | Adversarial safety lab | New harmless fixtures against the real guard | Not started |
 | 26 | Approved detection validation | New plans and measured results | **Groundwork only:** in-window offline evidence record with audited close/cancel; no actual execution or measured results |
 | 27 | CSV/JSONL/Syslog connectors and stop conditions | New bounded validation parser | Not started |
-| 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | **Groundwork only:** latest-approved proposal can request release gate review; signing, gate evaluation and release blocked |
+| 28 | Security evolution workflow | New reviewed proposal and policy-release workflow | **Groundwork only:** latest-approved proposal can request release gate review. Signed-bundle verification now exists; gate evaluation, release issuance and policy activation remain blocked |
 | 29 | Regression gate and signed version diff | Lab, validation and immutable release payloads | Not started |
-| 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | Not started |
+| 30 | Signed policy bundle and key rotation | Separate policy trust and node-side verification | **In progress:** strict ECDSA/Ed25519 detached-signature verification over bounded bundles, with duplicate-key, unknown-field and expiry checks, recorded by a review-only API/UI. Key rotation, node-side trust distribution and policy activation are not implemented. |
 
 ## Acceptance constraints
 
@@ -282,3 +282,8 @@ and documentation are reviewed rather than blindly imported.
   replaced, even if search is not selected. Provision writable per-instance
   private key storage in each deployment and test packaged startup on every
   supported platform; the local test does not establish platform coverage.
+- Signed policy bundle verification reads the **public** key from
+  `ANTIFOX_POLICY_PUBLIC_KEY` (PEM). Without it the submission endpoint fails
+  closed with 503. The matching private key must stay outside AntiFox. A
+  recorded bundle is review metadata only; deploying a policy still requires a
+  separate reviewed release path that is not implemented here.

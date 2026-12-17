@@ -492,6 +492,20 @@ export interface SecuritySource {
   auth_token_unreadable: boolean;
 }
 
+export interface SecurityPolicyBundle {
+  id: number;
+  digest: string;
+  signer: string;
+  policy_id: string;
+  version: number;
+  policies: { id: string; action: string; match: string; message?: string }[];
+  policy_count: number;
+  expires_at: string;
+  status: "quarantine" | "revoked";
+  submitted_by: string;
+  created_at: string;
+}
+
 export interface SecurityChangeBody {
   title: string;
   change_summary?: string;

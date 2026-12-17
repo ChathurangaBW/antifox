@@ -1,0 +1,85 @@
+"use client";
+
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { usePermissions } from "@/hooks/use-permissions";
+import { api } from "@/lib/api";
+import type { SecurityPolicyBundle } from "@/lib/types";
+
+// Signature-verified bundles are review records only. Submitting one never
+// installs a policy, so the UI deliberately exposes no "apply" action.
+export function PolicyBundles() {
+  const { t } = useTranslation();
+  const { ready, has } = usePermissions();
+  const canRead = ready && has("security:read");
+  const canWrite = ready && has("security:write");
+  const [bundles, setBundles] = React.useState<SecurityPolicyBundle[]>([]);
+  const [bundle, setBundle] = React.useState("");
+  const [signature, setSignature] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!canRead) return;
+    void api.securityPolicyBundles().then(setBundles).catch((error: Error) => toast.error(error.message));
+  }, [canRead]);
+
+  async function submit() {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      await api.securitySubmitPolicyBundle(bundle.trim(), signature.trim());
+      setBundles(await api.securityPolicyBundles());
+      setBundle("");
+      setSignature("");
+      toast.success(t("settings.policyBundles.saved"));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!canRead) return null;
+  return (
+    <Card className="max-w-2xl lg:max-w-none">
+      <CardHeader>
+        <CardTitle className="text-base">{t("settings.policyBundles.title")}</CardTitle>
+        <CardDescription>{t("settings.policyBundles.hint")}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {canWrite && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="policy-bundle">{t("settings.policyBundles.bundle")}</Label>
+            <Textarea id="policy-bundle" className="min-h-24 font-mono text-xs" value={bundle}
+              onChange={(e) => setBundle(e.target.value)} disabled={busy} />
+            <Label htmlFor="policy-signature">{t("settings.policyBundles.signature")}</Label>
+            <Textarea id="policy-signature" className="min-h-12 font-mono text-xs" value={signature}
+              onChange={(e) => setSignature(e.target.value)} disabled={busy} />
+            <Button type="button" disabled={busy || !bundle.trim() || !signature.trim()} onClick={() => void submit()}>
+              {t("settings.policyBundles.submit")}
+            </Button>
+          </div>
+        )}
+        {bundles.map((row) => (
+          <div key={row.id} className="flex flex-col gap-1 border-t pt-3">
+            <p className="text-sm font-medium">{row.policy_id} · v{row.version} · {row.status}</p>
+            <p className="text-muted-foreground break-all text-xs">{row.digest}</p>
+            <p className="text-muted-foreground text-xs">
+              {t("settings.policyBundles.summary", {
+                count: row.policy_count,
+                signer: row.signer.slice(0, 16),
+                expires: row.expires_at,
+              })}
+            </p>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

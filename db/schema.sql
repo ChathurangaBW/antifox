@@ -257,6 +257,28 @@ CREATE TABLE IF NOT EXISTS security_intel_indicators (
 CREATE INDEX IF NOT EXISTS idx_security_intel_indicators_import
     ON security_intel_indicators(import_id);
 
+-- Signature-verified policy bundles awaiting human review. Status never means
+-- active: no row here installs a policy or enables a tool.
+CREATE TABLE IF NOT EXISTS security_policy_bundles (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    digest TEXT NOT NULL,
+    signer TEXT NOT NULL,
+    policy_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    policies JSONB NOT NULL,
+    policy_count INTEGER NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    raw_bundle JSONB NOT NULL,
+    signature TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'quarantine' CHECK (status IN ('quarantine','revoked')),
+    submitted_by TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, digest)
+);
+CREATE INDEX IF NOT EXISTS idx_security_policy_bundles_created
+    ON security_policy_bundles(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS llm_profiles (
     id               BIGSERIAL PRIMARY KEY,
     name             TEXT NOT NULL UNIQUE,

@@ -1285,6 +1285,15 @@
       "promote": "晉升",
       "rollback": "回復判定"
     },
+    "policyBundles": {
+      "title": "已簽章政策套件",
+      "hint": "記錄前會先驗證分離式簽章。記錄不會安裝政策，也不會啟用工具。",
+      "bundle": "套件 JSON（實際簽章位元組）",
+      "signature": "簽章（base64）",
+      "submit": "驗證並記錄以供審查",
+      "saved": "已記錄已簽章套件以供審查",
+      "summary": "{{count}} 條政策 · 簽署者 {{signer}}… · 到期 {{expires}}"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

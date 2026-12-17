@@ -18,7 +18,7 @@ import type {
   ReportSettings, ReportRecord, ReportTemplate,
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
-  SecuritySource, SecurityIntelDecision,
+  SecuritySource, SecurityIntelDecision, SecurityPolicyBundle,
   SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun,
 } from "@/lib/types";
 
@@ -134,6 +134,10 @@ export const api = {
     post<SecurityIntelDecision>(`/v1/security/intel/decisions/${id}/verdict`, { verdict }),
   securityIntelRollback: (id: number) =>
     post<SecurityIntelDecision>(`/v1/security/intel/decisions/${id}/rollback`),
+  securityPolicyBundles: () =>
+    get<{ bundles: SecurityPolicyBundle[] }>("/v1/security/policy-bundles").then((r) => arr(r.bundles)),
+  securitySubmitPolicyBundle: (bundle: string, signature: string) =>
+    post<SecurityPolicyBundle>("/v1/security/policy-bundles", { bundle, signature }),
   securityChangeRevisions: (kind: "proposal" | "validation_plan") =>
     get<{ revisions: SecurityChangeRevision[] }>(kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans")
       .then((r) => arr(r.revisions)),
