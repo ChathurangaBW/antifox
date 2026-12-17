@@ -371,6 +371,24 @@ func (e *Engine) Mode() string {
 // but no-op until an LLM is configured (so a task created while idle picks up
 // automatically once LLM is set from the UI).
 func (e *Engine) Run(ctx context.Context, t *Task) {
+	// A newly selected or created task must not start a planner while the
+	// global emergency stop is active (or its state cannot be read).
+	if e.m != nil && e.m.pg != nil {
+		if stopped, err := e.m.pg.EmergencyStopped(ctx); err != nil || stopped {
+			e.Pause(t.ID)
+			if stopped {
+				// Includes tasks created after the stop transaction committed:
+				// do not let a restart silently turn them runnable.
+				if err := e.m.SetTaskPaused(t.ID, true); err != nil {
+					log.Printf("[engine] could not persist emergency pause for task %s: %v", t.ID, err)
+				}
+				e.m.mu.Lock()
+				t.Paused = true
+				e.m.mu.Unlock()
+			}
+			return
+		}
+	}
 	if _, loaded := e.started.LoadOrStore(t.ID, true); loaded {
 		t.Notify() // already running — just nudge a planning round
 		return

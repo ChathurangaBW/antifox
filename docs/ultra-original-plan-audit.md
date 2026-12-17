@@ -23,7 +23,7 @@
 | 13 | First contact and broken assessment fail closed | Ledger #13: optional read-only control, per-guard in-memory approval | **Unverified:** all assessment-failure paths and persisted task state. |
 | 14 | Nine asset-specific, evidence-driven domains inform the planner | `db/asset_coverage.go:9-12`; ledger #14: **seven manual** review domains | **Gap:** domain taxonomy, evidence anchoring and planner integration differ. |
 | 15 | Expiring allow-rule **and asset** exceptions | Ledger #15: expiring intercept rules only | **Gap:** asset exceptions are not implemented. |
-| 16 | One stop freezes tools, pauses tasks and revokes sessions | `db/security_runtime.go:8-47`: token-version bump and feed disable; ledger #16 confirms single instance | **Gap:** no persisted freeze check or in-flight task pause/fleet propagation. Do not run an emergency stop on live data to test this. |
+| 16 | One stop freezes tools, pauses tasks and revokes sessions | `db/security_runtime.go`, `guard/guard.go`, `server/security_runtime.go`: durable stop switch, fail-closed guard checks, atomic task pause/session revocation/feed disable and cancellation of in-flight task execution; isolated-DB and browser recovery tests | **Partial gap closed:** single-instance defensive stop and audited recovery are tested on disposable databases. Fleet-wide propagation and independent child-process termination are not proven; do not trigger a live emergency stop as a test. |
 | 17 | Egress applies to proxy, search and direct child traffic | Ledger #17: proxy policy; worker nftables is separately deployed | **Unverified:** uniform application-level refusal/audit across search and direct paths. |
 | 18 | Host-escape signals quarantine a task | Ledger #18: pre-tool block and audit | **Gap:** task quarantine semantics differ. |
 | 19 | Seven roles and conditional two-person approval | Ledger #19; RBAC and two-session browser tests | **Locally tested:** conditional single-admin mode and fleet deployment parity require separate evidence. |
@@ -44,12 +44,13 @@
 The existing `verify.sh`, browser E2E, 654 race-test outcomes and six healthy
 local nodes establish the **defensive AntiFox implementation and tested local
 deployment**, not 100% original-plan end-to-end parity. In particular, rows
-**2, 4, 14, 16, 21, 23, 25 and 27** have direct code/ledger evidence of
-missing original behavior. Aggregate statement coverage of 49.5% is not a
+**2, 4, 14, 21, 23, 25 and 27** retain direct code/ledger evidence of
+missing original behavior; #16 remains partial pending fleet-wide verification.
+Aggregate statement coverage of 49.5% is not a
 substitute for path-by-path proof. The deployed binary also reports `dev`, not
 a published signed release; see [deployment QA](post-deployment-qa.md).
 
-Next safe qualification work should prioritize the defensive stop semantics,
+Next safe qualification work should prioritize fleet stop propagation,
 feed scheduling, durable review evidence and operator RBAC/recovery tests on
 disposable databases. Planner-directed target execution and other
 target-facing capabilities in the original plan are **not** authorized by this

@@ -601,6 +601,23 @@ try {
   await page.fill('[data-testid="emergency-reason"]', "browser E2E drill");
   await page.click('[data-testid="emergency-stop"]');
   await page.waitForURL("**/login", { timeout: 30000 });
+  const revokedToken = await context.request.get(`${apiBase}/api/v1/security/runtime/emergency-stop`, { headers });
+  check(revokedToken.status() === 401, `emergency stop did not revoke old token: ${revokedToken.status()}`);
+  await login(page, username);
+  await page.goto(`${base}/system/security-review`, { waitUntil: "domcontentloaded" });
+  await page.locator('[data-testid="emergency-resume"]').waitFor({ timeout: 30000 });
+  await page.fill('[data-testid="emergency-reason"]', "browser E2E reviewed recovery");
+  const [recovery] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/v1/security/runtime/emergency-resume") &&
+      response.request().method() === "POST"),
+    page.click('[data-testid="emergency-resume"]'),
+  ]);
+  check(recovery.status() === 200, `emergency recovery: ${recovery.status()}`);
+  await page.locator('[data-testid="emergency-stop"]').waitFor({ timeout: 15000 });
+  const status = await context.request.get(`${apiBase}/api/v1/security/runtime/emergency-stop`, {
+    headers: { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem("antifox_token"))}` },
+  });
+  check(status.ok() && (await status.json()).stopped === false, `emergency stop remained active: ${status.status()}`);
 } finally {
   await browser.close();
   await new Promise((resolve) => fixture.close(resolve));

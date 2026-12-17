@@ -171,7 +171,10 @@ export const api = {
       ? `/v1/security/proposals/${id}/gate`
       : `/v1/security/validation/plans/${id}/gate`),
   securityEmergencyStop: (reason: string) =>
-    post<{ ok: boolean; revoked: number; disabled_sources: number }>("/v1/security/runtime/emergency-stop", { reason }),
+    post<{ ok: boolean; revoked: number; disabled_sources: number; paused_tasks: number }>("/v1/security/runtime/emergency-stop", { reason }),
+  securityEmergencyStatus: () => get<{ stopped: boolean }>("/v1/security/runtime/emergency-stop"),
+  securityEmergencyResume: (reason: string) =>
+    post<{ ok: boolean; stopped: boolean }>("/v1/security/runtime/emergency-resume", { reason }),
   securityChangeRevisions: (kind: "proposal" | "validation_plan") =>
     get<{ revisions: SecurityChangeRevision[] }>(kind === "proposal" ? "/v1/security/proposals" : "/v1/security/validation/plans")
       .then((r) => arr(r.revisions)),

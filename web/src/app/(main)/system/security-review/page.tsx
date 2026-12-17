@@ -52,6 +52,7 @@ export default function SecurityReviewPage() {
   const [cases, setCases] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [stopReason, setStopReason] = React.useState("");
+  const [emergencyStopped, setEmergencyStopped] = React.useState<boolean | null>(null);
   const [evidenceText, setEvidenceText] = React.useState("");
   const [parsedEvidence, setParsedEvidence] = React.useState<ConnectorResult | null>(null);
   const [ruleText, setRuleText] = React.useState("");
@@ -98,6 +99,15 @@ export default function SecurityReviewPage() {
       .catch(() => { if (alive) setRuleQuarantine([]); });
     return () => { alive = false; };
   }, [canRead]);
+
+  React.useEffect(() => {
+    if (!canAdmin) return;
+    let alive = true;
+    void api.securityEmergencyStatus().then(({ stopped }) => {
+      if (alive) setEmergencyStopped(stopped);
+    }).catch((err: Error) => { if (alive) toast.error(err.message); });
+    return () => { alive = false; };
+  }, [canAdmin]);
 
   function loadRevision(change: SecurityChangeRevision) {
     setKind(change.subject_kind);
@@ -290,6 +300,21 @@ export default function SecurityReviewPage() {
     }
   }
 
+  async function emergencyResume() {
+    if (busy || !canAdmin || emergencyStopped !== true || !stopReason.trim()) return;
+    setBusy(true);
+    try {
+      await api.securityEmergencyResume(stopReason.trim());
+      setEmergencyStopped(false);
+      setStopReason("");
+      toast.success(t("securityReview.emergencyResumed"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function evaluateGate(change: SecurityChangeRevision) {
     if (busy || !canApprove) return;
     setBusy(true);
@@ -329,16 +354,23 @@ export default function SecurityReviewPage() {
         <Card className="border-destructive/40">
           <CardHeader>
             <CardTitle className="text-base">{t("securityReview.emergencyTitle")}</CardTitle>
-            <CardDescription>{t("securityReview.emergencyDesc")}</CardDescription>
+            <CardDescription>{t(emergencyStopped ? "securityReview.emergencyActive" : "securityReview.emergencyDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             <Label htmlFor="emergency-reason">{t("securityReview.emergencyReason")}</Label>
             <Input id="emergency-reason" data-testid="emergency-reason" value={stopReason} disabled={busy}
               onChange={(e) => setStopReason(e.target.value)} />
-            <Button type="button" variant="destructive" data-testid="emergency-stop" disabled={busy || !stopReason.trim()}
-              onClick={() => void emergencyStop()}>
-              {t("securityReview.emergencyStop")}
-            </Button>
+            {emergencyStopped ? (
+              <Button type="button" data-testid="emergency-resume" disabled={busy || !stopReason.trim()}
+                onClick={() => void emergencyResume()}>
+                {t("securityReview.emergencyResume")}
+              </Button>
+            ) : (
+              <Button type="button" variant="destructive" data-testid="emergency-stop" disabled={busy || !stopReason.trim()}
+                onClick={() => void emergencyStop()}>
+                {t("securityReview.emergencyStop")}
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}

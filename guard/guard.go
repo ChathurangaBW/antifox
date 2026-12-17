@@ -29,6 +29,10 @@ type AuditEntry struct {
 
 // Options configure optional guard policies.
 type Options struct {
+	// EmergencyStopped is checked before and after every prospective tool
+	// call, including one that waited for operator approval. Read failures
+	// block, so a lost database cannot silently lift an emergency stop.
+	EmergencyStopped func(context.Context) (bool, error)
 	// FirstContact restricts mutating tools until an operator approves one.
 	FirstContact bool
 	// RiskThreshold asks for approval (or blocks) at or above this score.
@@ -62,6 +66,7 @@ type Guard struct {
 	reg              *hook.Registry
 	unattended       *hook.Registry         // same checks, but "ask" rules block (see UnattendedHooks)
 	interceptor      *intercept.Interceptor // optional; nil disables user-configured rules
+	emergencyStopped func(context.Context) (bool, error)
 }
 
 // unattendedAskMessage tells an agent that cannot wait for a human why a call
@@ -85,7 +90,8 @@ func newGuard(ic *intercept.Interceptor, opts Options) *Guard {
 		threshold = 0
 	}
 	g := &Guard{attrib: map[string]int{}, interceptor: ic, firstContact: opts.FirstContact,
-		riskThreshold: threshold, artifactApproval: opts.ArtifactApproval}
+		riskThreshold: threshold, artifactApproval: opts.ArtifactApproval,
+		emergencyStopped: opts.EmergencyStopped}
 	for _, policy := range opts.ActivatedPolicies {
 		policy.Action = strings.ToLower(strings.TrimSpace(policy.Action))
 		if policy.Action == "deny" || policy.Action == "ask" {
@@ -96,7 +102,7 @@ func newGuard(ic *intercept.Interceptor, opts Options) *Guard {
 		On(hook.PreToolUse, g.preToolUse).
 		On(hook.PostToolUse, g.postToolUse)
 	g.unattended = hook.NewRegistry().
-		On(hook.PreToolUse, func(ctx context.Context, ev hook.Event) hook.Result { return g.check(ctx, ev, false) }).
+		On(hook.PreToolUse, func(ctx context.Context, ev hook.Event) hook.Result { return g.checkWithEmergencyStop(ctx, ev, false) }).
 		On(hook.PostToolUse, g.postToolUse)
 	return g
 }
@@ -258,7 +264,37 @@ func AssessRisk(toolName string, input []byte, tainted, firstContactPending bool
 }
 
 func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
-	return g.check(ctx, ev, true)
+	return g.checkWithEmergencyStop(ctx, ev, true)
+}
+
+func (g *Guard) checkWithEmergencyStop(ctx context.Context, ev hook.Event, allowAsk bool) hook.Result {
+	if stopped := g.checkEmergencyStop(ctx, ev.ToolName); stopped.Decision == "block" {
+		return stopped
+	}
+	result := g.check(ctx, ev, allowAsk)
+	if result.Decision == "block" {
+		return result
+	}
+	// A human approval can take time. Recheck after the policy path so a stop
+	// committed while the request waited cannot approve a later tool call.
+	if stopped := g.checkEmergencyStop(ctx, ev.ToolName); stopped.Decision == "block" {
+		return stopped
+	}
+	return result
+}
+
+func (g *Guard) checkEmergencyStop(ctx context.Context, tool string) hook.Result {
+	if g.emergencyStopped == nil {
+		return hook.Result{}
+	}
+	stopped, err := g.emergencyStopped(ctx)
+	if err != nil {
+		return g.block(tool, "Emergency-stop state unavailable; tool call refused.", "")
+	}
+	if stopped {
+		return g.block(tool, "Emergency stop is active; tool call refused.", "")
+	}
+	return hook.Result{}
 }
 
 // check runs the built-in shell rules, then the user intercept rules. allowAsk

@@ -749,6 +749,7 @@ func (m *Manager) taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *in
 		Store:  store, Guard: guard.NewWithOptions(ic, guard.Options{
 			FirstContact: m.ReadOnlyFirstContact(), RiskThreshold: m.RuntimeRiskThreshold(),
 			ArtifactApproval: m.RequireArtifactApproval(), ActivatedPolicies: m.ActivatedPolicies(),
+			EmergencyStopped: m.pg.EmergencyStopped,
 		}), notify: make(chan struct{}, 1),
 	}
 }

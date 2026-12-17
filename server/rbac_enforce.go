@@ -72,6 +72,7 @@ func permissionForRequest(method, fullPath string) string {
 		switch {
 		case route == "/users" || strings.HasPrefix(route, "/users/"),
 			strings.HasSuffix(route, "/emergency-stop"),
+			strings.HasSuffix(route, "/emergency-resume"),
 			strings.HasSuffix(route, "/activate"), strings.HasSuffix(route, "/revoke"):
 			return "security:admin"
 		case route == "/audit/export":

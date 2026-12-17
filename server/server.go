@@ -698,6 +698,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/security/timeline", s.securityTimelineStatus)
 	mux.HandleFunc("POST /api/v1/security/timeline/seal", s.securitySealTimeline)
 	mux.HandleFunc("POST /api/v1/security/runtime/emergency-stop", s.securityEmergencyStop)
+	mux.HandleFunc("GET /api/v1/security/runtime/emergency-stop", s.securityEmergencyStatus)
+	mux.HandleFunc("POST /api/v1/security/runtime/emergency-resume", s.securityEmergencyResume)
 	// Revision review records are inert until a separate signed release or
 	// validation execution path exists; no policy is activated by a vote.
 	mux.HandleFunc("GET /api/v1/security/proposals", s.securityListChanges)
@@ -1122,11 +1124,19 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 	case "pause":
 		s.engine.Pause(t.ID)
 	case "resume":
+		if stopped, err := s.m.pg.EmergencyStopped(r.Context()); err != nil || stopped {
+			writeErr(w, http.StatusConflict, "emergency stop active or unavailable")
+			return
+		}
 		s.engine.Run(s.ctx, t) // ensure loops are alive, then un-pause + nudge
 		s.engine.Resume(t)
 	case "rerun":
 		if !isTerminalStatus(t.Status) {
 			writeErr(w, http.StatusConflict, "rerun is only available for finished tasks")
+			return
+		}
+		if stopped, err := s.m.pg.EmergencyStopped(r.Context()); err != nil || stopped {
+			writeErr(w, http.StatusConflict, "emergency stop active or unavailable")
 			return
 		}
 		// Continue: Stop/Ended task reactivated(Reset non-final+Clear run clock),Keep the map, keep running.

@@ -18,6 +18,7 @@ func (s *Server) chatGuard() *guard.Guard {
 	return guard.NewWithOptions(s.m.interceptor, guard.Options{
 		FirstContact: s.m.ReadOnlyFirstContact(), RiskThreshold: s.m.RuntimeRiskThreshold(),
 		ArtifactApproval: s.m.RequireArtifactApproval(), ActivatedPolicies: s.m.ActivatedPolicies(),
+		EmergencyStopped: s.m.pg.EmergencyStopped,
 	})
 }
 
