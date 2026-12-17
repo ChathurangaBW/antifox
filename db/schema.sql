@@ -798,6 +798,22 @@ CREATE TABLE IF NOT EXISTS security_release_gates (
 );
 CREATE INDEX IF NOT EXISTS idx_security_release_gates_subject
     ON security_release_gates(subject_kind, subject_id, id DESC);
+
+-- Parsed rule metadata is quarantined for review only. No rule is loaded,
+-- compiled or evaluated by AntiFox.
+CREATE TABLE IF NOT EXISTS security_rule_quarantine (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    engine TEXT NOT NULL CHECK (engine IN ('sigma','yara','suricata')),
+    digest TEXT NOT NULL,
+    rule_count INTEGER NOT NULL CHECK (rule_count > 0),
+    payload JSONB NOT NULL,
+    submitted_by TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, digest)
+);
+CREATE INDEX IF NOT EXISTS idx_security_rule_quarantine_created
+    ON security_rule_quarantine(created_at DESC);
 CREATE OR REPLACE FUNCTION keep_security_change_content_immutable() RETURNS trigger AS $$
 BEGIN
     IF OLD.subject_kind IS DISTINCT FROM NEW.subject_kind OR

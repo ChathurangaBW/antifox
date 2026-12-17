@@ -41,6 +41,16 @@ try {
   check(text.includes("csv"), `missing csv format in: ${text}`);
   check(text.includes("node-a"), `missing parsed host in: ${text}`);
   check(text.includes("browser fixture"), `missing parsed message in: ${text}`);
+
+  await page.fill('[data-testid="rule-input"]', 'alert tcp any any -> any 80 (msg:"Browser rule"; sid:3000001;)');
+  await page.click('[data-testid="parse-rule"]');
+  const ruleRecords = page.locator('[data-testid="rule-records"]');
+  await ruleRecords.waitFor({ timeout: 15000 });
+  const ruleText = await ruleRecords.innerText();
+  check(ruleText.includes("suricata"), `missing rule engine in: ${ruleText}`);
+  check(ruleText.includes("Browser rule"), `missing rule name in: ${ruleText}`);
+  await page.click('[data-testid="quarantine-rule"]');
+  await page.locator('[data-testid="rule-quarantine-list"]').getByText(/Browser rule/).waitFor({ timeout: 15000 });
 } finally {
   await browser.close();
 }

@@ -599,6 +599,31 @@ export interface ConnectorResult {
   records: ConnectorRecord[];
 }
 
+export interface ParsedRule {
+  engine: "sigma" | "yara" | "suricata";
+  name: string;
+  id?: string;
+  severity?: string;
+  action?: string;
+  tags?: string[];
+  fields?: Record<string, string>;
+}
+
+export interface RuleParseResult {
+  engine: "sigma" | "yara" | "suricata";
+  rules: ParsedRule[];
+}
+
+export interface RuleQuarantineRecord {
+  id: number;
+  engine: "sigma" | "yara" | "suricata";
+  digest: string;
+  rule_count: number;
+  rules: ParsedRule[];
+  submitted_by: string;
+  created_at: string;
+}
+
 export interface SecurityReviewHandoff {  id: number;
   revision_id: number;
   subject_kind: "proposal" | "validation_plan";

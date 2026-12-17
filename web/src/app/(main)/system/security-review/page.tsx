@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { AuditLog, ConnectorResult, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AuditLog, ConnectorResult, RuleParseResult, RuleQuarantineRecord, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -47,6 +47,10 @@ export default function SecurityReviewPage() {
   const [stopReason, setStopReason] = React.useState("");
   const [evidenceText, setEvidenceText] = React.useState("");
   const [parsedEvidence, setParsedEvidence] = React.useState<ConnectorResult | null>(null);
+  const [ruleText, setRuleText] = React.useState("");
+  const [parsedText, setParsedText] = React.useState("");
+  const [parsedRules, setParsedRules] = React.useState<RuleParseResult | null>(null);
+  const [ruleQuarantine, setRuleQuarantine] = React.useState<RuleQuarantineRecord[]>([]);
 
   React.useEffect(() => {
     if (!canRead) return;
@@ -76,6 +80,14 @@ export default function SecurityReviewPage() {
       .catch((err: Error) => { if (alive) toast.error(err.message); });
     return () => { alive = false; };
   }, [canRead, kind]);
+
+  React.useEffect(() => {
+    if (!canRead) return;
+    let alive = true;
+    void api.securityRuleQuarantine().then((rows) => { if (alive) setRuleQuarantine(rows); })
+      .catch(() => { if (alive) setRuleQuarantine([]); });
+    return () => { alive = false; };
+  }, [canRead]);
 
   function loadRevision(change: SecurityChangeRevision) {
     setKind(change.subject_kind);
@@ -185,6 +197,33 @@ export default function SecurityReviewPage() {
     setBusy(true);
     try {
       setParsedEvidence(await api.securityParseEvidence(evidenceText));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function parseRules() {
+    if (busy || !canWrite || !ruleText.trim()) return;
+    setBusy(true);
+    try {
+      setParsedRules(await api.securityParseRules(ruleText));
+      setParsedText(ruleText);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function quarantineRules() {
+    if (busy || !canWrite || !parsedRules || parsedText !== ruleText) return;
+    setBusy(true);
+    try {
+      await api.securityQuarantineRules(ruleText);
+      setRuleQuarantine(await api.securityRuleQuarantine());
+      toast.success(t("securityReview.ruleQuarantined"));
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -338,6 +377,46 @@ export default function SecurityReviewPage() {
             <Button type="button" onClick={() => void create()} disabled={busy || !title.trim()}>
               {t("common.save")}
             </Button>
+          </CardContent>
+        </Card>
+      )}
+      {canWrite && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.ruleIntake")}</CardTitle>
+            <CardDescription>{t("securityReview.ruleHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <textarea className="min-h-24 rounded-md border bg-background p-2 font-mono text-xs" data-testid="rule-input"
+              value={ruleText} onChange={(e) => setRuleText(e.target.value)} disabled={busy} />
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" data-testid="parse-rule" disabled={busy || !ruleText.trim()} onClick={() => void parseRules()}>
+                {t("securityReview.parseRule")}
+              </Button>
+              <Button type="button" data-testid="quarantine-rule"
+                disabled={busy || !parsedRules || parsedText !== ruleText} onClick={() => void quarantineRules()}>
+                {t("securityReview.quarantineRule")}
+              </Button>
+            </div>
+            {parsedRules && (
+              <div className="flex flex-col gap-1 text-xs" data-testid="rule-records">
+                <p className="text-muted-foreground">
+                  {t("securityReview.ruleSummary", { engine: parsedRules.engine, count: parsedRules.rules.length })}
+                </p>
+                {parsedRules.rules.slice(0, 10).map((rule) => (
+                  <p key={`${rule.engine}-${rule.id}-${rule.name}`} className="text-muted-foreground">
+                    {rule.name}{rule.id ? ` · ${rule.id}` : ""}{rule.severity ? ` · ${rule.severity}` : ""}
+                  </p>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-col gap-1 text-xs" data-testid="rule-quarantine-list">
+              {ruleQuarantine.map((row) => (
+                <p key={row.id} className="text-muted-foreground break-all">
+                  {row.engine} · {row.rules[0]?.name ?? t("securityReview.unnamedRule")} · {row.rule_count} · {row.digest.slice(0, 16)}…
+                </p>
+              ))}
+            </div>
           </CardContent>
         </Card>
       )}
