@@ -165,7 +165,9 @@ export function FeedSources() {
         ))}
         {decisions.map((row) => (
           <div key={row.id} className="flex flex-col gap-2 border-t pt-3">
-            <p className="text-sm">{row.subject} · {row.kind} · {row.verdict}</p>
+            <p className="text-sm">{row.subject} · {row.kind} · {row.verdict}
+              {row.kind === "import" && row.indicator_count > 0 && " · " + t("settings.feedSources.indicators", { count: row.indicator_count })}
+            </p>
             {canWrite && (row.kind === "import" || row.kind === "verdict") &&
               !decisions.some((other) => other.subject === row.subject && other.id > row.id) && (
               <div className="flex gap-2">

@@ -7,9 +7,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"antifox/db"
+	"antifox/security/intel"
 )
 
 func (s *Server) securityListIntelDecisions(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +88,8 @@ func (s *Server) appendIntelDecision(w http.ResponseWriter, r *http.Request, rol
 }
 
 // securityPullSource fetches a registered feed once using the sealed token.
-// The body is hashed and quarantined; no detection or scheduler is started.
+// The body is hashed, parsed into quarantined indicators and recorded for
+// review; no detection or scheduler is started.
 func (s *Server) securityPullSource(w http.ResponseWriter, r *http.Request) {
 	actor := CurrentAccess(r)
 	if actor == nil {
@@ -119,12 +122,21 @@ func (s *Server) securityPullSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "source credential unavailable")
 		return
 	}
-	subject, err := pullFeedHash(r.Context(), uri, token)
+	subject, body, err := pullFeed(r.Context(), uri, token)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "feed intake failed")
 		return
 	}
-	dec, err := s.m.pg.ImportSecurityIntel(id, subject, actor.User.ID, actor.User.Username)
+	parsed, err := intel.Parse(body)
+	if err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, "feed could not be parsed")
+		return
+	}
+	indicators := make([]db.IntelIndicator, 0, len(parsed))
+	for _, ind := range parsed {
+		indicators = append(indicators, db.IntelIndicator{Kind: ind.Kind, Value: ind.Value})
+	}
+	dec, err := s.m.pg.ImportSecurityIntelIndicators(id, subject, actor.User.ID, actor.User.Username, indicators)
 	if err != nil {
 		writeErr(w, http.StatusConflict, "intelligence import rejected")
 		return
@@ -132,12 +144,14 @@ func (s *Server) securityPullSource(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, dec)
 }
 
-func pullFeedHash(ctx context.Context, uri, token string) (string, error) {
+// pullFeed fetches a bounded feed body and returns its quarantine subject
+// (SHA-256) plus the body for parsing. Redirects are never followed.
+func pullFeed(ctx context.Context, uri, token string) (string, []byte, error) {
 	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, uri, nil)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -150,19 +164,20 @@ func pullFeedHash(ctx context.Context, uri, token string) (string, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", errors.New("feed status")
+		return "", nil, errors.New("feed status")
 	}
 	sum := sha256.New()
-	n, err := io.Copy(sum, io.LimitReader(resp.Body, (1<<20)+1))
+	var body strings.Builder
+	n, err := io.Copy(io.MultiWriter(sum, &body), io.LimitReader(resp.Body, (1<<20)+1))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if n > 1<<20 {
-		return "", errors.New("feed exceeds size limit")
+		return "", nil, errors.New("feed exceeds size limit")
 	}
-	return "intake:" + hex.EncodeToString(sum.Sum(nil)), nil
+	return "intake:" + hex.EncodeToString(sum.Sum(nil)), []byte(body.String()), nil
 }

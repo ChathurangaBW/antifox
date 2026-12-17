@@ -479,6 +479,7 @@ export interface SecurityIntelDecision {
   prior_id?: number;
   actor_id: string;
   created_at: string;
+  indicator_count: number;
 }
 
 export interface SecuritySource {

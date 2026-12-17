@@ -22,7 +22,7 @@ func TestSecurityIntelImportVerdictRollbackAndPull(t *testing.T) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		_, _ = w.Write([]byte("synthetic-indicator-fixture"))
+		_, _ = w.Write([]byte("198.51.100.77\nevil[.]synthetic.example\n275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f\n"))
 	}))
 	t.Cleanup(feed.Close)
 	dataDir := t.TempDir()
@@ -32,6 +32,8 @@ func TestSecurityIntelImportVerdictRollbackAndPull(t *testing.T) {
 	}
 	var admin, viewer *db.RBACUser
 	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM security_intel_indicators WHERE source_id IN
+			(SELECT id FROM sec_sources WHERE name IN ('synthetic-intel-decision-fixture','synthetic-intel-pull-fixture'))`)
 		_, _ = m.pg.Exec(`DELETE FROM security_intel_decisions WHERE actor_id IN
 			(SELECT id FROM rbac_users WHERE username LIKE 'intel-decision-%')`)
 		if admin != nil {
@@ -114,9 +116,23 @@ func TestSecurityIntelImportVerdictRollbackAndPull(t *testing.T) {
 	}
 	pulled := send(http.MethodPost, fmt.Sprintf("/api/v1/security/intel/sources/%d/pull", source.ID), adminToken, "")
 	if pulled.Code != http.StatusCreated || !strings.Contains(pulled.Body.String(), `"subject":"intake:`) ||
+		!strings.Contains(pulled.Body.String(), `"indicator_count":3`) ||
 		strings.Contains(pulled.Body.String(), "synthetic-intake-token") ||
-		strings.Contains(pulled.Body.String(), "synthetic-indicator-fixture") {
+		strings.Contains(pulled.Body.String(), "198.51.100.77") {
 		t.Fatalf("pull leaked body or token: %d %s", pulled.Code, pulled.Body.String())
+	}
+	var stored int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM security_intel_indicators WHERE source_id=$1`, source.ID).Scan(&stored); err != nil || stored != 3 {
+		t.Fatalf("quarantined indicators: %d %v", stored, err)
+	}
+	// A second pull of the same body creates a review decision but stores no
+	// duplicate indicators.
+	repulled := send(http.MethodPost, fmt.Sprintf("/api/v1/security/intel/sources/%d/pull", source.ID), adminToken, "")
+	if repulled.Code != http.StatusCreated || !strings.Contains(repulled.Body.String(), `"indicator_count":0`) {
+		t.Fatalf("second pull: %d %s", repulled.Code, repulled.Body.String())
+	}
+	if err := m.pg.QueryRow(`SELECT count(*) FROM security_intel_indicators WHERE source_id=$1`, source.ID).Scan(&stored); err != nil || stored != 3 {
+		t.Fatalf("duplicate indicators stored: %d %v", stored, err)
 	}
 	listed := send(http.MethodGet, "/api/v1/security/intel/decisions", viewerToken, "")
 	if listed.Code != http.StatusOK || !strings.Contains(listed.Body.String(), `"quarantine"`) {
@@ -156,7 +172,7 @@ func TestFeedHashRejectsRedirectAndOversizedResponse(t *testing.T) {
 		http.Redirect(w, r, destination.URL, http.StatusFound)
 	}))
 	defer redirect.Close()
-	if _, err := pullFeedHash(context.Background(), redirect.URL, "synthetic-token"); err == nil {
+	if _, _, err := pullFeed(context.Background(), redirect.URL, "synthetic-token"); err == nil {
 		t.Fatal("redirect was accepted")
 	}
 	if followed.Load() {
@@ -166,7 +182,7 @@ func TestFeedHashRejectsRedirectAndOversizedResponse(t *testing.T) {
 		_, _ = w.Write([]byte(strings.Repeat("x", (1<<20)+1)))
 	}))
 	defer oversized.Close()
-	if _, err := pullFeedHash(context.Background(), oversized.URL, ""); err == nil {
+	if _, _, err := pullFeed(context.Background(), oversized.URL, ""); err == nil {
 		t.Fatal("oversized body silently truncated into an accepted hash")
 	}
 }

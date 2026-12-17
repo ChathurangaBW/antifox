@@ -15,12 +15,12 @@ and documentation are reviewed rather than blindly imported.
 |---|---|---|---|
 | 1 | Governed threat-intelligence hub | `db/schema.sql`, new intelligence store and server API | Not started |
 | 2 | Scheduled feed pulls and cursors | New bounded fetcher and per-source scheduler | Not started |
-| 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | Not started |
+| 3 | MISP intake and TAXII discovery | New intake/discovery endpoints | **In progress:** a manual HTTP pull parses MISP `Attribute` arrays (IP, domain, URL, hashes, email) into quarantined indicators. TAXII discovery, cursors and MISP sync are not implemented. |
 | 4 | Indicator tags affect verdicts | Intelligence store and `guard/` | Not started |
 | 5 | Encrypted feed/search credentials | `security/secretbox/`, `server/manager.go`, external per-instance key | **In progress:** Brave/Tavily settings are sealed at rest; legacy plaintext reads and is sealed on the next write. The optional disabled-only feed registry stores HTTP/TAXII/MISP tokens with the same key; source-list responses expose only `auth_token_set` and `auth_token_unreadable`. A disposable-PostgreSQL Playwright E2E proves wrong-key warnings, recovery and failed-agent-preflight retry through the actual settings UI. No active feed puller, schedule, complete reference source model or live rollout qualification exists. |
 | 6 | Sigma/YARA/Suricata intake | New parser-only quarantine path | Not started |
-| 7 | STIX 2.1 intake | New object-level quarantine path | Not started |
-| 8 | IOC normalization | New intelligence store | Not started |
+| 7 | STIX 2.1 intake | New object-level quarantine path | **In progress:** STIX indicator patterns (IPv4/IPv6, domain, URL, email, file hashes) and indicator object values are parsed from a bounded bundle into quarantine. Relationships, malware objects and campaign import are not implemented. |
+| 8 | IOC normalization | New intelligence store | **In progress:** values are defanged, normalized, deduplicated per source and stored as review-only indicators. No detection or runtime matching exists. |
 | 9 | Runtime risk guard | `guard/guard.go`, `intercept/` | Not started |
 | 10 | Target-artifact execution approval | `guard/`, `engine/tool/`, `server/customtool.go` | Not started |
 | 11 | Optional task namespace sandbox | `engine/tool/process_isolation.go`, workspace tools | Not started |
@@ -48,17 +48,22 @@ and documentation are reviewed rather than blindly imported.
 
 ### Intake and audit increment
 
-- Manual source pull uses the sealed token to fetch a bounded response and records
-  its full SHA-256 in quarantine. Redirects and responses over 1 MiB are rejected.
-  The body is not stored or parsed. This is **not** STIX/TAXII/MISP intake parity,
-  a feed scheduler, or a detection-policy promotion/rollback implementation.
+- Manual source pull uses the sealed token to fetch a bounded response, records
+  its full SHA-256 in quarantine and parses the body into normalized indicators.
+  Redirects and responses over 1 MiB are rejected; parsing stops above 10,000
+  indicators. The raw body is not stored. Indicator rows are review data only:
+  this is **not** TAXII discovery, a feed scheduler, or detection-policy
+  activation, and duplicates per source are ignored on later pulls.
 - `TestSecurityIntelImportVerdictRollbackAndPull` exercises the real authenticated
-  handler, local credentialed HTTP fixture, stale verdict refusal, audit export,
-  and transaction rollback when the audit insert fails.
-- `TestFeedHashRejectsRedirectAndOversizedResponse` verifies those fetch limits.
-  UI controls are typechecked; no browser E2E for these new controls is claimed.
+  handler, a local credentialed HTTP fixture, parsed STIX/MISP/plain indicators,
+  idempotent re-pull, stale verdict refusal, audit export, and transaction
+  rollback when the audit insert fails.
+- `security/intel` unit tests cover plain IOC lists, STIX bundles, MISP events,
+  defanging, deduplication and the indicator bound.
+- `TestFeedHashRejectsRedirectAndOversizedResponse` verifies the fetch limits.
+  UI controls are typechecked; no browser E2E for these controls is claimed.
 - Full signed-release, all-platform isolation, measured validation execution,
-  and baseline `dc8acd3` runtime parity gates remain open.
+  and complete baseline `dc8acd3` runtime parity gates remain open.
 
 - Retain AntiFox's existing RBAC accounts, independent six databases,
   per-node non-superuser credentials, activity redaction, release-signing

@@ -241,6 +241,22 @@ CREATE TABLE IF NOT EXISTS security_intel_decisions (
 CREATE INDEX IF NOT EXISTS idx_security_intel_decisions_subject
     ON security_intel_decisions(subject, id DESC);
 
+-- Parsed indicators are quarantined review data. They are not detections,
+-- are never matched at runtime, and do not enable a scheduler or tool.
+CREATE TABLE IF NOT EXISTS security_intel_indicators (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    source_id BIGINT NOT NULL REFERENCES sec_sources(id),
+    import_id BIGINT NOT NULL REFERENCES security_intel_decisions(id),
+    kind TEXT NOT NULL CHECK (kind IN ('ipv4','ipv6','domain','url','email','md5','sha1','sha256')),
+    value TEXT NOT NULL CHECK (char_length(value) BETWEEN 1 AND 2048),
+    fingerprint TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (source_id, kind, fingerprint)
+);
+CREATE INDEX IF NOT EXISTS idx_security_intel_indicators_import
+    ON security_intel_indicators(import_id);
+
 CREATE TABLE IF NOT EXISTS llm_profiles (
     id               BIGSERIAL PRIMARY KEY,
     name             TEXT NOT NULL UNIQUE,

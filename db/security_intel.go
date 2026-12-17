@@ -1,7 +1,9 @@
 package db
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -9,14 +11,29 @@ import (
 )
 
 type SecurityIntelDecision struct {
-	ID        int64     `json:"id"`
-	SourceID  *int64    `json:"source_id,omitempty"`
-	Kind      string    `json:"kind"`
-	Subject   string    `json:"subject"`
-	Verdict   string    `json:"verdict"`
-	PriorID   *int64    `json:"prior_id,omitempty"`
-	ActorID   string    `json:"actor_id"`
-	CreatedAt time.Time `json:"created_at"`
+	ID             int64     `json:"id"`
+	SourceID       *int64    `json:"source_id,omitempty"`
+	Kind           string    `json:"kind"`
+	Subject        string    `json:"subject"`
+	Verdict        string    `json:"verdict"`
+	PriorID        *int64    `json:"prior_id,omitempty"`
+	ActorID        string    `json:"actor_id"`
+	CreatedAt      time.Time `json:"created_at"`
+	IndicatorCount int       `json:"indicator_count"`
+}
+
+// IntelIndicator is one parsed, quarantined indicator value. It is review
+// data only: it is never matched at runtime.
+type IntelIndicator struct {
+	Kind  string
+	Value string
+}
+
+const maxIntelIndicators = 10000
+
+var intelIndicatorKinds = map[string]bool{
+	"ipv4": true, "ipv6": true, "domain": true, "url": true,
+	"email": true, "md5": true, "sha1": true, "sha256": true,
 }
 
 var ErrSecurityIntelState = errors.New("intelligence decision is invalid or not current")
@@ -30,10 +47,23 @@ func scanIntelDecision(row interface{ Scan(...any) error }) (*SecurityIntelDecis
 }
 
 func (d *DB) ImportSecurityIntel(sourceID int64, subject, actorID, actorName string) (*SecurityIntelDecision, error) {
+	return d.ImportSecurityIntelIndicators(sourceID, subject, actorID, actorName, nil)
+}
+
+// ImportSecurityIntelIndicators records a quarantined import decision and its
+// parsed indicators in one transaction. Duplicate indicators for a source are
+// ignored; IndicatorCount reports how many new rows were stored.
+func (d *DB) ImportSecurityIntelIndicators(sourceID int64, subject, actorID, actorName string, indicators []IntelIndicator) (*SecurityIntelDecision, error) {
 	subject = strings.TrimSpace(subject)
 	if sourceID <= 0 || actorID == "" || actorName == "" ||
-		subject == "" || utf8.RuneCountInString(subject) > 256 {
+		subject == "" || utf8.RuneCountInString(subject) > 256 ||
+		len(indicators) > maxIntelIndicators {
 		return nil, ErrSecurityIntelState
+	}
+	for _, ind := range indicators {
+		if !intelIndicatorKinds[ind.Kind] || ind.Value == "" || utf8.RuneCountInString(ind.Value) > 2048 {
+			return nil, ErrSecurityIntelState
+		}
 	}
 	tx, err := d.Begin()
 	if err != nil {
@@ -57,10 +87,48 @@ func (d *DB) ImportSecurityIntel(sourceID int64, subject, actorID, actorName str
 	if err != nil {
 		return nil, err
 	}
-	if err := auditIntelDecision(tx, actorName, "intel_imported", dec); err != nil {
+	inserted, err := insertIntelIndicators(tx, sourceID, dec.ID, indicators)
+	if err != nil {
+		return nil, err
+	}
+	dec.IndicatorCount = inserted
+	if err := auditIntelDecision(tx, actorName, "intel_imported", dec, inserted); err != nil {
 		return nil, err
 	}
 	return dec, tx.Commit()
+}
+
+// insertIntelIndicators stores normalized values in quarantine. The unique
+// source/kind/fingerprint key makes repeated pulls idempotent.
+func insertIntelIndicators(tx *sql.Tx, sourceID, importID int64, indicators []IntelIndicator) (int, error) {
+	if len(indicators) == 0 {
+		return 0, nil
+	}
+	kinds := make([]string, 0, len(indicators))
+	values := make([]string, 0, len(indicators))
+	fingerprints := make([]string, 0, len(indicators))
+	seen := make(map[string]struct{}, len(indicators))
+	for _, ind := range indicators {
+		sum := sha256.Sum256([]byte(ind.Kind + "\x00" + ind.Value))
+		fp := hex.EncodeToString(sum[:])
+		if _, dup := seen[fp]; dup {
+			continue
+		}
+		seen[fp] = struct{}{}
+		kinds = append(kinds, ind.Kind)
+		values = append(values, ind.Value)
+		fingerprints = append(fingerprints, fp)
+	}
+	res, err := tx.Exec(`INSERT INTO security_intel_indicators(source_id,import_id,kind,value,fingerprint)
+		SELECT $1,$2,i.kind,i.value,i.fingerprint
+		FROM unnest($3::text[],$4::text[],$5::text[]) AS i(kind,value,fingerprint)
+		ON CONFLICT (source_id,kind,fingerprint) DO NOTHING`,
+		sourceID, importID, kinds, values, fingerprints)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
 }
 
 func (d *DB) RecordSecurityIntelVerdict(priorID int64, verdict, actorID, actorName string) (*SecurityIntelDecision, error) {
@@ -118,34 +186,37 @@ func (d *DB) appendIntelDecision(priorID int64, kind, verdict, actorID, actorNam
 	if err != nil {
 		return nil, err
 	}
-	if err := auditIntelDecision(tx, actorName, action, dec); err != nil {
+	if err := auditIntelDecision(tx, actorName, action, dec, 0); err != nil {
 		return nil, err
 	}
 	return dec, tx.Commit()
 }
 
-func auditIntelDecision(tx *sql.Tx, actorName, action string, dec *SecurityIntelDecision) error {
+func auditIntelDecision(tx *sql.Tx, actorName, action string, dec *SecurityIntelDecision, indicatorCount int) error {
 	_, err := tx.Exec(`INSERT INTO audit_logs(actor,category,action,result,message,detail)
 		VALUES ($1,'security',$2,'success','intelligence decision recorded',
 		jsonb_build_object('decision_id',$3::bigint,'kind',$4::text,'verdict',$5::text,
-			'subject',$6::text,'actor_id',$7::text))`,
-		actorName, action, dec.ID, dec.Kind, dec.Verdict, dec.Subject, dec.ActorID)
+			'subject',$6::text,'actor_id',$7::text,'indicator_count',$8::int))`,
+		actorName, action, dec.ID, dec.Kind, dec.Verdict, dec.Subject, dec.ActorID, indicatorCount)
 	return err
 }
 
 func (d *DB) ListSecurityIntelDecisions() ([]*SecurityIntelDecision, error) {
-	rows, err := d.Query(`SELECT ` + intelDecisionCols + ` FROM security_intel_decisions ORDER BY id DESC LIMIT 200`)
+	rows, err := d.Query(`SELECT ` + intelDecisionCols + `,
+		(SELECT count(*) FROM security_intel_indicators si WHERE si.import_id = security_intel_decisions.id)
+		FROM security_intel_decisions ORDER BY id DESC LIMIT 200`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []*SecurityIntelDecision{}
 	for rows.Next() {
-		dec, err := scanIntelDecision(rows)
-		if err != nil {
+		var dec SecurityIntelDecision
+		if err := rows.Scan(&dec.ID, &dec.SourceID, &dec.Kind, &dec.Subject, &dec.Verdict,
+			&dec.PriorID, &dec.ActorID, &dec.CreatedAt, &dec.IndicatorCount); err != nil {
 			return nil, err
 		}
-		out = append(out, dec)
+		out = append(out, &dec)
 	}
 	return out, rows.Err()
 }
