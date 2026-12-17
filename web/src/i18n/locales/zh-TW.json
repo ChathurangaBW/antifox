@@ -1300,6 +1300,16 @@
       "saved": "已記錄已簽章套件以供審查",
       "summary": "{{count}} 條政策 · 簽署者 {{signer}}… · 到期 {{expires}}"
     },
+    "timeline": {
+      "title": "安全時間軸",
+      "hint": "封存會將新的安全稽核列雜湊成僅可追加的鏈。不會變更或重播任何政策。",
+      "seal": "封存新的稽核列",
+      "sealed": "已封存時間軸區段",
+      "verified": "已對照記錄的稽核列驗證鏈結。",
+      "broken": "鏈結驗證失敗：稽核列或區段已變更。",
+      "empty": "尚無已封存區段。",
+      "segment": "{{count}} 列稽核 · 由 {{by}} 封存 · {{at}}"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

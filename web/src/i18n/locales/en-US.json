@@ -1300,6 +1300,16 @@
       "saved": "Signed bundle recorded for review",
       "summary": "{{count}} policies · signer {{signer}}… · expires {{expires}}"
     },
+    "timeline": {
+      "title": "Security timeline",
+      "hint": "Sealing hashes the new security audit rows into an append-only chain. No policy is changed or replayed.",
+      "seal": "Seal new audit rows",
+      "sealed": "Timeline segment sealed",
+      "verified": "Chain verified against the recorded audit rows.",
+      "broken": "Chain verification failed: an audit row or segment changed.",
+      "empty": "No sealed segments yet.",
+      "segment": "{{count}} audit rows · sealed by {{by}} · {{at}}"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

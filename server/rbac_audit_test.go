@@ -15,13 +15,14 @@ import (
 )
 
 type rbacAuditFixture struct {
-	m      *Manager
-	admin  *db.RBACUser
-	viewer *db.RBACUser
-	adminT string
-	viewT  string
-	suffix string
-	send   func(method, path, token, body string) *httptest.ResponseRecorder
+	m       *Manager
+	admin   *db.RBACUser
+	viewer  *db.RBACUser
+	adminT  string
+	viewT   string
+	suffix  string
+	handler http.Handler
+	send    func(method, path, token, body string) *httptest.ResponseRecorder
 }
 
 func newRBACAuditFixture(t *testing.T) *rbacAuditFixture {
@@ -62,6 +63,7 @@ func newRBACAuditFixture(t *testing.T) *rbacAuditFixture {
 	handler := s.Handler()
 	return &rbacAuditFixture{
 		m: m, admin: admin, viewer: viewer, adminT: adminToken, viewT: viewerToken, suffix: suffix,
+		handler: handler,
 		send: func(method, path, token, body string) *httptest.ResponseRecorder {
 			t.Helper()
 			req := httptest.NewRequest(method, path, strings.NewReader(body))

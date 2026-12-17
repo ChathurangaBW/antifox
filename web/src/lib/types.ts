@@ -500,6 +500,17 @@ export interface TaxiiCollection {
   can_write: boolean;
 }
 
+export interface SecurityTimelineSegment {
+  id: number;
+  prev_hash: string;
+  hash: string;
+  digest: string;
+  audit_count: number;
+  head_audit_id: number;
+  sealed_by: string;
+  created_at: string;
+}
+
 export interface SecurityPolicyBundle {
   id: number;
   digest: string;

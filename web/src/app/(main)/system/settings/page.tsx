@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { UpdateCard } from "@/app/(main)/system/settings/_components/update-card";
 import { FeedSources } from "@/app/(main)/system/settings/_components/feed-sources";
 import { PolicyBundles } from "@/app/(main)/system/settings/_components/policy-bundles";
+import { SecurityTimeline } from "@/app/(main)/system/settings/_components/security-timeline";
 import { api } from "@/lib/api";
 import type { Settings } from "@/lib/types";
 
@@ -239,6 +240,7 @@ export default function SystemSettingsPage() {
       <UpdateCard />
       <FeedSources />
       <PolicyBundles />
+      <SecurityTimeline />
 
       <Card className="max-w-2xl lg:max-w-none">
         <CardHeader>

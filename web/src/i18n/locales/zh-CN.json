@@ -1300,6 +1300,16 @@
       "saved": "已记录已签名包以供审查",
       "summary": "{{count}} 条政策 · 签署者 {{signer}}… · 到期 {{expires}}"
     },
+    "timeline": {
+      "title": "安全时间线",
+      "hint": "封存会把新的安全审计行哈希为仅可追加的链。不会更改或重放任何政策。",
+      "seal": "封存新的审计行",
+      "sealed": "已封存时间线区段",
+      "verified": "已对照记录的审计行验证链。",
+      "broken": "链验证失败：审计行或区段已更改。",
+      "empty": "尚无已封存区段。",
+      "segment": "{{count}} 行审计 · 由 {{by}} 封存 · {{at}}"
+    },
     "title": "System Settings",
     "subtitle": "Global runtime switches",
     "saveFailed": "Save failed: {{msg}}",

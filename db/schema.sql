@@ -280,6 +280,19 @@ CREATE TABLE IF NOT EXISTS security_policy_bundles (
 CREATE INDEX IF NOT EXISTS idx_security_policy_bundles_created
     ON security_policy_bundles(created_at DESC);
 
+-- Append-only hash chain over security audit rows. A segment stores only
+-- digests, counts and the head audit id: no credential or detail is copied.
+CREATE TABLE IF NOT EXISTS security_timeline_segments (
+    id BIGSERIAL PRIMARY KEY,
+    prev_hash TEXT NOT NULL,
+    hash TEXT NOT NULL UNIQUE,
+    digest TEXT NOT NULL,
+    audit_count INTEGER NOT NULL CHECK (audit_count > 0),
+    head_audit_id BIGINT NOT NULL,
+    sealed_by TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS llm_profiles (
     id               BIGSERIAL PRIMARY KEY,
     name             TEXT NOT NULL UNIQUE,
