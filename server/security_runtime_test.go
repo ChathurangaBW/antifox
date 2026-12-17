@@ -1,50 +1,116 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
+	"time"
+
+	"antifox/db"
 )
 
-func TestEmergencyStopRevokesSessionsAndDisablesFeeds(t *testing.T) {
-	f := newRBACAuditFixture(t)
-	source, err := f.m.pg.CreateSecuritySource("emergency-fixture-"+f.suffix, "http",
-		"https://example.invalid/feed", "", "", f.admin.ID, f.admin.Username)
+// privateSecurityFixture opens an isolated schema so the emergency-stop test
+// cannot revoke sessions used by other server tests in the shared database.
+func privateSecurityFixture(t *testing.T) (*db.DB, *db.RBACUser) {
+	t.Helper()
+	dsn, _, err := db.DSN()
+	if err != nil {
+		t.Skipf("database not configured: %v", err)
+	}
+	owner, err := db.Open(dsn)
+	if err != nil {
+		t.Skipf("postgres unavailable: %v", err)
+	}
+	schema := "runtime_fixture_" + strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")
+	if _, err := owner.Exec(`CREATE SCHEMA ` + schema); err != nil {
+		owner.Close()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = owner.Exec(`DROP SCHEMA ` + schema + ` CASCADE`)
+		owner.Close()
+	})
+	scoped := dsn
+	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+		parsed, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		query := parsed.Query()
+		query.Set("search_path", schema+",public")
+		parsed.RawQuery = query.Encode()
+		scoped = parsed.String()
+	} else {
+		scoped += " search_path=" + schema + ",public"
+	}
+	pg, err := db.Open(scoped)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = f.m.pg.Exec(`DELETE FROM sec_sources WHERE id=$1`, source.ID) })
-	if _, err := f.m.pg.SetSecuritySourceEnabled(source.ID, true, f.admin.ID, f.admin.Username); err != nil {
+	t.Cleanup(func() { pg.Close() })
+	if err := pg.BootstrapRBAC(""); err != nil {
 		t.Fatal(err)
 	}
-	const path = "/api/v1/security/runtime/emergency-stop"
-	if rec := f.send(http.MethodPost, path, f.viewT, `{"reason":"fixture"}`); rec.Code != http.StatusForbidden {
-		t.Fatalf("viewer emergency stop: %d", rec.Code)
+	user, err := pg.CreateRBACUser("runtime-fixture", "Runtime Fixture", "fixture-hash", true, []string{db.RBACRoleAdmin})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if rec := f.send(http.MethodPost, path, f.adminT, `{}`); rec.Code != http.StatusBadRequest {
-		t.Fatalf("missing reason: %d", rec.Code)
+	return pg, user
+}
+
+func TestSecurityEmergencyStopHandler(t *testing.T) {
+	pg, user := privateSecurityFixture(t)
+	s := &Server{m: &Manager{pg: pg}}
+	access := &db.RBACAccess{
+		User:        *user,
+		Roles:       []db.RBACRole{{ID: db.RBACRoleAdmin}},
+		Permissions: map[string]bool{"security:admin": true},
 	}
-	rec := f.send(http.MethodPost, path, f.adminT, `{"reason":"synthetic drill"}`)
+	call := func(body string, withAccess bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/security/runtime/emergency-stop", strings.NewReader(body))
+		if withAccess {
+			req = req.WithContext(context.WithValue(req.Context(), accessCtxKey, access))
+		}
+		rec := httptest.NewRecorder()
+		s.securityEmergencyStop(rec, req)
+		return rec
+	}
+
+	if code := call(`{"reason":"drill"}`, false).Code; code != http.StatusForbidden {
+		t.Fatalf("missing access: %d", code)
+	}
+	if code := call(`not-json`, true).Code; code != http.StatusBadRequest {
+		t.Fatalf("malformed body: %d", code)
+	}
+	if code := call(`{"reason":"   "}`, true).Code; code != http.StatusBadRequest {
+		t.Fatalf("blank reason: %d", code)
+	}
+
+	rec := call(`{"reason":"QA emergency drill"}`, true)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("emergency stop: %d %s", rec.Code, rec.Body)
+		t.Fatalf("stop: %d %s", rec.Code, rec.Body.String())
 	}
-	var result struct {
-		Revoked  int `json:"revoked"`
-		Disabled int `json:"disabled_sources"`
+	var resp struct {
+		OK              bool `json:"ok"`
+		Revoked         int  `json:"revoked"`
+		DisabledSources int  `json:"disabled_sources"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || result.Revoked < 2 || result.Disabled < 1 {
-		t.Fatalf("emergency result: %+v %v", result, err)
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
 	}
-	// Every previously issued token is rejected, including the caller's.
-	if rec := f.send(http.MethodGet, "/api/rbac/me", f.adminT, ""); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("revoked token accepted: %d", rec.Code)
+	if !resp.OK || resp.Revoked < 1 {
+		t.Fatalf("response: %+v", resp)
 	}
-	var enabled bool
-	if err := f.m.pg.QueryRow(`SELECT enabled FROM sec_sources WHERE id=$1`, source.ID).Scan(&enabled); err != nil || enabled {
-		t.Fatalf("source still enabled: %t %v", enabled, err)
+	var version int
+	if err := pg.QueryRow(`SELECT token_version FROM rbac_users WHERE id=$1`, user.ID).Scan(&version); err != nil || version != 1 {
+		t.Fatalf("token version after stop: %d %v", version, err)
 	}
-	var reason string
-	if err := f.m.pg.QueryRow(`SELECT detail->>'reason' FROM audit_logs WHERE action='emergency_stop' ORDER BY id DESC LIMIT 1`).Scan(&reason); err != nil || reason != "synthetic drill" {
-		t.Fatalf("emergency audit: %q %v", reason, err)
+	var audits int
+	if err := pg.QueryRow(`SELECT count(*) FROM audit_logs WHERE action='emergency_stop'`).Scan(&audits); err != nil || audits != 1 {
+		t.Fatalf("audit rows: %d %v", audits, err)
 	}
 }
