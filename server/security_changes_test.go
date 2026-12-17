@@ -266,6 +266,22 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 			t.Fatalf("handoff audit %s: %d %v", action, count, err)
 		}
 	}
+	auditor := makeToken("review-auditor-", db.RBACRoleAuditor)
+	if rec := send(http.MethodGet, "/api/v1/security/audit", viewer, ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"approval_vote"`) {
+		t.Fatalf("security audit list: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := send(http.MethodGet, "/api/v1/security/audit/export", viewer, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer exported security audit: %d", rec.Code)
+	}
+	exported := send(http.MethodGet, "/api/v1/security/audit/export", auditor, "")
+	if exported.Code != http.StatusOK ||
+		!strings.Contains(exported.Body.String(), `"approval_vote"`) ||
+		!strings.Contains(exported.Body.String(), `"validation_executed"`) ||
+		strings.Contains(exported.Body.String(), "auth_token") ||
+		strings.Contains(exported.Body.String(), "PGPASSWORD") {
+		t.Fatalf("security audit export: %d %s", exported.Code, exported.Body.String())
+	}
 	// A failed audit insert must roll back the handoff itself. Shadow only this
 	// connection's audit table; never modify the real audit schema.
 	auditFixture := create(proposals, proposalBody)

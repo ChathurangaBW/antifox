@@ -225,6 +225,10 @@ func (s *Server) interceptDecide(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	if s.m.pg != nil {
+		s.m.pg.RecordAudit(auditActor(r), "security", "intercept_decision", "success", clientIP(r),
+			"pending intercept decided", map[string]any{"pending_id": id, "decision": req.Decision})
+	}
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

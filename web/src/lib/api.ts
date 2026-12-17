@@ -147,6 +147,10 @@ export const api = {
     post<SecurityValidationRun>(`/v1/security/validation/plans/${id}/execute`),
   securityValidationRuns: () =>
     get<{ runs: SecurityValidationRun[] }>("/v1/security/validation/runs").then((r) => arr(r.runs)),
+  securityAudit: () =>
+    get<{ logs: AuditLog[]; total: number }>("/v1/security/audit").then((r) => ({ logs: arr(r.logs), total: r.total ?? 0 })),
+  securityAuditExport: () =>
+    get<{ logs: AuditLog[]; total: number }>("/v1/security/audit/export").then((r) => ({ logs: arr(r.logs), total: r.total ?? 0 })),
   securityCloseOfflineEvidence: (id: number, reason: string, cancel: boolean) =>
     post<SecurityReviewHandoff>(`/v1/security/validation/evidence/${id}/${cancel ? "cancel" : "close"}`, { reason }),
   // ---- auth ----

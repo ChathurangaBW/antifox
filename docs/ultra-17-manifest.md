@@ -30,7 +30,7 @@ bulk-merge.
 | 12 | Credential isolation | `security/policy/env.go`, `security/sandbox/` | PrepareProcess fail-closed; installer helpers cannot Start; no Windows taskkill child; smoke uses bwrap; hosts without bwrap cannot run isolated tools |
 | 16 | Emergency stop/session revocation | `guard/emergency_test.go`, `server/security_runtime.go` | No six-node stop/revocation |
 | 19 | Seven roles and two-person approval | `db/security_evolution.go`, `server/security_evolution.go` | 2-approver API plus recorded validation execution (no tools); signed release still unimplemented |
-| 20 | Auditable security decisions | `security/audit/`, `server/security_audit.go` | Votes, revision and handoff records audited; imports/verdicts/rollback missing |
+| 20 | Auditable security decisions | `security/audit/`, `server/security_audit.go` | Query/export UI plus intercept-decision audit; intel import/verdict/rollback still missing |
 | 21 | Hash-chained behaviour timeline | `security/audit/hash.go`, `security/audit/recorder.go` | No append-only event timeline |
 | 26 | Approved detection validation | `db/security_validation.go`, `server/security_validation.go` | In-window offline evidence handoff; no measured results or execution |
 | 28 | Security evolution workflow | `db/security_evolution.go`, `server/security_evolution.go` | Inert approved proposal can request release gates; no signing/activation |

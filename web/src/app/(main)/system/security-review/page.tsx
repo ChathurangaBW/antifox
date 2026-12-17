@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
-import type { SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AuditLog, SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -21,10 +21,12 @@ export default function SecurityReviewPage() {
   const canRead = ready && has("security:read");
   const canWrite = ready && has("security:write");
   const canApprove = ready && has("security:approve");
+  const canExport = ready && has("security:export");
   const [kind, setKind] = React.useState<Kind>("proposal");
   const [revisions, setRevisions] = React.useState<SecurityChangeRevision[]>([]);
   const [handoffs, setHandoffs] = React.useState<SecurityReviewHandoff[]>([]);
   const [runs, setRuns] = React.useState<SecurityValidationRun[]>([]);
+  const [auditLogs, setAuditLogs] = React.useState<AuditLog[]>([]);
   const [closeReasons, setCloseReasons] = React.useState<Record<number, string>>({});
   const [userID, setUserID] = React.useState("");
   const [previousID, setPreviousID] = React.useState<number | undefined>();
@@ -58,6 +60,8 @@ export default function SecurityReviewPage() {
     }
     void api.rbacMe().then((me) => { if (alive) setUserID(me.user.id); })
       .catch(() => { if (alive) setUserID(""); });
+    void api.securityAudit().then((r) => { if (alive) setAuditLogs(r.logs); })
+      .catch((err: Error) => { if (alive) toast.error(err.message); });
     return () => { alive = false; };
   }, [canRead, kind]);
 
@@ -129,6 +133,20 @@ export default function SecurityReviewPage() {
       else await api.securityOpenOfflineEvidence(change.id);
       setHandoffs(await api.securityReviewHandoffs(kind));
       toast.success(t("securityReview.handoffSaved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function exportAudit() {
+    if (busy || !canExport) return;
+    setBusy(true);
+    try {
+      const exported = await api.securityAuditExport();
+      setAuditLogs(exported.logs);
+      toast.success(t("securityReview.auditExported", { count: exported.total }));
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -261,6 +279,20 @@ export default function SecurityReviewPage() {
                 </Button>
               )}
           </CardContent>
+        </Card>
+      ))}
+      {canExport && (
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void exportAudit()}>
+          {t("securityReview.exportAudit")}
+        </Button>
+      )}
+      {auditLogs.map((log) => (
+        <Card key={`audit-${log.id}`}>
+          <CardHeader>
+            <CardTitle className="text-base">{t("securityReview.auditEntry")} #{log.id} · {log.action}</CardTitle>
+            <CardDescription>{log.actor} · {log.result} · {log.created_at}</CardDescription>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">{log.message}</CardContent>
         </Card>
       ))}
       {runs.map((run) => (

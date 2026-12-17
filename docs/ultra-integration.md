@@ -32,7 +32,7 @@ and documentation are reviewed rather than blindly imported.
 | 17 | Outbound allowlist | `traffic/`, `engine/tool/websearch.go`, worker egress | Not started |
 | 18 | Host-escape signals | Guard risk assessment | Not started |
 | 19 | Seven roles and two-person approval | Existing `db/rbac.go`, `server/rbac_enforce.go`, `db/security_approvals.go`, proposal/validation transitions | **In progress:** seven system roles and two-person votes are tested on real proposal/plan handlers. An approved in-window validation plan can record execution (`POST .../execute`) without starting tools; the review UI exposes that control. Signed releases and six-node behavior are not implemented. |
-| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** approval votes, revision creation and review handoffs write actor-attributed audit rows in their transaction; feed credential registration/rotation also audits atomically. Intelligence imports, promotions, verdicts and rollback are not implemented or audited yet. |
+| 20 | Auditable security decisions | `db/audit.go`, server audit and verified actor context | **In progress:** votes, revisions, handoffs, recorded validation execution and intercept pending decisions write actor-attributed rows. `GET /api/v1/security/audit` (read) and `/export` (`security:export`) return redacted security logs; the review UI lists them. Intelligence imports, promotions, verdicts and rollback are still unimplemented. |
 | 21 | Hash-chained behaviour timeline | New append-only redacted event store | Not started |
 | 22 | Untrusted-content taint | Guard post-tool and next pre-tool hooks | Not started |
 | 23 | Honeypot assessment | Asset evidence and guard | Not started |
