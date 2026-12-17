@@ -921,13 +921,11 @@ export interface Tool {
   key: string;
   system: boolean;
   description: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  schema: Record<string, any>; // full JSON-Schema (object with properties)
+  schema: Record<string, unknown>; // full JSON-Schema (object with properties)
   agents: string[];            // bound agent keys
   enabled: boolean;
   kind?: "builtin" | "shell" | "command" | "script" | "http"; // Custom Tool Type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  exec?: Record<string, any>;  // Custom tool execution specifications(kind!=builtin)
+  exec?: Record<string, unknown>; // Custom tool execution specifications(kind!=builtin)
   deferred?: boolean;          // schema Delay(SearchExtraTools/ExecuteExtraTool)
   available?: boolean;         // declared binary resolves in this instance
   verification?: "builtin" | "resolved" | "missing" | "unverified"; // how far availability was checked
@@ -999,8 +997,7 @@ export interface InterceptPending {
   task_id?: string;
   agent_name: string;
   tool_name: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  tool_input: Record<string, any>;
+  tool_input: Record<string, unknown>;
   status: "pending" | "allowed" | "denied" | "timeout";
   decided_at?: string;
   created_at: string;
