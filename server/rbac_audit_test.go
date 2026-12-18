@@ -20,6 +20,7 @@ type rbacAuditFixture struct {
 	viewer  *db.RBACUser
 	adminT  string
 	viewT   string
+	jwtKey  []byte
 	suffix  string
 	handler http.Handler
 	send    func(method, path, token, body string) *httptest.ResponseRecorder
@@ -62,7 +63,7 @@ func newRBACAuditFixture(t *testing.T) *rbacAuditFixture {
 	})
 	handler := s.Handler()
 	return &rbacAuditFixture{
-		m: m, admin: admin, viewer: viewer, adminT: adminToken, viewT: viewerToken, suffix: suffix,
+		m: m, admin: admin, viewer: viewer, adminT: adminToken, viewT: viewerToken, jwtKey: s.jwtKey, suffix: suffix,
 		handler: handler,
 		send: func(method, path, token, body string) *httptest.ResponseRecorder {
 			t.Helper()

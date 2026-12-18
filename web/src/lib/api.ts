@@ -19,7 +19,7 @@ import type {
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
   SecuritySource, SecurityIntelDecision, SecurityIntelIndicator, SecurityPolicyBundle, SecurityPolicyTrust, SecurityTrustManifest, SecurityPolicyActivation, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
-  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, SecurityOfflineEvidence, ConnectorResult, RuleParseResult, RuleQuarantineRecord, HoneypotAssessment, SafetyLabReport,
+  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, SecurityOfflineEvidence, ConnectorResult, RuleParseResult, RuleQuarantineRecord, HoneypotAssessment, AssetHoneypotReview, SafetyLabReport,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -219,6 +219,15 @@ export const api = {
     get<{ rules: RuleQuarantineRecord[] }>("/v1/security/rules/quarantine").then((r) => arr(r.rules)),
   securityAssessHoneypot: (evidence: unknown) =>
     post<HoneypotAssessment>("/v1/security/honeypot/assessment", evidence),
+  securityRecordAssetHoneypot: (assetID: number, evidence: unknown) =>
+    post<AssetHoneypotReview>(`/v1/security/honeypot/assets/${assetID}/reviews`, evidence),
+  securityListAssetHoneypot: (assetID: number) =>
+    get<{ reviews: AssetHoneypotReview[] }>(`/v1/security/honeypot/assets/${assetID}/reviews`)
+      .then((r) => arr(r.reviews)),
+  securityReadAssetHoneypot: (id: number) =>
+    get<{ review: AssetHoneypotReview; evidence: unknown }>(`/v1/security/honeypot/reviews/${id}`),
+  securityReviewAssetHoneypot: (id: number, status: "confirmed" | "dismissed", reason: string) =>
+    post<AssetHoneypotReview>(`/v1/security/honeypot/reviews/${id}/review`, { status, reason }),
   securityRunSafetyLab: () => post<SafetyLabReport>("/v1/security/safety-lab/run"),
   securityAudit: () =>
     get<{ logs: AuditLog[]; total: number }>("/v1/security/audit").then((r) => ({ logs: arr(r.logs), total: r.total ?? 0 })),

@@ -429,6 +429,51 @@ try {
   await honeypotResult.waitFor({ timeout: 15000 });
   check((await honeypotResult.getAttribute("data-level")) === "medium", "honeypot level was not medium");
   check((await honeypotResult.innerText()).includes("35"), `missing honeypot score in: ${await honeypotResult.innerText()}`);
+  const decoyDomain = `e2e-decoy-${now}.example`;
+  const assetCreated = await context.request.post(`${apiBase}/api/assets`, {
+    headers: skillHeaders,
+    data: { assets: [{ type: "root_domain", domain: decoyDomain }] },
+  });
+  if (!assetCreated.ok()) throw new Error(`honeypot asset fixture: HTTP ${assetCreated.status()}`);
+  const assetID = (await assetCreated.json()).results?.[0]?.id;
+  if (!assetID) throw new Error("honeypot asset fixture has no id");
+  await page.fill('[data-testid="honeypot-asset-id"]', String(assetID));
+  await page.fill('[data-testid="honeypot-input"]', JSON.stringify({
+    host: decoyDomain, products: ["Cowrie SSH Honeypot"],
+  }));
+  const [recordedReview] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith(
+      `/api/v1/security/honeypot/assets/${assetID}/reviews`) && response.request().method() === "POST"),
+    page.click('[data-testid="save-honeypot"]'),
+  ]);
+  const review = await recordedReview.json();
+  check(recordedReview.status() === 201 && review.asset_id === assetID && review.score === 35 &&
+    review.status === "pending" && !JSON.stringify(review).includes(decoyDomain),
+  `asset-linked honeypot review was not saved as metadata: ${recordedReview.status()}`);
+  const reviewRow = page.locator(`[data-testid="honeypot-review-row"][data-review-id="${review.id}"]`);
+  await reviewRow.waitFor({ timeout: 15000 });
+  await reviewRow.locator('[data-testid="honeypot-review-reason"]').fill("reviewed local fixture");
+  const [decidedReview] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith(
+      `/api/v1/security/honeypot/reviews/${review.id}/review`) && response.request().method() === "POST"),
+    reviewRow.locator('[data-testid="confirm-honeypot"]').click(),
+  ]);
+  check(decidedReview.status() === 200, `honeypot review decision: ${decidedReview.status()}`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('[data-testid="honeypot-asset-id"]').waitFor({ timeout: 15000 });
+  await page.fill('[data-testid="honeypot-asset-id"]', String(assetID));
+  await page.click('[data-testid="list-honeypot"]');
+  const persistentReview = page.locator(`[data-testid="honeypot-review-row"][data-review-id="${review.id}"][data-status="confirmed"]`);
+  await persistentReview.waitFor({ timeout: 15000 });
+  check((await persistentReview.innerText()).includes("reviewed local fixture"), "asset review reason did not persist");
+  await persistentReview.locator('[data-testid="read-honeypot"]').click();
+  await page.waitForFunction((host) =>
+    document.querySelector('[data-testid="honeypot-input"]')?.value?.includes(host) ?? false,
+  decoyDomain, { timeout: 15000 });
+  const deletedAsset = await context.request.delete(`${apiBase}/api/assets`, {
+    headers: skillHeaders, data: { ids: [assetID] },
+  });
+  check(deletedAsset.ok(), `asset delete blocked by advisory review: ${deletedAsset.status()}`);
 
   const [labResponse] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith("/api/v1/security/safety-lab/run") &&

@@ -71,7 +71,9 @@ func permissionForRequest(method, fullPath string) string {
 		route := strings.TrimPrefix(fullPath, "/api/v1/security")
 		switch {
 		case method == http.MethodGet && (strings.HasPrefix(route, "/validation/evidence/") ||
-			strings.HasPrefix(route, "/validation/offline-records/")):
+			strings.HasPrefix(route, "/validation/offline-records/") ||
+			strings.HasPrefix(route, "/honeypot/assets/") ||
+			strings.HasPrefix(route, "/honeypot/reviews/")):
 			return "security:write"
 		case route == "/users" || strings.HasPrefix(route, "/users/"),
 			strings.HasSuffix(route, "/emergency-stop"),
@@ -83,6 +85,7 @@ func permissionForRequest(method, fullPath string) string {
 		case method == http.MethodGet || method == http.MethodHead:
 			return "security:read"
 		case strings.HasSuffix(route, "/approve"), strings.HasSuffix(route, "/reject"),
+			strings.HasPrefix(route, "/honeypot/reviews/") && strings.HasSuffix(route, "/review"),
 			strings.HasSuffix(route, "/release-request"),
 			strings.Contains(route, "/releases"), strings.Contains(route, "/release-key"),
 			strings.HasSuffix(route, "/gate"):

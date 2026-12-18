@@ -390,3 +390,28 @@ signing keys.
   `deploy-worker/egress-reapply.sh` for each worker (`WORKER_CONTAINER=...`).
   Verify the restored set with `sha256sum -c SHA256SUMS` in the backup
   directory.
+
+### Subsequent defensive feature validation (2026-12-18)
+
+- Later source changes add a durable single-instance emergency stop, audited
+  per-source feed cadence, versioned harmless safety-lab cases, sealed offline
+  review evidence, and advisory asset-linked honeypot reviews. The latter
+  preserves the stateless preview and does **not** contact targets or change
+  runtime guard policy. A trailing second JSON value in a new evidence or
+  verdict request is now rejected rather than silently discarded; both paths
+  have regression assertions.
+- On the then-current source tree, the full disposable-database gate
+  `/tmp/opencode/resume-final-verify.log` ended `browser E2E: PASS` and
+  `verify: OK`. The post-fix `/tmp/opencode/resume-final-race.jsonl` recorded
+  **662 passed, no failures or skips**, with 50.0% cross-package statement
+  coverage (`/tmp/opencode/resume-final-cov.out`). Focused honeypot tests
+  passed twice under `-race`. Strict Biome lint found 0 errors, warnings or
+  infos; i18n key/placeholder parity and documentation links passed.
+  `npm run build:static -- --webpack` and the `embedui` Go build both passed.
+- The built Go executable had `vcs.modified=true` because this run preceded
+  committing the reviewed source. **It was not deployed.** All six live nodes
+  remained healthy on `0e9df5c` (binary SHA-256 `9761279e1920…abee1432f`).
+  There is no claim of live qualification for the newer source or of exact
+  upstream 30-item parity; see [the original-plan audit](ultra-original-plan-audit.md).
+  Production release also requires a versioned artifact signed by the
+  designated release authority, not the throwaway fixture key.

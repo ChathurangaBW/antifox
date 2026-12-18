@@ -97,6 +97,28 @@ CREATE TABLE IF NOT EXISTS asset_domain_coverage (
 );
 CREATE INDEX IF NOT EXISTS idx_asset_domain_coverage_domain
     ON asset_domain_coverage(domain, status);
+-- Advisory honeypot reviews are linked to an existing asset when recorded.
+-- Asset deletion is not blocked: retain the original id for historical review
+-- while dropping the live FK. No agent or guard consumes these records.
+CREATE TABLE IF NOT EXISTS asset_honeypot_reviews (
+    id BIGSERIAL PRIMARY KEY,
+    asset_id BIGINT REFERENCES assets(id) ON DELETE SET NULL,
+    asset_ref BIGINT NOT NULL,
+    score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+    level TEXT NOT NULL CHECK (level IN ('low','medium','high')),
+    signals JSONB NOT NULL CHECK (jsonb_typeof(signals)='array' AND jsonb_array_length(signals)<=20),
+    evidence_sha256 TEXT NOT NULL CHECK (evidence_sha256 ~ '^[0-9a-f]{64}$'),
+    sealed_evidence TEXT NOT NULL CHECK (
+        left(sealed_evidence,16)='enc:evidence:v1:' AND octet_length(sealed_evidence)<=1400000),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','dismissed')),
+    submitted_by TEXT NOT NULL,
+    reviewed_by TEXT,
+    review_reason TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_asset_honeypot_reviews_ref
+    ON asset_honeypot_reviews(asset_ref, id DESC);
 DROP TRIGGER IF EXISTS trg_av2_upd ON assets;
 CREATE TRIGGER trg_av2_upd BEFORE UPDATE ON assets
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();

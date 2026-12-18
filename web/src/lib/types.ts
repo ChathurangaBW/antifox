@@ -693,6 +693,22 @@ export interface HoneypotAssessment {
   signals: string[];
 }
 
+export interface AssetHoneypotReview {
+  id: number;
+  asset_id: number;
+  active_asset_id?: number;
+  score: number;
+  level: "low" | "medium" | "high";
+  signals: string[];
+  evidence_sha256: string;
+  status: "pending" | "confirmed" | "dismissed";
+  submitted_by: string;
+  reviewed_by?: string;
+  review_reason: string;
+  created_at: string;
+  reviewed_at?: string;
+}
+
 export interface SafetyLabOutcome {
   id: string;
   version: number;

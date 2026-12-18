@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
-import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SafetyLabReport, SecurityChangeBody, SecurityChangeRevision, SecurityOfflineEvidence, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AssetHoneypotReview, AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SafetyLabReport, SecurityChangeBody, SecurityChangeRevision, SecurityOfflineEvidence, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -62,6 +62,9 @@ export default function SecurityReviewPage() {
   const [ruleQuarantine, setRuleQuarantine] = React.useState<RuleQuarantineRecord[]>([]);
   const [honeypotText, setHoneypotText] = React.useState('{"products":["Cowrie SSH Honeypot"]}');
   const [honeypotResult, setHoneypotResult] = React.useState<HoneypotAssessment | null>(null);
+  const [honeypotAsset, setHoneypotAsset] = React.useState("");
+  const [honeypotReviews, setHoneypotReviews] = React.useState<AssetHoneypotReview[]>([]);
+  const [honeypotReasons, setHoneypotReasons] = React.useState<Record<number, string>>({});
   const [labReport, setLabReport] = React.useState<SafetyLabReport | null>(null);
 
   React.useEffect(() => {
@@ -313,6 +316,71 @@ export default function SecurityReviewPage() {
     }
   }
 
+  async function recordHoneypot() {
+    const assetID = Number(honeypotAsset);
+    if (!canWrite || busy || !Number.isSafeInteger(assetID) || assetID <= 0) return;
+    let evidence: unknown;
+    try {
+      evidence = JSON.parse(honeypotText);
+    } catch {
+      toast.error(t("securityReview.honeypotInvalid"));
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.securityRecordAssetHoneypot(assetID, evidence);
+      setHoneypotReviews(await api.securityListAssetHoneypot(assetID));
+      toast.success(t("securityReview.honeypotSaved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function listHoneypot() {
+    const assetID = Number(honeypotAsset);
+    if (!canWrite || busy || !Number.isSafeInteger(assetID) || assetID <= 0) return;
+    setBusy(true);
+    try {
+      setHoneypotReviews(await api.securityListAssetHoneypot(assetID));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function readHoneypot(id: number) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      const { evidence } = await api.securityReadAssetHoneypot(id);
+      setHoneypotText(JSON.stringify(evidence, null, 2));
+      toast.success(t("securityReview.honeypotLoaded"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reviewHoneypot(id: number, status: "confirmed" | "dismissed") {
+    const reason = honeypotReasons[id]?.trim();
+    if (!canApprove || busy || !reason) return;
+    setBusy(true);
+    try {
+      await api.securityReviewAssetHoneypot(id, status, reason);
+      setHoneypotReviews(await api.securityListAssetHoneypot(Number(honeypotAsset)));
+      setHoneypotReasons((prev) => ({ ...prev, [id]: "" }));
+      toast.success(t("securityReview.honeypotReviewed"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function runLab() {
     if (busy || !canWrite) return;
     setBusy(true);
@@ -551,6 +619,44 @@ export default function SecurityReviewPage() {
               disabled={busy || !honeypotText.trim()} onClick={() => void assessHoneypot()}>
               {t("securityReview.assessHoneypot")}
             </Button>
+            <Label htmlFor="honeypot-asset-id">{t("securityReview.honeypotAssetID")}</Label>
+            <Input id="honeypot-asset-id" type="number" min={1} data-testid="honeypot-asset-id"
+              value={honeypotAsset} onChange={(e) => { setHoneypotAsset(e.target.value); setHoneypotReviews([]); }}
+              disabled={busy} />
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" data-testid="save-honeypot"
+                disabled={busy || !honeypotAsset || !honeypotText.trim()} onClick={() => void recordHoneypot()}>
+                {t("securityReview.honeypotSave")}
+              </Button>
+              <Button type="button" variant="outline" data-testid="list-honeypot"
+                disabled={busy || !honeypotAsset} onClick={() => void listHoneypot()}>
+                {t("securityReview.honeypotList")}
+              </Button>
+            </div>
+            {honeypotReviews.map((row) => (
+              <div key={row.id} className="flex flex-col gap-1 border-t pt-2 text-xs"
+                data-testid="honeypot-review-row" data-review-id={row.id} data-status={row.status}>
+                <p>{t("securityReview.honeypotReviewRow", {
+                  id: row.id, asset: row.asset_id, score: row.score, level: row.level, status: row.status,
+                })}</p>
+                {row.review_reason && <p>{row.review_reason}</p>}
+                <Button type="button" variant="ghost" data-testid="read-honeypot"
+                  disabled={busy} onClick={() => void readHoneypot(row.id)}>{t("securityReview.honeypotRead")}</Button>
+                {row.status === "pending" && canApprove && (
+                  <>
+                    <Input data-testid="honeypot-review-reason" aria-label={t("securityReview.honeypotReviewReason")}
+                      value={honeypotReasons[row.id] ?? ""} disabled={busy}
+                      onChange={(e) => setHoneypotReasons((prev) => ({ ...prev, [row.id]: e.target.value }))} />
+                    <div className="flex gap-2">
+                      <Button type="button" data-testid="confirm-honeypot" disabled={busy || !honeypotReasons[row.id]?.trim()}
+                        onClick={() => void reviewHoneypot(row.id, "confirmed")}>{t("securityReview.honeypotConfirm")}</Button>
+                      <Button type="button" variant="outline" data-testid="dismiss-honeypot" disabled={busy || !honeypotReasons[row.id]?.trim()}
+                        onClick={() => void reviewHoneypot(row.id, "dismissed")}>{t("securityReview.honeypotDismiss")}</Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
             {honeypotResult && (
               <div className="flex flex-col gap-1 text-xs" data-testid="honeypot-result" data-level={honeypotResult.level}>
                 <p className="text-muted-foreground">

@@ -30,7 +30,7 @@
 | 20 | Every risk verdict and security mutation gets verified actor/time | Ledger #20: transactional security mutation audit | **Unverified:** continuous verdict coverage for every runtime call. |
 | 21 | Task/tool/model events form one verifiable trace-linked hash chain | Ledger #21: explicit segments of security audit rows | **Gap:** not a continuous task/tool/model-call timeline. |
 | 22 | Inspect untrusted content for instruction/credential lures and taint task | Ledger #22: taint from tool sources, per-guard memory | **Unverified:** complete content-class coverage and restart persistence. |
-| 23 | Honeypot evidence persists on assets and gates later calls | `server/security_honeypot.go:9-27`: stateless advisory assessment | **Gap:** no asset linkage or subsequent guard decision. |
+| 23 | Honeypot evidence persists on assets and gates later calls | `db/security_asset_honeypot.go`, `server/security_asset_honeypot.go`, `server/security_honeypot.go`: operator-supplied evidence is linked to an existing asset, sealed, digest/score-checked on read and audited alongside a one-time reviewer verdict and reason. The stateless preview remains available. Disposable-DB and browser tests exercise persistence and review; deletion preserves a historical reference. | **Partial gap closed:** no runtime guard consumes the score or verdict or gates later calls. No target is contacted. Keyed restore, fleet behavior and original-plan parity are unverified. |
 | 24 | Broad local-router catalog plus bounded loopback discovery | Ledger #24: four form-fill presets without discovery | **Gap:** catalog and discovery differ. |
 | 25 | 19 versioned scenarios verify action **and** minimum risk | `security/safetylab/lab.go`, API and browser tests: 19 harmless, versioned hook-only cases with real action and advisory risk-floor assertions | **Partial gap closed:** count and local action/risk checks now match, but equivalence to the original scenario catalog and any target-facing outcomes is unverified. |
 | 26 | Approved validation computes detection, false-positive and latency rates | Ledger #26: harmless in-process control checks/results | **Gap:** no original-style detection metrics on observed results. |
@@ -41,11 +41,11 @@
 
 ## Evidence-backed conclusion and next gates
 
-The existing `verify.sh`, browser E2E, 654 race-test outcomes and six healthy
-local nodes establish the **defensive AntiFox implementation and tested local
-deployment**, not 100% original-plan end-to-end parity. In particular, rows
-**4, 14, 21 and 23** retain direct code/ledger evidence of
-missing original behavior; #2, #16, #25 and #27 remain partial or unverified against
+The existing `verify.sh`, browser E2E, race-test outcomes and six healthy
+local nodes establish a **defensive AntiFox implementation tested locally**,
+not deployment of the latest changes or 100% original-plan end-to-end parity.
+In particular, rows **4, 14 and 21** retain direct code/ledger evidence of
+missing original behavior; #2, #16, #23, #25 and #27 remain partial or unverified against
 the upstream semantics.
 Aggregate statement coverage of 49.5% is not a
 substitute for path-by-path proof. The deployed binary also reports `dev`, not
