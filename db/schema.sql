@@ -910,6 +910,23 @@ CREATE TABLE IF NOT EXISTS security_review_handoffs (
 CREATE INDEX IF NOT EXISTS idx_security_review_handoffs_kind
     ON security_review_handoffs(subject_kind, id DESC);
 
+-- Offline connector evidence is never a live validation run. The source
+-- content is authenticated ciphertext under the instance secret key; API
+-- listings expose only metadata and a digest, never the sealed body.
+CREATE TABLE IF NOT EXISTS security_offline_evidence (
+    id BIGSERIAL PRIMARY KEY,
+    handoff_id BIGINT NOT NULL REFERENCES security_review_handoffs(id),
+    format TEXT NOT NULL CHECK (format IN ('csv','jsonl','syslog')),
+    record_count INTEGER NOT NULL CHECK (record_count BETWEEN 1 AND 10000),
+    digest TEXT NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$'),
+    sealed_content TEXT NOT NULL CHECK (
+        left(sealed_content, 16) = 'enc:evidence:v1:' AND octet_length(sealed_content) <= 1400000),
+    submitted_by TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_security_offline_evidence_handoff
+    ON security_offline_evidence(handoff_id, id DESC);
+
 -- Recorded validation execution. This row is a review ledger only: no agent,
 -- scanner, or network session is started when it is inserted.
 CREATE TABLE IF NOT EXISTS security_validation_runs (

@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePermissions } from "@/hooks/use-permissions";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
-import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SafetyLabReport, SecurityChangeBody, SecurityChangeRevision, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
+import type { AuditLog, ConnectorResult, HoneypotAssessment, RuleParseResult, RuleQuarantineRecord, SafetyLabReport, SecurityChangeBody, SecurityChangeRevision, SecurityOfflineEvidence, SecurityReleaseGate, SecurityReviewHandoff, SecurityValidationRun } from "@/lib/types";
 
 type Kind = "proposal" | "validation_plan";
 
@@ -55,6 +55,7 @@ export default function SecurityReviewPage() {
   const [emergencyStopped, setEmergencyStopped] = React.useState<boolean | null>(null);
   const [evidenceText, setEvidenceText] = React.useState("");
   const [parsedEvidence, setParsedEvidence] = React.useState<ConnectorResult | null>(null);
+  const [offlineEvidence, setOfflineEvidence] = React.useState<Record<number, SecurityOfflineEvidence[]>>({});
   const [ruleText, setRuleText] = React.useState("");
   const [parsedText, setParsedText] = React.useState("");
   const [parsedRules, setParsedRules] = React.useState<RuleParseResult | null>(null);
@@ -217,6 +218,48 @@ export default function SecurityReviewPage() {
     setBusy(true);
     try {
       setParsedEvidence(await api.securityParseEvidence(evidenceText));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function listOfflineEvidence(handoffID: number) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      const evidence = await api.securityListOfflineEvidence(handoffID);
+      setOfflineEvidence((prev) => ({ ...prev, [handoffID]: evidence }));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importOfflineEvidence(handoffID: number) {
+    if (!canWrite || busy || !evidenceText.trim()) return;
+    setBusy(true);
+    try {
+      await api.securityImportOfflineEvidence(handoffID, evidenceText);
+      const evidence = await api.securityListOfflineEvidence(handoffID);
+      setOfflineEvidence((prev) => ({ ...prev, [handoffID]: evidence }));
+      toast.success(t("securityReview.offlineEvidenceSaved"));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function readOfflineEvidence(id: number) {
+    if (!canWrite || busy) return;
+    setBusy(true);
+    try {
+      const { result } = await api.securityReadOfflineEvidence(id);
+      setParsedEvidence(result);
+      toast.success(t("securityReview.offlineEvidenceLoaded"));
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -656,6 +699,24 @@ export default function SecurityReviewPage() {
             <CardTitle className="text-base">{t("securityReview.handoff")} #{h.id} · {t("securityReview.revision", { id: h.revision_id })}</CardTitle>
             <CardDescription>{t(`securityReview.states.${h.status}`)} · {h.created_at}</CardDescription>
           </CardHeader>
+          {h.subject_kind === "validation_plan" && canWrite && (
+            <CardContent className="flex flex-col gap-2">
+              {h.status === "evidence_open" && (
+                <Button type="button" variant="outline" data-testid="save-offline-evidence"
+                  disabled={busy || !evidenceText.trim()} onClick={() => void importOfflineEvidence(h.id)}>
+                  {t("securityReview.saveOfflineEvidence")}
+                </Button>
+              )}
+              <Button type="button" variant="outline" data-testid="list-offline-evidence" disabled={busy}
+                onClick={() => void listOfflineEvidence(h.id)}>{t("securityReview.listOfflineEvidence")}</Button>
+              {(offlineEvidence[h.id] ?? []).map((row) => (
+                <Button key={row.id} type="button" variant="ghost" data-testid="offline-evidence-row"
+                  data-evidence-id={row.id} disabled={busy} onClick={() => void readOfflineEvidence(row.id)}>
+                  {t("securityReview.offlineEvidenceRow", { id: row.id, format: row.format, count: row.record_count })}
+                </Button>
+              ))}
+            </CardContent>
+          )}
           {h.status === "evidence_open" && canWrite && (
             <CardContent className="flex flex-col gap-2">
               <Label htmlFor={`handoff-reason-${h.id}`}>{t("securityReview.closeReason")}</Label>

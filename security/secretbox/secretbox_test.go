@@ -1,6 +1,7 @@
 package secretbox
 
 import (
+	"bytes"
 	"encoding/base64"
 	"os"
 	"path/filepath"
@@ -8,6 +9,54 @@ import (
 	"sync"
 	"testing"
 )
+
+func TestOfflineEvidenceSealingIsBoundedAndFailClosed(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "evidence")
+	box, err := LoadOrCreate(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := bytes.Repeat([]byte("fixture content\n"), 5000)
+	sealed, err := box.SealEvidence(body)
+	if err != nil || !strings.HasPrefix(sealed, evidencePrefix) || strings.Contains(sealed, "fixture content") {
+		t.Fatalf("evidence was not sealed: %v", err)
+	}
+	reopened, err := LoadOrCreate(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened, err := reopened.OpenEvidence(sealed); err != nil || !bytes.Equal(opened, body) {
+		t.Fatalf("reloaded key lost evidence: %v", err)
+	}
+	other, err := LoadOrCreate(filepath.Join(t.TempDir(), "different"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		reader *Box
+		stored string
+	}{
+		{"wrong key", other, sealed},
+		{"plaintext", box, string(body)},
+		{"credential domain", box, prefix + strings.TrimPrefix(sealed, evidencePrefix)},
+		{"malformed", box, evidencePrefix + "!"},
+		{"tampered", box, sealed[:len(sealed)-1] + "!"},
+	} {
+		if _, err := tc.reader.OpenEvidence(tc.stored); err == nil {
+			t.Fatalf("%s accepted", tc.name)
+		}
+	}
+	if _, err := box.SealEvidence(bytes.Repeat([]byte("x"), maxEvidenceLen+1)); err == nil {
+		t.Fatal("oversized evidence accepted")
+	}
+	if _, err := box.SealEvidence(nil); err == nil {
+		t.Fatal("empty evidence accepted")
+	}
+	if _, err := box.Seal(strings.Repeat("x", maxSecretLen+1)); err == nil {
+		t.Fatal("evidence support weakened credential size cap")
+	}
+}
 
 func TestSealOpenAndLegacy(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "secrets")

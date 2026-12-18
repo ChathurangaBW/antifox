@@ -15,10 +15,47 @@ import (
 )
 
 const (
-	prefix       = "enc:v1:"
-	keySize      = 32
-	maxSecretLen = 8 << 10
+	prefix         = "enc:v1:"
+	keySize        = 32
+	maxSecretLen   = 8 << 10
+	evidencePrefix = "enc:evidence:v1:"
+	maxEvidenceLen = 1 << 20
 )
+
+var evidenceAAD = []byte("antifox:offline-evidence:v1")
+
+// SealEvidence encrypts bounded operator-supplied offline evidence with a
+// different authenticated domain from credentials. It does not alter the
+// existing short-credential limit or accept plaintext on readback.
+func (b *Box) SealEvidence(plaintext []byte) (string, error) {
+	if b == nil || len(plaintext) == 0 || len(plaintext) > maxEvidenceLen {
+		return "", errors.New("invalid offline evidence or unavailable key")
+	}
+	nonce := make([]byte, b.aead.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	sealed := b.aead.Seal(nonce, nonce, plaintext, evidenceAAD)
+	return evidencePrefix + base64.RawURLEncoding.EncodeToString(sealed), nil
+}
+
+// OpenEvidence never treats a missing marker as plaintext; a wrong key or
+// changed ciphertext fails closed.
+func (b *Box) OpenEvidence(stored string) ([]byte, error) {
+	if b == nil || !strings.HasPrefix(stored, evidencePrefix) ||
+		len(stored) > len(evidencePrefix)+base64.RawURLEncoding.EncodedLen(maxEvidenceLen+28) {
+		return nil, errors.New("invalid sealed offline evidence")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(stored, evidencePrefix))
+	if err != nil || len(raw) < b.aead.NonceSize()+b.aead.Overhead() {
+		return nil, errors.New("invalid sealed offline evidence")
+	}
+	plain, err := b.aead.Open(nil, raw[:b.aead.NonceSize()], raw[b.aead.NonceSize():], evidenceAAD)
+	if err != nil || len(plain) == 0 || len(plain) > maxEvidenceLen {
+		return nil, errors.New("offline evidence authentication failed")
+	}
+	return plain, nil
+}
 
 type Box struct {
 	aead cipher.AEAD

@@ -160,8 +160,9 @@ func (d *DB) CloseValidationEvidence(handoffID int64, actorID, reason string, ca
 	if _, err := tx.Exec(`INSERT INTO audit_logs(actor,category,action,result,message,detail)
 		VALUES ($1,'security',$2,'success','offline evidence session closed',
 		jsonb_build_object('subject_kind','validation_plan','subject_id',$3::bigint,
-			'handoff_id',$4::bigint,'actor_id',$5::text,'status',$6::text))`,
-		actorName, action, h.RevisionID, h.ID, actorID, status); err != nil {
+			'handoff_id',$4::bigint,'actor_id',$5::text,'status',$6::text,
+			'reason',$7::text))`,
+		actorName, action, h.RevisionID, h.ID, actorID, status, reason); err != nil {
 		return nil, err
 	}
 	return h, tx.Commit()

@@ -70,6 +70,9 @@ func permissionForRequest(method, fullPath string) string {
 	case securityRoute(fullPath):
 		route := strings.TrimPrefix(fullPath, "/api/v1/security")
 		switch {
+		case method == http.MethodGet && (strings.HasPrefix(route, "/validation/evidence/") ||
+			strings.HasPrefix(route, "/validation/offline-records/")):
+			return "security:write"
 		case route == "/users" || strings.HasPrefix(route, "/users/"),
 			strings.HasSuffix(route, "/emergency-stop"),
 			strings.HasSuffix(route, "/emergency-resume"),

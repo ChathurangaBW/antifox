@@ -2,15 +2,18 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"antifox/db"
+	"antifox/security/secretbox"
 )
 
 func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
@@ -34,6 +37,12 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 				AND detail->>'subject_id' IN (SELECT id::text FROM security_change_revisions WHERE group_id=$1)`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM security_validation_runs
 				WHERE revision_id IN (SELECT id FROM security_change_revisions WHERE group_id=$1)`, groupID)
+			_, _ = m.pg.Exec(`DELETE FROM audit_logs WHERE action='offline_evidence_imported'
+				AND detail->>'handoff_id' IN (SELECT id::text FROM security_review_handoffs
+					WHERE revision_id IN (SELECT id FROM security_change_revisions WHERE group_id=$1))`, groupID)
+			_, _ = m.pg.Exec(`DELETE FROM security_offline_evidence WHERE handoff_id IN
+				(SELECT id FROM security_review_handoffs WHERE revision_id IN
+					(SELECT id FROM security_change_revisions WHERE group_id=$1))`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM security_review_handoffs
 				WHERE revision_id IN (SELECT id FROM security_change_revisions WHERE group_id=$1)`, groupID)
 			_, _ = m.pg.Exec(`DELETE FROM security_approval_votes
@@ -246,6 +255,95 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 	if err := json.Unmarshal(opened.Body.Bytes(), &session); err != nil || session.Status != "evidence_open" {
 		t.Fatalf("evidence session not open: %+v %v", session, err)
 	}
+	recordsPath := fmt.Sprintf("/api/v1/security/validation/evidence/%d/records", session.ID)
+	content := "host,severity,message\nnode-a,high,synthetic offline evidence\n"
+	payload, _ := json.Marshal(map[string]string{"content": content})
+	if rec := send(http.MethodPost, recordsPath, viewer, string(payload)); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer imported offline evidence: %d", rec.Code)
+	}
+	if rec := send(http.MethodGet, recordsPath, viewer, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer read offline evidence metadata: %d", rec.Code)
+	}
+	if rec := send(http.MethodPost, recordsPath, author, `{"content":"not a log"}`); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("unparseable evidence imported: %d", rec.Code)
+	}
+	imported := send(http.MethodPost, recordsPath, author, string(payload))
+	if imported.Code != http.StatusCreated || strings.Contains(imported.Body.String(), content) ||
+		strings.Contains(imported.Body.String(), "enc:evidence:v1:") {
+		t.Fatalf("offline evidence not stored safely: %d %s", imported.Code, imported.Body)
+	}
+	var evidence db.SecurityOfflineEvidence
+	if err := json.Unmarshal(imported.Body.Bytes(), &evidence); err != nil ||
+		evidence.HandoffID != session.ID || evidence.Format != "csv" || evidence.RecordCount != 1 {
+		t.Fatalf("offline evidence metadata: %+v %v", evidence, err)
+	}
+	expectedDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
+	if evidence.SHA256 != expectedDigest {
+		t.Fatalf("offline evidence digest: %s", evidence.SHA256)
+	}
+	var stored string
+	if err := m.pg.QueryRow(`SELECT sealed_content FROM security_offline_evidence WHERE id=$1`,
+		evidence.ID).Scan(&stored); err != nil || !strings.HasPrefix(stored, "enc:evidence:v1:") ||
+		strings.Contains(stored, "synthetic offline evidence") {
+		t.Fatalf("offline evidence not sealed in database: %v", err)
+	}
+	if rec := send(http.MethodGet, recordsPath, author, ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), expectedDigest) || strings.Contains(rec.Body.String(), stored) {
+		t.Fatalf("offline evidence list exposed content/key or lost digest: %d %s", rec.Code, rec.Body)
+	}
+	readPath := fmt.Sprintf("/api/v1/security/validation/offline-records/%d", evidence.ID)
+	if rec := send(http.MethodGet, readPath, viewer, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer read offline evidence: %d", rec.Code)
+	}
+	if rec := send(http.MethodGet, readPath, author, ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), "synthetic offline evidence") ||
+		strings.Contains(rec.Body.String(), stored) {
+		t.Fatalf("authorized offline evidence read: %d %s", rec.Code, rec.Body)
+	}
+	wrongBox, err := secretbox.LoadOrCreate(filepath.Join(t.TempDir(), "private"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalBox := m.secretBox
+	m.secretBox = wrongBox
+	wrongRead := send(http.MethodGet, readPath, author, "")
+	m.secretBox = originalBox
+	if wrongRead.Code != http.StatusServiceUnavailable ||
+		strings.Contains(wrongRead.Body.String(), content) {
+		t.Fatalf("wrong-key evidence read was not closed: %d %s", wrongRead.Code, wrongRead.Body)
+	}
+	// Metadata tampering must not cause a valid decrypted body to be trusted.
+	if _, err := m.pg.Exec(`UPDATE security_offline_evidence SET digest=$2 WHERE id=$1`,
+		evidence.ID, strings.Repeat("0", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if rec := send(http.MethodGet, readPath, author, ""); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("tampered evidence accepted: %d", rec.Code)
+	}
+	if _, err := m.pg.Exec(`UPDATE security_offline_evidence SET digest=$2 WHERE id=$1`,
+		evidence.ID, expectedDigest); err != nil {
+		t.Fatal(err)
+	}
+	// The evidence row and audit event must commit together. A per-connection
+	// temporary audit table rejects only this action without touching shared DB
+	// constraints or the real audit log.
+	m.pg.SetMaxOpenConns(1)
+	if _, err := m.pg.Exec(`CREATE TEMP TABLE audit_logs (LIKE public.audit_logs INCLUDING DEFAULTS);
+		ALTER TABLE audit_logs ADD CONSTRAINT fixture_reject_offline_import
+		CHECK (action <> 'offline_evidence_imported')`); err != nil {
+		t.Fatal(err)
+	}
+	if rec := send(http.MethodPost, recordsPath, author, string(payload)); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("offline evidence persisted without audit: %d %s", rec.Code, rec.Body)
+	}
+	var evidenceCount int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM security_offline_evidence WHERE handoff_id=$1`,
+		session.ID).Scan(&evidenceCount); err != nil || evidenceCount != 1 {
+		t.Fatalf("failed audit did not roll back evidence: %d %v", evidenceCount, err)
+	}
+	if _, err := m.pg.Exec(`DROP TABLE audit_logs`); err != nil {
+		t.Fatal(err)
+	}
 	closePath := fmt.Sprintf("/api/v1/security/validation/evidence/%d/close", session.ID)
 	if rec := send(http.MethodPost, closePath, author, `{"reason":" "}`); rec.Code != http.StatusConflict {
 		t.Fatalf("empty close reason accepted: %d", rec.Code)
@@ -256,6 +354,36 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 	closed := send(http.MethodPost, closePath, author, `{"reason":"offline review finished"}`)
 	if closed.Code != http.StatusOK || !strings.Contains(closed.Body.String(), `"evidence_closed"`) {
 		t.Fatalf("evidence close: %d %s", closed.Code, closed.Body.String())
+	}
+	if rec := send(http.MethodPost, recordsPath, author, string(payload)); rec.Code != http.StatusConflict {
+		t.Fatalf("closed session accepted offline evidence: %d", rec.Code)
+	}
+	if rec := send(http.MethodGet, readPath, author, ""); rec.Code != http.StatusOK {
+		t.Fatalf("closed session lost sealed evidence: %d %s", rec.Code, rec.Body)
+	}
+	var closeReason string
+	if err := m.pg.QueryRow(`SELECT close_reason FROM security_review_handoffs WHERE id=$1`,
+		session.ID).Scan(&closeReason); err != nil || closeReason != "offline review finished" {
+		t.Fatalf("offline stop reason not durable: %q %v", closeReason, err)
+	}
+	dsn, _, err := db.DSN()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := db.Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	persisted, persistedSeal, err := reopened.ReadSecurityOfflineEvidence(evidence.ID)
+	if err != nil || persisted == nil || persisted.SHA256 != expectedDigest || persistedSeal != stored {
+		t.Fatalf("schema reopen lost sealed offline evidence: %+v %v", persisted, err)
+	}
+	var auditDigest string
+	if err := m.pg.QueryRow(`SELECT detail->>'sha256' FROM audit_logs WHERE action='offline_evidence_imported'
+		AND detail->>'evidence_id'=$1`, fmt.Sprint(evidence.ID)).Scan(&auditDigest); err != nil ||
+		auditDigest != expectedDigest {
+		t.Fatalf("offline evidence audit missing digest: %q %v", auditDigest, err)
 	}
 	if rec := send(http.MethodPost, closePath, author, `{"reason":"again"}`); rec.Code != http.StatusConflict {
 		t.Fatalf("closed evidence was changed: %d", rec.Code)
@@ -337,5 +465,37 @@ func TestSecurityRevisionsVoteThroughRealAPI(t *testing.T) {
 			AND detail->>'actor_id'=$1`, users[0].ID).Scan(&supersededCount); err != nil ||
 		supersededCount != 2 {
 		t.Fatalf("supersession audit count: %d %v", supersededCount, err)
+	}
+	// An operator's stop reason is durable even when no running test exists:
+	// cancellation closes only this offline review handoff.
+	cancelPlan := create(plans, inWindowPlan)
+	vote(fmt.Sprintf("%s/%d/approve", plans, cancelPlan.ID), first, http.StatusOK, "pending_approval")
+	vote(fmt.Sprintf("%s/%d/approve", plans, cancelPlan.ID), second, http.StatusOK, "approved")
+	cancelOpen := send(http.MethodPost, fmt.Sprintf("%s/%d/evidence", plans, cancelPlan.ID), author, "")
+	if cancelOpen.Code != http.StatusCreated {
+		t.Fatalf("could not open cancellable handoff: %d %s", cancelOpen.Code, cancelOpen.Body)
+	}
+	var cancellable db.SecurityReviewHandoff
+	if err := json.Unmarshal(cancelOpen.Body.Bytes(), &cancellable); err != nil {
+		t.Fatal(err)
+	}
+	cancelPath := fmt.Sprintf("/api/v1/security/validation/evidence/%d/cancel", cancellable.ID)
+	if rec := send(http.MethodPost, cancelPath, author, `{"reason":"fixture stop condition met"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"evidence_cancelled"`) {
+		t.Fatalf("offline cancellation: %d %s", rec.Code, rec.Body)
+	}
+	var reason, status string
+	if err := m.pg.QueryRow(`SELECT status,close_reason FROM security_review_handoffs WHERE id=$1`,
+		cancellable.ID).Scan(&status, &reason); err != nil || status != "evidence_cancelled" ||
+		reason != "fixture stop condition met" {
+		t.Fatalf("stop reason was not durable: %s %q %v", status, reason, err)
+	}
+	var auditReason string
+	if err := m.pg.QueryRow(`SELECT detail->>'reason' FROM audit_logs
+		WHERE action='validation_evidence_cancelled' AND detail->>'handoff_id'=$1`,
+		fmt.Sprint(cancellable.ID)).Scan(&auditReason); err != nil || auditReason != reason {
+		t.Fatalf("stop reason was not audited: %q %v", auditReason, err)
+	}
+	if rec := send(http.MethodPost, cancelPath, author, `{"reason":"overwrite"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("cancelled handoff changed stop reason: %d", rec.Code)
 	}
 }

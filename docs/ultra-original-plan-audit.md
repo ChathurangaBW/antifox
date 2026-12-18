@@ -34,7 +34,7 @@
 | 24 | Broad local-router catalog plus bounded loopback discovery | Ledger #24: four form-fill presets without discovery | **Gap:** catalog and discovery differ. |
 | 25 | 19 versioned scenarios verify action **and** minimum risk | `security/safetylab/lab.go`, API and browser tests: 19 harmless, versioned hook-only cases with real action and advisory risk-floor assertions | **Partial gap closed:** count and local action/risk checks now match, but equivalence to the original scenario catalog and any target-facing outcomes is unverified. |
 | 26 | Approved validation computes detection, false-positive and latency rates | Ledger #26: harmless in-process control checks/results | **Gap:** no original-style detection metrics on observed results. |
-| 27 | Connector imports persist evidence and record stop conditions/reasons | `server/security_evidence_parse.go:9-29`: bounded, stateless parser | **Gap:** no evidence storage, running-test stop or durable stop reason. |
+| 27 | Connector imports persist evidence and record stop conditions/reasons | `security/connectors/`, `db/security_offline_evidence.go`, `db/security_handoffs.go`: preview remains stateless; authorized uploads are sealed under an approved open handoff, digest-checked on read, and audited. Approved plan stores stop conditions; handoff closure/cancellation stores reason. Disposable-DB and browser tests cover persistence, RBAC, wrong key and integrity failure. | **Partial gap closed:** offline evidence and operator reason are durable, but no running-test stop or automatic stop-condition evaluation exists. Keyed evidence restore and fleet behavior remain unverified. |
 | 28 | Signed release package with verified rollback | Ledger #28: review workflow and advisory gate; release activation is separate | **Gap:** not the same signed evolution/release lifecycle. |
 | 29 | Gate requires entire lab and same-case validation rerun | Ledger #29: signed diff over 334 selected HTTP contracts | **Gap:** selected-contract comparison does not prove the original gate. |
 | 30 | Signed package writes verified rule bodies and supports staged key rotation | Ledger #30: restrict-only signed policy bundle and trust manifests | **Unverified:** original package-file deployment and key-promotion semantics. |
@@ -44,8 +44,8 @@
 The existing `verify.sh`, browser E2E, 654 race-test outcomes and six healthy
 local nodes establish the **defensive AntiFox implementation and tested local
 deployment**, not 100% original-plan end-to-end parity. In particular, rows
-**4, 14, 21, 23 and 27** retain direct code/ledger evidence of
-missing original behavior; #2, #16 and #25 remain partial or unverified against
+**4, 14, 21 and 23** retain direct code/ledger evidence of
+missing original behavior; #2, #16, #25 and #27 remain partial or unverified against
 the upstream semantics.
 Aggregate statement coverage of 49.5% is not a
 substitute for path-by-path proof. The deployed binary also reports `dev`, not

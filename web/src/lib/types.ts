@@ -722,6 +722,16 @@ export interface SecurityReviewHandoff {  id: number;
   closed_at?: string;
 }
 
+export interface SecurityOfflineEvidence {
+  id: number;
+  handoff_id: number;
+  format: "csv" | "jsonl" | "syslog";
+  record_count: number;
+  sha256: string;
+  submitted_by: string;
+  created_at: string;
+}
+
 // ---- One Key Update ----
 export interface UpdateCheck {
   current: string; // Current Run Version ("dev"=Develop build, disable one key update)

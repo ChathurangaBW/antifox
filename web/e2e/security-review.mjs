@@ -595,6 +595,19 @@ try {
   const handoffRow = page.locator(`[data-testid="handoff-row"][data-handoff-id="${handoff.id}"]`);
   await handoffRow.waitFor({ timeout: 15000 });
   check((await handoffRow.getAttribute("data-status")) === "evidence_open", "evidence handoff was not open");
+  const offlineContent = "host,severity,message\nnode-a,high,browser offline evidence\n";
+  await page.fill('[data-testid="evidence-input"]', offlineContent);
+  const [savedEvidence] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith(
+      `/api/v1/security/validation/evidence/${handoff.id}/records`) && response.request().method() === "POST"),
+    handoffRow.locator('[data-testid="save-offline-evidence"]').click(),
+  ]);
+  const saved = await savedEvidence.json();
+  check(savedEvidence.status() === 201 && saved.format === "csv" && saved.record_count === 1 &&
+    /^[0-9a-f]{64}$/.test(saved.sha256) && !JSON.stringify(saved).includes("browser offline evidence"),
+  `offline evidence was not recorded as sealed metadata: ${savedEvidence.status()}`);
+  await handoffRow.locator(`[data-testid="offline-evidence-row"][data-evidence-id="${saved.id}"]`)
+    .waitFor({ timeout: 15000 });
   await handoffRow.locator('[data-testid="handoff-reason"]').fill("browser evidence complete");
   const [closed] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith(
@@ -606,6 +619,22 @@ try {
     const row = document.querySelector(`[data-testid="handoff-row"][data-handoff-id="${id}"]`);
     return row?.getAttribute("data-status") === "evidence_closed";
   }, String(handoff.id), { timeout: 15000 });
+  const postClose = await context.request.post(`${apiBase}/api/v1/security/validation/evidence/${handoff.id}/records`, {
+    headers, data: { content: offlineContent },
+  });
+  check(postClose.status() === 409, `closed evidence handoff accepted import: ${postClose.status()}`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('[data-testid="security-review"]').waitFor({ timeout: 15000 });
+  await page.getByTestId("review-kind").click();
+  await page.getByText("Validation plan", { exact: true }).click();
+  const closedRow = page.locator(`[data-testid="handoff-row"][data-handoff-id="${handoff.id}"]`);
+  await closedRow.waitFor({ timeout: 15000 });
+  check((await closedRow.innerText()).includes("browser evidence complete"), "close reason was not persistent");
+  await closedRow.locator('[data-testid="list-offline-evidence"]').click();
+  const persisted = closedRow.locator(`[data-testid="offline-evidence-row"][data-evidence-id="${saved.id}"]`);
+  await persisted.waitFor({ timeout: 15000 });
+  await persisted.click();
+  await page.locator('[data-testid="evidence-records"]').getByText(/browser offline evidence/).waitFor({ timeout: 15000 });
 
   // --- Security audit export UI ---
   const [auditExport] = await Promise.all([

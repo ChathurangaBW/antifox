@@ -19,7 +19,7 @@ import type {
   KnowledgeDoc, KnowledgeHit, KnowledgeConfig, KnowledgeLog,
   UpdateCheck,
   SecuritySource, SecurityIntelDecision, SecurityIntelIndicator, SecurityPolicyBundle, SecurityPolicyTrust, SecurityTrustManifest, SecurityPolicyActivation, TaxiiCollection, SecurityTimelineSegment, SecurityReleaseGate, TrustedPolicyKey,
-  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, ConnectorResult, RuleParseResult, RuleQuarantineRecord, HoneypotAssessment, SafetyLabReport,
+  SecurityChangeBody, SecurityChangeRevision, SecurityReviewHandoff, SecurityValidationRun, SecurityOfflineEvidence, ConnectorResult, RuleParseResult, RuleQuarantineRecord, HoneypotAssessment, SafetyLabReport,
 } from "@/lib/types";
 
 function getToken(): string | null {
@@ -204,6 +204,13 @@ export const api = {
     get<{ checks: { id: string; description: string }[] }>("/v1/security/validation/checks").then((r) => arr(r.checks)),
   securityParseEvidence: (content: string) =>
     post<ConnectorResult>("/v1/security/validation/evidence/parse", { content }),
+  securityImportOfflineEvidence: (handoffID: number, content: string) =>
+    post<SecurityOfflineEvidence>(`/v1/security/validation/evidence/${handoffID}/records`, { content }),
+  securityListOfflineEvidence: (handoffID: number) =>
+    get<{ evidence: SecurityOfflineEvidence[] }>(`/v1/security/validation/evidence/${handoffID}/records`)
+      .then((r) => arr(r.evidence)),
+  securityReadOfflineEvidence: (id: number) =>
+    get<{ evidence: SecurityOfflineEvidence; result: ConnectorResult }>(`/v1/security/validation/offline-records/${id}`),
   securityParseRules: (content: string) =>
     post<RuleParseResult>("/v1/security/rules/parse", { content }),
   securityQuarantineRules: (content: string) =>
