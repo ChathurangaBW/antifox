@@ -49,6 +49,8 @@ Thumbs.db
 /web/out
 /web/.next
 /server/webui/dist
+/server/webui/.dist-stage.*/
+/server/webui/.dist-previous.*/
 /data
 config.json
 server/skillsdist/

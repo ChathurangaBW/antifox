@@ -24,6 +24,9 @@ bash scripts/test-verify-artifact.sh
 echo "== signed release fixtures =="
 bash scripts/test-verify-release.sh
 
+echo "== embedded UI staging fixture =="
+bash scripts/test-stage-embedded-ui.sh
+
 echo "== i18n keys =="
 node scripts/check-i18n-keys.mjs
 

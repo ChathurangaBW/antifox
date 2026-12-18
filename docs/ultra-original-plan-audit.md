@@ -47,7 +47,7 @@ not deployment of the latest changes or 100% original-plan end-to-end parity.
 In particular, rows **4, 14 and 21** retain direct code/ledger evidence of
 missing original behavior; #2, #16, #23, #25 and #27 remain partial or unverified against
 the upstream semantics.
-Aggregate statement coverage of 49.5% is not a
+The most recent cross-package aggregate statement coverage is 50.0%; it is not a
 substitute for path-by-path proof. The deployed binary also reports `dev`, not
 a published signed release; see [deployment QA](post-deployment-qa.md).
 

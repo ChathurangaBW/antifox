@@ -89,15 +89,17 @@ before `go build`:
 
 ```bash
 cd web && npm run build:static && cd ..
-mkdir -p server/webui/dist
-cp -r web/out/. server/webui/dist/
+bash scripts/stage-embedded-ui.sh
 CGO_ENABLED=0 go build -tags embedui -trimpath -o antifox ./cmd/antifox
 ```
 
-Skipping the copy produces a binary that keeps serving the previous UI even
-though `web/out` is current. The release workflows perform this copy
-automatically. After deployment, fetch the served page and confirm its
-referenced chunk contains the change you expect.
+The staging command checks an exact match (including the absence of stale
+chunks), keeps the previous ignored export in `.dist-previous.*` for recovery,
+and is safe to rerun. Never embed a mismatched export. Skipping the staging
+step produces a binary that keeps serving the previous UI even though
+`web/out` is current. The release workflows perform this staging automatically.
+After deployment, fetch the served page and confirm its referenced chunk
+contains the change you expect.
 
 ### Operator-run ProjectDiscovery scans (opt-in)
 

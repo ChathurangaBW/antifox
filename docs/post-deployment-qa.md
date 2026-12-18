@@ -415,3 +415,28 @@ signing keys.
   upstream 30-item parity; see [the original-plan audit](ultra-original-plan-audit.md).
   Production release also requires a versioned artifact signed by the
   designated release authority, not the throwaway fixture key.
+
+### Embedded-export release assembly check (2026-12-18)
+
+- The first locally built `81bfa1b` executable lacked the new honeypot-review
+  UI: it embedded the ignored `server/webui/dist` export, which differed from
+  the current `web/out`. Copying onto the old directory also left six stale
+  JavaScript chunks. Neither binary was deployed.
+- `scripts/stage-embedded-ui.sh` now stages an exact export, preserves the
+  previous generated directory and refuses missing input. Its fixture checks
+  replacement, preservation, idempotence and fail-closed input; `verify.sh`,
+  the package workflow and local build instructions use the staging step.
+  After staging, `diff -qr web/out server/webui/dist` reported no differences,
+  and the newly built candidate contains `honeypot-asset-id`, absent from the
+  original candidate. The corrected candidate remains **undeployed**.
+- Post-fix full gate: `/tmp/opencode/resume-staged-verify.log` →
+  `browser E2E: PASS`, `verify: OK`;
+  `/tmp/opencode/resume-staged-race.jsonl` → **662 passed**, no failures or
+  skips, **50.0%** measured cross-package coverage. The live portal's
+  authenticated read-only 13-route smoke also passed
+  (`/tmp/opencode/resume-portal-smoke.log`); this tests the **older** deployed
+  `0e9df5c` build, not the corrected candidate. All six nodes report healthy,
+  the browser and filesystem MCP entries report `ok`, and recent logs have no
+  panics.
+- These checks do not establish 100% original-plan parity or produce a signed
+  versioned release. They do not authorize production promotion.

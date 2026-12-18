@@ -252,8 +252,8 @@ setup tokens or passwords.
 ```bash
 # Web export and binary
 cd web && npm ci && npm run build:static && cd ..
-mkdir -p server/webui/dist server/skillsdist
-cp -r web/out/. server/webui/dist/
+mkdir -p server/skillsdist
+bash scripts/stage-embedded-ui.sh
 cp -r skills/. server/skillsdist/ && rm -rf server/skillsdist/report-generation
 CGO_ENABLED=0 go build -tags embedui -trimpath -o antifox ./cmd/antifox
 

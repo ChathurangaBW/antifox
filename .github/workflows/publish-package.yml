@@ -45,8 +45,8 @@ jobs:
           GOOS: linux
           GOARCH: amd64
         run: |
-          mkdir -p server/webui/dist server/skillsdist dist/amd64
-          cp -r web/out/. server/webui/dist/
+          mkdir -p server/skillsdist dist/amd64
+          bash scripts/stage-embedded-ui.sh
           cp -r skills/. server/skillsdist/
           rm -rf server/skillsdist/report-generation
           go build -tags embedui -trimpath -ldflags "-s -w -X main.version=v${{ inputs.version }}" -o dist/amd64/antifox ./cmd/antifox
