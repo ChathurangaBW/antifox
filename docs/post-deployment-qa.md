@@ -3,9 +3,10 @@
 ## Current status (2026-12-18)
 
 The latest 360° audit and six-node deployment evidence is recorded at the end
-of this file. The build from `0e9df5c` is deployed and the repository is at
-`6c38eeb` or later; the full disposable-database gate, race suite, browser
-E2E and authenticated live checks passed. The sections dated 2026-12-17 below
+of this file. The clean `559b77f` build is now deployed to all six local nodes
+(see **Promotion of the validated candidate** below); the full
+disposable-database gate, race suite, browser E2E and authenticated live
+checks passed. It is an unsigned `dev` build, not a signed release artifact. The sections dated 2026-12-17 below
 are **historical snapshots**, not a list of current blockers. They are retained
 to show which defects were discovered and how they were resolved.
 The [original-plan traceability audit](ultra-original-plan-audit.md) identifies
@@ -458,3 +459,34 @@ signing keys.
   restored copy. It does **not** prove that an entire application instance can
   start with restored state/key material, that every row-level invariant
   survived, or that rollback to an older binary is safe after new writes.
+
+### Promotion of the validated candidate and TLS front door (2026-12-18)
+
+- After `verify: OK`, browser E2E PASS, **662** race tests passing and an
+  authenticated smoke of the exact binary on disposable state, the
+  `559b77f` candidate was promoted to all six local nodes. The shared binary
+  was replaced in place preserving inode 4523103; SHA-256 is
+  `19232b1ff87736a88bd2e2e2eead69b9da6e8a315c2e77cb861fa246587ba768`
+  with `vcs.modified=false`. This is still an **unsigned `dev` build**, not a
+  signed release.
+- Pre-deploy backup (13 verified entries: six `pg_dump -Fc` archives, six
+  state archives, previous binary):
+  `~/.antifox-release-backups/live-pre-559b77f-20261218T184811Z`. Deployment
+  record: `~/.antifox-release-backups/live-deploy-559b77f-20261218T185110Z.txt`.
+- Post-deploy checks: six `/api/health` 200; egress re-applied to all five
+  workers; SearXNG returned 20 results from every worker; `browser` (25 tools)
+  and `filesystem` (16 tools) MCP `ok` in all six databases; unauthenticated
+  security API 401; zero panics since restart.
+- The operator authorized a network-facing deployment. A TLS-terminating
+  nginx front door (`antifox-ui-tls.service`) listens on `0.0.0.0:8443` and
+  forwards only to the loopback portal. Its certificate comes from a local CA
+  in `~/.config/antifox/tls` (private keys mode 600, outside git). HTTPS
+  `/api/health` and `/login` return 200 and plaintext on 8443 is rejected;
+  the five workers remain loopback-only. **This is not a public-Internet TLS
+  identity** (no ACME/public CA, no domain), and the operator's claim of
+  government authorization has no verifiable signed artifact in this
+  repository. Administrator accounts must still be protected by the
+  operator's password-handling policy.
+- The egress allowlist and per-node process isolation were deliberately
+  **not** removed by this exposure: a network-reachable UI does not require
+  weakening worker-to-controller or child-process boundaries.
