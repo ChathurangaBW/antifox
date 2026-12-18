@@ -4,6 +4,14 @@ This project's version update summary. The format follows [Keep a Changelog](htt
 
 ## Unreleased
 
+- **Asset honeypot reviews:** operator-supplied evidence can be linked to an
+  existing asset, sealed and audited, reopened only with digest/assessment
+  verification, and given one reviewer verdict with a reason. Reviews are
+  advisory: no target is contacted and no guard policy changes. Historical
+  reviews survive asset deletion.
+- **Release assembly:** `scripts/stage-embedded-ui.sh` stages an exact UI
+  export (no stale chunks), preserves the previous generated export and is
+  covered by a regression fixture in `scripts/verify.sh`.
 - **Security integration (local implementation complete):** all 30
   ARTEX-Ultra defensive ledger items are implemented locally on
   `feature/ultra-integration` and pass targeted backend/UI tests, browser E2E

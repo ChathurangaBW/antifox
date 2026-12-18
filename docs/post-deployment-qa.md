@@ -481,7 +481,9 @@ signing keys.
   nginx front door (`antifox-ui-tls.service`) listens on `0.0.0.0:8443` and
   forwards only to the loopback portal. Its certificate comes from a local CA
   in `~/.config/antifox/tls` (private keys mode 600, outside git). HTTPS
-  `/api/health` and `/login` return 200 and plaintext on 8443 is rejected;
+  `/api/health`, `/login` and an authenticated `/api/auth/login` (token
+  issued) return 200, the unauthenticated security API returns 401, and
+  plaintext on 8443 is rejected;
   the five workers remain loopback-only. **This is not a public-Internet TLS
   identity** (no ACME/public CA, no domain), and the operator's claim of
   government authorization has no verifiable signed artifact in this
