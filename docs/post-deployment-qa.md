@@ -440,3 +440,21 @@ signing keys.
   panics.
 - These checks do not establish 100% original-plan parity or produce a signed
   versioned release. They do not authorize production promotion.
+
+### Disposable restore rehearsal (2026-12-18)
+
+- All **13** entries in
+  `~/.antifox-release-backups/live-pre-0e9df5c-20261217T215550Z/SHA256SUMS`
+  passed checksum verification.
+- `pg_restore --exit-on-error --no-owner --no-privileges` restored each of
+  the six saved database archives to its own disposable database. Each copy
+  held **63** public base tables. Applying the current `db/schema.sql` twice
+  to the restored portal copy completed without error; it then held **65**
+  public base tables. The six copies were dropped afterward. Logs:
+  `/tmp/opencode/resume-backup-hashes.log`,
+  `/tmp/opencode/restore-*.log` and
+  `/tmp/opencode/resume-schema-{first,repeat}.log`.
+- This verifies archive readability and schema-script idempotence on a
+  restored copy. It does **not** prove that an entire application instance can
+  start with restored state/key material, that every row-level invariant
+  survived, or that rollback to an older binary is safe after new writes.
