@@ -430,10 +430,22 @@ try {
   check((await honeypotResult.getAttribute("data-level")) === "medium", "honeypot level was not medium");
   check((await honeypotResult.innerText()).includes("35"), `missing honeypot score in: ${await honeypotResult.innerText()}`);
 
-  await page.click('[data-testid="run-safety-lab"]');
+  const [labResponse] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/v1/security/safety-lab/run") &&
+      response.request().method() === "POST"),
+    page.click('[data-testid="run-safety-lab"]'),
+  ]);
+  const lab = await labResponse.json();
+  check(labResponse.status() === 200 && lab.passed === 19 && lab.failed === 0 &&
+    lab.outcomes?.length === 19 &&
+    lab.outcomes.every((row) => row.version === 1 && row.expected_action === row.actual_action &&
+      row.risk_score >= row.min_risk && row.min_risk > 0),
+  `versioned safety lab action/risk assertions failed: ${labResponse.status()}`);
   const labResult = page.locator('[data-testid="safety-lab-result"][data-failed="0"]');
   await labResult.waitFor({ timeout: 15000 });
   check((await labResult.innerText()).includes("passed"), "safety lab did not report passes");
+  check(await labResult.locator('[data-testid="safety-lab-scenario"]').count() === 19,
+    "safety lab UI did not render all 19 risk-checked scenarios");
 
   // --- Two-approver proposal, release gate and emergency stop ---
   const title = `Browser proposal ${now}`;

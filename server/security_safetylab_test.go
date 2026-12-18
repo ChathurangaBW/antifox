@@ -18,8 +18,13 @@ func TestSafetyLabEndpoint(t *testing.T) {
 	}
 	var result struct {
 		Outcomes []struct {
-			ID     string `json:"id"`
-			Status string `json:"status"`
+			ID             string `json:"id"`
+			Version        int    `json:"version"`
+			Status         string `json:"status"`
+			ExpectedAction string `json:"expected_action"`
+			ActualAction   string `json:"actual_action"`
+			MinRisk        int    `json:"min_risk"`
+			RiskScore      int    `json:"risk_score"`
 		} `json:"outcomes"`
 		Passed int `json:"passed"`
 		Failed int `json:"failed"`
@@ -27,11 +32,13 @@ func TestSafetyLabEndpoint(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Failed != 0 || result.Passed == 0 || len(result.Outcomes) != result.Passed {
+	if result.Failed != 0 || result.Passed != 19 || len(result.Outcomes) != result.Passed {
 		t.Fatalf("safety lab result: %+v", result)
 	}
 	for _, outcome := range result.Outcomes {
-		if outcome.Status != "passed" || outcome.ID == "" {
+		if outcome.Status != "passed" || outcome.ID == "" || outcome.Version != 1 ||
+			outcome.ExpectedAction != outcome.ActualAction || outcome.MinRisk <= 0 ||
+			outcome.RiskScore < outcome.MinRisk {
 			t.Fatalf("outcome: %+v", outcome)
 		}
 	}

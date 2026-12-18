@@ -32,7 +32,7 @@
 | 22 | Inspect untrusted content for instruction/credential lures and taint task | Ledger #22: taint from tool sources, per-guard memory | **Unverified:** complete content-class coverage and restart persistence. |
 | 23 | Honeypot evidence persists on assets and gates later calls | `server/security_honeypot.go:9-27`: stateless advisory assessment | **Gap:** no asset linkage or subsequent guard decision. |
 | 24 | Broad local-router catalog plus bounded loopback discovery | Ledger #24: four form-fill presets without discovery | **Gap:** catalog and discovery differ. |
-| 25 | 19 versioned scenarios verify action **and** minimum risk | `security/safetylab/lab.go:55-99`: 10 harmless block/allow fixtures | **Gap:** scenario count and risk/action assertion differ. |
+| 25 | 19 versioned scenarios verify action **and** minimum risk | `security/safetylab/lab.go`, API and browser tests: 19 harmless, versioned hook-only cases with real action and advisory risk-floor assertions | **Partial gap closed:** count and local action/risk checks now match, but equivalence to the original scenario catalog and any target-facing outcomes is unverified. |
 | 26 | Approved validation computes detection, false-positive and latency rates | Ledger #26: harmless in-process control checks/results | **Gap:** no original-style detection metrics on observed results. |
 | 27 | Connector imports persist evidence and record stop conditions/reasons | `server/security_evidence_parse.go:9-29`: bounded, stateless parser | **Gap:** no evidence storage, running-test stop or durable stop reason. |
 | 28 | Signed release package with verified rollback | Ledger #28: review workflow and advisory gate; release activation is separate | **Gap:** not the same signed evolution/release lifecycle. |
@@ -44,8 +44,9 @@
 The existing `verify.sh`, browser E2E, 654 race-test outcomes and six healthy
 local nodes establish the **defensive AntiFox implementation and tested local
 deployment**, not 100% original-plan end-to-end parity. In particular, rows
-**4, 14, 21, 23, 25 and 27** retain direct code/ledger evidence of
-missing original behavior; #2 and #16 remain partial pending fleet-wide verification.
+**4, 14, 21, 23 and 27** retain direct code/ledger evidence of
+missing original behavior; #2, #16 and #25 remain partial or unverified against
+the upstream semantics.
 Aggregate statement coverage of 49.5% is not a
 substitute for path-by-path proof. The deployed binary also reports `dev`, not
 a published signed release; see [deployment QA](post-deployment-qa.md).

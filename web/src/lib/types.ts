@@ -695,7 +695,12 @@ export interface HoneypotAssessment {
 
 export interface SafetyLabOutcome {
   id: string;
+  version: number;
   description: string;
+  expected_action: "allow" | "block";
+  actual_action: "allow" | "block";
+  min_risk: number;
+  risk_score: number;
   status: "passed" | "failed";
   detail?: string;
 }

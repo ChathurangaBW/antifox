@@ -537,8 +537,13 @@ export default function SecurityReviewPage() {
                   {t("securityReview.safetyLabSummary", { passed: labReport.passed, failed: labReport.failed })}
                 </p>
                 {labReport.outcomes.map((outcome) => (
-                  <p key={outcome.id} className={outcome.status === "passed" ? "text-emerald-500" : "text-destructive"}>
-                    {outcome.id} · {outcome.status}{outcome.detail ? ` · ${outcome.detail}` : ""}
+                  <p key={`${outcome.id}-v${outcome.version}`} className={outcome.status === "passed" ? "text-emerald-500" : "text-destructive"}
+                    data-testid="safety-lab-scenario" data-version={outcome.version} data-risk={outcome.risk_score}>
+                    {t("securityReview.safetyLabCase", {
+                      id: outcome.id, version: outcome.version, status: outcome.status,
+                      actual: outcome.actual_action, expected: outcome.expected_action,
+                      score: outcome.risk_score, minimum: outcome.min_risk,
+                    })}{outcome.detail ? ` · ${outcome.detail}` : ""}
                   </p>
                 ))}
               </div>
